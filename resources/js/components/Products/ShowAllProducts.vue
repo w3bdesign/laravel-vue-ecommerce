@@ -1,56 +1,58 @@
 <template>
-    <div v-if="data && data.length">
-        <div id="product-container" class="flex flex-wrap items-center">
-            <div
-                v-for="product in data"
-                :key="product.id"
-                class="flex flex-col mt-6 md:pr-6 xl:pr-6 md:w-1/3 lg:w-1/4 xl:w-1/4"
-            >
-                <router-link
-                    :to="{
-                        name: 'single.product',
-                        params: { slug: product.slug },
-                    }"
-                    class="group"
-                >
-                    <img
-                        v-if="product.imageUrl"
-                        class="productImage"
-                        :alt="product.name"
-                        :src="product.imageUrl"
-                    />
-                    <div class="flex justify-center pt-3">
-                        <p
-                            class="text-xl font-bold text-center cursor-pointer transition-colors duration-300 ease-in-out group-hover:text-blue-600"
-                        >
-                            {{ product.name }}
-                        </p>
-                    </div>
-                    <div class="flex justify-center mt-2">
-                        <div class="text-xl text-gray-900">
-                            {{ formatPrice(product.price) }}
-                        </div>
-                    </div>
-                    <div class="flex justify-center pt-3">
-                        <base-button backgroundColor="bg-blue-600">
-                            View Product
-                        </base-button>
-                    </div>
-                </router-link>
-            </div>
-        </div>
+    <base-loading-spinner v-if="!data && !error" :count="8" />
+
+    <div v-else-if="error" role="alert" class="border border-signal bg-tag p-6">
+        <h2 class="text-xl font-bold">Error loading products</h2>
+        <p class="mt-1 text-ink-soft">
+            The shelf could not be stocked. Check your connection and try again.
+        </p>
+        <base-button variant="outline" class="mt-4" @click="mutate()"
+            >Try again</base-button
+        >
     </div>
-    <div v-if="error">
-        <h1 class="text-center text-3xl text-red-500 m-4 p-4 mt-8">
-            Error loading products
-        </h1>
-    </div>
+
+    <p
+        v-else-if="!sorted.length"
+        class="border border-rule bg-tag p-6 text-ink-soft"
+    >
+        No laptops on this shelf yet.
+    </p>
+
+    <ul
+        v-else
+        class="grid grid-cols-1 gap-y-12 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+    >
+        <li v-for="product in sorted" :key="product.id">
+            <ShelfTag :product="product" :heading-level="headingLevel" />
+        </li>
+    </ul>
 </template>
 
 <script setup>
-import useSWRV from "swrv";
-import formatPrice from "../../utils/functions";
+import { computed } from "vue";
+import BaseButton from "../base/BaseButton.vue";
+import BaseLoadingSpinner from "../base/BaseLoadingSpinner.vue";
+import ShelfTag from "./ShelfTag.vue";
+import { useProducts } from "../../composables/useApi";
 
-const fetcher = (key) => fetch(key).then((res) => res.json());
-const { data, error } = useSWRV("/api/products", fetcher);
+const props = defineProps({
+    category: { type: String, default: "" },
+    sort: { type: String, default: "featured" },
+    headingLevel: { type: Number, default: 2 },
+});
+
+const { data, error, mutate } = useProducts(() => ({
+    category: props.category,
+}));
+
+const sorters = {
+    "price-asc": (a, b) => a.price - b.price,
+    "price-desc": (a, b) => b.price - a.price,
+    name: (a, b) => a.name.localeCompare(b.name),
+};
+
+const sorted = computed(() => {
+    const products = [...(data.value ?? [])];
+    return sorters[props.sort] ? products.sort(sorters[props.sort]) : products;
+});
 </script>

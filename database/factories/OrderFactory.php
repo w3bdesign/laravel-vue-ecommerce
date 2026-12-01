@@ -3,29 +3,40 @@
 namespace Database\Factories;
 
 use App\Models\Order;
+use App\Models\Product;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
+/**
+ * @extends Factory<Order>
+ */
 class OrderFactory extends Factory
 {
-    /**
-     * The name of the factory's corresponding model.
-     *
-     * @var string
-     */
-    protected $model = Order::class;
-
-    /**
-     * Define the model's default state.
-     *
-     * @return array
-     */
-    public function definition()
+    public function definition(): array
     {
         return [
-            'user_id' => $this->faker->numberBetween(1, 10),
-            'transaction_id' => Str::random(16),
-            'total' => $this->faker->numberBetween(50000, 200000),
+            'user_id' => User::factory(),
+            'transaction_id' => 'pi_'.Str::random(24),
+            'total' => 0,
         ];
+    }
+
+    /**
+     * Attach the given products at their current price and set the total to match.
+     *
+     * @param  iterable<Product>  $products
+     */
+    public function withProducts(iterable $products, int $quantity = 1): static
+    {
+        return $this->afterCreating(function (Order $order) use ($products, $quantity) {
+            $products = collect($products);
+
+            $order->products()->attach($products->mapWithKeys(fn (Product $product) => [
+                $product->id => ['quantity' => $quantity, 'unit_price' => $product->price],
+            ])->all());
+
+            $order->update(['total' => $products->sum('price') * $quantity * 100]);
+        });
     }
 }

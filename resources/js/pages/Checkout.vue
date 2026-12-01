@@ -1,4 +1,12 @@
 <template>
-    <h1 class="h-10 p-6 text-3xl font-bold text-center">Checkout</h1>
-    <order-checkout />
+    <base-page-title title="Checkout"
+        >Guest checkout in two steps. Payments run in Stripe test
+        mode.</base-page-title
+    >
+    <OrderCheckout />
 </template>
+
+<script setup>
+import BasePageTitle from "../components/base/BasePageTitle.vue";
+import OrderCheckout from "../components/Checkout/OrderCheckout.vue";
+</script>

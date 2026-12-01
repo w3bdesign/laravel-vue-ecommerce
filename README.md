@@ -5,16 +5,17 @@
 
 Ecommerce site with Laravel 13, Vue 3 and Stripe.
 
-### Screenshot:
+Live storefront: **Hyllekant**, a fictional Norwegian laptop shop (demo catalog, Stripe test payments only).
 
- <br /> 
- <img src="https://user-images.githubusercontent.com/45217974/108638044-9b523980-748d-11eb-9a24-0b58baffecc8.png" alt="Project screenshot" /> 
- <br />
- 
- ### Stripe screenshot: 
- <br /> 
- <img src="https://user-images.githubusercontent.com/45217974/108796168-670f7380-7588-11eb-87d5-bc28276f0b35.png" alt="Stripe screenshot" />
- <br />
+### Screenshots
+
+<img src="DOCS/screenshots/after/desktop-home.png" alt="Hyllekant home page: shelf of laptops with yellow price tags" />
+
+| Product page | Checkout (mobile) |
+| --- | --- |
+| <img src="DOCS/screenshots/after/desktop-product.png" alt="Product page with data sheet" /> | <img src="DOCS/screenshots/after/mobile-checkout.png" alt="Mobile checkout with Stripe card field" width="300" /> |
+
+More: [all redesign screenshots](DOCS/screenshots/after) · [previous design](DOCS/screenshots/before)
 
 ## Features
 
@@ -38,9 +39,15 @@ Ecommerce site with Laravel 13, Vue 3 and Stripe.
 
 -   Code linting with Laravel Pint
 
--   CSS animations
+-   "Hyllekant" shelf-tag design system built on Tailwind CSS 4 `@theme` tokens, self-hosted Archivo variable font and Lucide icons
 
--   Responsive mobile menu
+-   Server-side pricing: the cart sends only product IDs and quantities; Laravel computes the total from the database before charging
+
+-   JSON API with Form Requests, API Resources, a `PlaceOrder` action and rate-limited checkout
+
+-   Category browsing, sorting, keyboard-accessible search combobox and a product data sheet
+
+-   Accessible responsive mobile menu (focus trap, Escape to close), skip link, visible focus and reduced-motion support (WCAG 2.2 AA target)
 
 -   SonarCloud code quality scanner integration on all pull requests
 
@@ -52,7 +59,8 @@ Ecommerce site with Laravel 13, Vue 3 and Stripe.
 -   `vue-router`: Official router for Vue.js 3
 -   `pinia`: Intuitive, type safe, light and flexible Store for Vue using the Composition API
 -   `pinia-plugin-persistedstate`: Persist and rehydrate Pinia stores
--   `swiper`: Responsive image carousel with mobile touch support
+-   `@lucide/vue`: Icon set
+-   `@fontsource-variable/archivo`: Self-hosted variable font
 -   `@stripe/stripe-js`: Stripe.js and Elements for collecting payment information
 -   `@formkit/vue`: Form handling and validation for Vue 3
 -   `@formkit/addons`: Addons for FormKit, including support for Stripe Elements
@@ -74,21 +82,7 @@ Ecommerce site with Laravel 13, Vue 3 and Stripe.
 
 -   Run `npm install` to install the Node dependencies needed by the project. Check out <https://nodejs.org/en/> if necessary
 
--   Run `php artisan key:generate` and then `php artisan migrate` to setup the database (add `--seed` to create sample users and products)
-
--   You should create at least one sample product. Although you can use the builtin factory seeders, I prefer to do manual creation for testing purposes.
-
-    To do so run these commands after running `php artisan tinker`:
-
-    ```php
-    $product = new App\Models\Product();
-    $product->name = 'Example Product';
-    $product->slug = 'example-product';
-    $product->description = 'Example product description';
-    $product->imageUrl = 'https://placehold.co/400x400';
-    $product->price = 99;
-    $product->save();
-    ```
+-   Run `php artisan key:generate` and then `php artisan migrate --seed` to set up the database with the demo catalog (12 fictional laptops in 5 categories, local product photos)
 
 -   Run `npm run dev` to start the Vite dev server (or `npm run build` for a production build)
 
@@ -96,13 +90,25 @@ Ecommerce site with Laravel 13, Vue 3 and Stripe.
 
 -   Open up `http://localhost:8000` in your browser
 
+-   Add your Stripe test keys (`STRIPE_KEY`, `STRIPE_SECRET`, `VITE_STRIPE_KEY`) to `.env` and pay with test card `4242 4242 4242 4242`
+
 -   Run the tests with `php artisan test`, `npm test` (Vitest) and `php artisan dusk` (requires Chrome and a running server)
 
 
 
-## TODO
+## API
 
--   Do WCAG analysis and ensure there are no issues
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/products?q=&category=` | List products (optional search and category filter) |
+| GET | `/api/product/{slug}` | Single product with specs and categories |
+| GET | `/api/categories` | Categories with product counts |
+| GET | `/api/categories/{slug}` | Category with its products |
+| POST | `/api/purchase` | Place an order: customer fields, `payment_method_id` and `cart: [{id, quantity}]`. Returns 201, 422 on validation errors or 402 on payment failure |
+
+Product photo credits are in [DOCS/image-credits.md](DOCS/image-credits.md).
+
+## TODO
 
 -   Consider adding an admin dashboard
 

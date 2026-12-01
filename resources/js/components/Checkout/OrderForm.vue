@@ -1,126 +1,83 @@
 <template>
-    <section>
-        <div class="container p-4 mx-auto mt-2 flex-container">
-            <form-kit type="form" @submit="submitHandler" :actions="false">
-                <section>
-                    <div class="w-64 mx-auto lg:w-1/2">
-                        <div class="flex flex-wrap mt-2">
-                            <div class="p-2 lg:w-1/2">
-                                <form-kit
-                                    type="text"
-                                    name="firstName"
-                                    label="First name"
-                                    v-model="formData.firstName"
-                                    validation="required|alpha|length:3"
-                                    validation-visibility="live"
-                                    placeholder="First name"
-                                />
-                            </div>
-                            <div class="p-2 lg:w-1/2">
-                                <form-kit
-                                    type="text"
-                                    name="lastName"
-                                    label="Last name"
-                                    v-model="formData.lastName"
-                                    validation="required|alpha|length:2"
-                                    validation-visibility="live"
-                                    placeholder="Last name"
-                                />
-                            </div>
-                            <div class="p-2 lg:w-1/2">
-                                <form-kit
-                                    type="text"
-                                    name="address"
-                                    label="Address"
-                                    v-model="formData.address"
-                                    validation="required|alphanumerical|length:5"
-                                    validation-visibility="live"
-                                    placeholder="Address"
-                                />
-                            </div>
-                            <div class="p-2 lg:w-1/2">
-                                <form-kit
-                                    type="text"
-                                    name="zipcode"
-                                    label="Zip code"
-                                    v-model="formData.zipcode"
-                                    validation="required|number|length:4"
-                                    validation-visibility="live"
-                                    placeholder="Zip code"
-                                />
-                            </div>
-                            <div class="p-2 lg:w-1/2">
-                                <form-kit
-                                    type="text"
-                                    name="city"
-                                    label="City"
-                                    v-model="formData.city"
-                                    validation="required|alpha|length:3"
-                                    validation-visibility="live"
-                                    placeholder="City"
-                                />
-                            </div>
-                            <div class="p-2 lg:w-1/2">
-                                <form-kit
-                                    type="text"
-                                    name="state"
-                                    label="State"
-                                    v-model="formData.state"
-                                    validation="required|alpha|length:2"
-                                    validation-visibility="live"
-                                    placeholder="State"
-                                />
-                            </div>
-                            <div class="p-2 lg:w-1/2">
-                                <form-kit
-                                    type="text"
-                                    name="email"
-                                    label="Email"
-                                    v-model="formData.email"
-                                    validation="required|email|length:5"
-                                    validation-visibility="live"
-                                    placeholder="Email"
-                                />
-                            </div>
-                        </div>
-                        <div class="flex justify-center w-full align-center">
-                            <form-kit
-                                type="submit"
-                                label="Save details"
-                                input-class="px-6 py-2 font-semibold text-white rounded-md  hover:opacity-90 transition-all duration-500 ease-in-out focus:outline-hidden  bg-blue-600"
-                            />
-                        </div>
-                    </div>
-                </section>
-            </form-kit>
+    <form-kit
+        type="form"
+        :actions="false"
+        :value="initialValues"
+        :incomplete-message="false"
+        @submit="store.saveCustomerDetails"
+    >
+        <div class="grid gap-x-4 sm:grid-cols-2">
+            <form-kit
+                v-for="field in fields"
+                :key="field.name"
+                type="text"
+                v-bind="field"
+                :outer-class="field.wide ? 'sm:col-span-2' : ''"
+                validation-visibility="blur"
+            />
         </div>
-    </section>
+        <form-kit
+            type="submit"
+            label="Save details"
+            :input-class="buttonClass('secondary', 'lg')"
+        />
+    </form-kit>
 </template>
 
 <script setup>
-import { reactive } from "vue";
-
 import { useCart } from "../../store/useCart";
+import { buttonClass } from "../base/buttonClasses";
 
 const store = useCart();
 
-const formData = reactive({
-    firstName: "",
-    lastName: "",
-    address: "",
-    zipcode: "",
-    city: "",
-    state: "",
-    email: "",
-});
+const initialValues = { ...store.getCustomerDetails };
 
-const submitHandler = () => {
-    store.saveCustomerDetails(formData);
-};
+const fields = [
+    {
+        name: "firstName",
+        label: "First name",
+        autocomplete: "given-name",
+        validation: "required|length:1,100",
+    },
+    {
+        name: "lastName",
+        label: "Last name",
+        autocomplete: "family-name",
+        validation: "required|length:1,100",
+    },
+    {
+        name: "address",
+        label: "Street address",
+        autocomplete: "street-address",
+        validation: "required|length:3,255",
+        wide: true,
+    },
+    {
+        name: "zipcode",
+        label: "Postcode",
+        autocomplete: "postal-code",
+        inputmode: "numeric",
+        validation: "required|length:3,20",
+    },
+    {
+        name: "city",
+        label: "City",
+        autocomplete: "address-level2",
+        validation: "required|length:2,255",
+    },
+    {
+        name: "state",
+        label: "County / state",
+        autocomplete: "address-level1",
+        validation: "required|length:2,255",
+    },
+    {
+        name: "email",
+        label: "Email",
+        type: "email",
+        autocomplete: "email",
+        validation: "required|email",
+        help: "Used for the order receipt.",
+    },
+];
 </script>
-
-<style scoped>
-.formkit-messages {
-    color: red !important;
-}
-</style>

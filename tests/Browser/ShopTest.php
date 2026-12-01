@@ -29,15 +29,57 @@ class ShopTest extends DuskTestCase
         $this->assertEmpty($errors->all(), "Console errors:\n".$errors->implode("\n"));
     }
 
-    public function test_home_page_renders_carousel(): void
+    public function test_home_page_shelf_adds_to_cart(): void
     {
         $this->browse(function (Browser $browser) {
             $browser->visit('/')
-                ->waitFor('.swiper')
-                ->assertPresent('.swiper-button-next')
+                ->script('window.localStorage.clear();');
+
+            $browser->refresh()
+                ->waitFor('#hero-shelf')
+                ->assertSee('Shop by aisle')
+                ->assertSee('Compare the range')
+                ->click('#hero-shelf li:first-child button')
+                ->waitForTextIn('[dusk=cart-count]', '1')
+                ->assertPresent('#hero-shelf li:first-child [dusk=in-cart]')
                 ->screenshot('home');
 
             $this->assertNoAppConsoleErrors($browser);
+        });
+    }
+
+    public function test_search_opens_a_product(): void
+    {
+        $product = $this->product();
+
+        $this->browse(function (Browser $browser) use ($product) {
+            $browser->visit('/')
+                ->waitFor('#site-search')
+                ->type('#site-search', substr($product->name, 0, 6))
+                ->waitFor('#search-results [role=option]')
+                ->assertSeeIn('#search-results', $product->name)
+                ->keys('#site-search', '{arrow_down}', '{enter}')
+                ->waitUntil("window.location.hash === '#/product/{$product->slug}'")
+                ->waitFor('#spec-heading');
+
+            $this->assertNoAppConsoleErrors($browser);
+        });
+    }
+
+    public function test_mobile_menu_opens_and_closes_with_escape(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $browser->resize(390, 844)
+                ->visit('/')
+                ->waitFor('[aria-controls=mobile-menu]')
+                ->click('[aria-controls=mobile-menu]')
+                ->waitFor('#mobile-menu')
+                ->assertSeeIn('#mobile-menu', 'All laptops')
+                ->keys('#mobile-menu a', '{escape}')
+                ->waitUntilMissing('#mobile-menu')
+                ->assertFocused('[aria-controls=mobile-menu]');
+
+            $browser->resize(1440, 900);
         });
     }
 
@@ -63,15 +105,16 @@ class ShopTest extends DuskTestCase
             $browser->visit('/')
                 ->script('window.localStorage.clear();');
 
-            $browser->visit('/#/product/'.$product->slug)
+            $browser->refresh()
+                ->visit('/#/product/'.$product->slug)
                 ->waitForText('Add To Cart')
                 ->assertSee($product->name)
                 ->press('Add To Cart')
                 ->press('Add To Cart')
-                // The cart is rendered in both the mobile menu and the desktop header; use the visible one.
-                ->waitUntil("[...document.querySelectorAll('[dusk=cart-count]')].some(el => el.offsetParent !== null && el.textContent.trim() === '2')")
+                ->waitForTextIn('[dusk=cart-count]', '2')
+                ->assertSee('2 in your cart')
                 ->screenshot('product')
-                ->script("[...document.querySelectorAll('[dusk=cart-link]')].find(el => el.offsetParent !== null).click();");
+                ->click('[dusk=cart-link]');
 
             $browser
                 ->waitForText('Cart summary')
@@ -84,11 +127,15 @@ class ShopTest extends DuskTestCase
                 ->type('input[name=state]', 'Oslo')
                 ->type('input[name=email]', 'ola@example.com')
                 ->press('Save details')
-                ->waitForText('Stripe payment')
-                ->assertSee('Ola Nordmann')
+                ->waitForText('Ola Nordmann')
+                ->assertSee('Stripe payment')
                 ->assertSee('ola@example.com')
                 ->assertPresent('#card-element')
-                ->screenshot('checkout');
+                ->assertSee('Submit order')
+                ->screenshot('checkout')
+                ->press('Remove')
+                ->waitForText('Cart is currently empty')
+                ->assertSeeIn('[dusk=cart-count]', '0');
 
             $this->assertNoAppConsoleErrors($browser);
         });

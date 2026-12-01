@@ -4,26 +4,22 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Hyllekant is a demo laptop store built with Laravel 13, Vue 3 and Stripe test payments.">
+    <meta name="theme-color" content="#1d1f21">
 
-    <title>Laravel Vue</title>
+    <title>Hyllekant · Laptop demo store</title>
 
-    <!-- Favicon -->
-    <link rel="icon" href="{{ asset('favicon.ico') }}" type="image/x-icon" />
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
 
-    <!-- Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-
-    <style>
-        body {
-            font-family: 'Nunito', sans-serif;
-        }
-    </style>
 </head>
 
 <body class="antialiased">
-    <div id="app" class="container p-4 mx-auto"></div>
-
+    <div id="app"></div>
+    <noscript>
+        <p style="padding:2rem;font-family:system-ui,sans-serif">Hyllekant needs JavaScript to show the shop.</p>
+    </noscript>
 </body>
 
 </html>
