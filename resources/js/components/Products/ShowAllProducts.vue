@@ -1,7 +1,5 @@
 <template>
-    <base-loading-spinner v-if="!data && !error" :count="8" />
-
-    <div v-else-if="error" role="alert" class="border border-signal bg-tag p-6">
+    <div v-if="error" role="alert" class="border border-signal bg-tag p-6">
         <h2 class="text-xl font-bold">Error loading products</h2>
         <p class="mt-1 text-ink-soft">
             The shelf could not be stocked. Check your connection and try again.
@@ -11,8 +9,10 @@
         >
     </div>
 
+    <base-loading-spinner v-else-if="!data" :count="8" />
+
     <p
-        v-else-if="!sorted.length"
+        v-else-if="!data.length"
         class="border border-rule bg-tag p-6 text-ink-soft"
     >
         No laptops on this shelf yet.
@@ -22,14 +22,13 @@
         v-else
         class="grid grid-cols-1 gap-y-12 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
     >
-        <li v-for="product in sorted" :key="product.id">
+        <li v-for="product in sortProducts(data)" :key="product.id">
             <ShelfTag :product="product" :heading-level="headingLevel" />
         </li>
     </ul>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
 import BaseButton from "../base/BaseButton.vue";
 import BaseLoadingSpinner from "../base/BaseLoadingSpinner.vue";
 import ShelfTag from "./ShelfTag.vue";
@@ -57,9 +56,8 @@ const sorters: Record<string, Sorter> = {
     name: (a, b) => a.name.localeCompare(b.name),
 };
 
-const sorted = computed(() => {
-    const products = [...(data.value ?? [])];
+const sortProducts = (products: Product[]) => {
     const sorter = sorters[props.sort];
-    return sorter ? products.sort(sorter) : products;
-});
+    return sorter ? [...products].sort(sorter) : products;
+};
 </script>
