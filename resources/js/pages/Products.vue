@@ -5,9 +5,8 @@
             <label class="flex items-center gap-2 text-sm font-semibold">
                 Sort
                 <select
-                    :value="sort"
+                    v-model="sort"
                     class="min-h-10 rounded-tag border border-ink-faint bg-tag px-3 font-normal"
-                    @change="onSortChange"
                 >
                     <option value="featured">Featured</option>
                     <option value="price-asc">Price: low to high</option>
@@ -40,8 +39,15 @@ const route = useRoute();
 const router = useRouter();
 const { data: categories } = useCategories();
 
+const updateQuery = (changes: LocationQueryRaw) =>
+    router.replace({ query: { ...route.query, ...changes } });
+
 const category = computed(() => String(route.query.category ?? ""));
-const sort = computed(() => String(route.query.sort ?? "featured"));
+const sort = computed({
+    get: () => String(route.query.sort ?? "featured"),
+    set: (value: string) =>
+        updateQuery({ sort: value === "featured" ? undefined : value }),
+});
 const activeCategory = computed(() =>
     categories.value?.find((item) => item.slug === category.value),
 );
@@ -51,15 +57,4 @@ const subtitle = computed(() =>
         ? `${activeCategory.value.products_count} laptops in this aisle.`
         : "Every model on one shelf. Filter by aisle or sort by price.",
 );
-
-const updateQuery = (changes: LocationQueryRaw) =>
-    router.replace({ query: { ...route.query, ...changes } });
-
-const onSortChange = (event: Event) => {
-    if (!(event.target instanceof HTMLSelectElement)) {
-        return;
-    }
-    const { value } = event.target;
-    updateQuery({ sort: value === "featured" ? undefined : value });
-};
 </script>

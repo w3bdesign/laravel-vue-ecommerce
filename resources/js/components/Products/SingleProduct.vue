@@ -110,12 +110,13 @@
                     />
 
                     <p
-                        v-if="inCart"
+                        v-if="store.quantityOf(data.slug)"
                         class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-4 text-sm"
                         aria-live="polite"
                     >
                         <span
-                            ><strong>{{ inCart }}</strong> in your cart</span
+                            ><strong>{{ store.quantityOf(data.slug) }}</strong>
+                            in your cart</span
                         >
                         <router-link
                             to="/checkout"
@@ -154,9 +155,6 @@ const { data, error } = useProduct(() => {
 
 const category = computed(() => primaryCategory(data.value));
 const specs = computed(() => specSheet(data.value?.specs));
-const inCart = computed(() =>
-    data.value ? store.quantityOf(data.value.slug) : 0,
-);
 
 usePageTitle(() => data.value?.name);
 </script>

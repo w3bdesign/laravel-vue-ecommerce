@@ -131,7 +131,7 @@
     </section>
 
     <section
-        v-if="products?.length"
+        v-if="byPrice.length"
         aria-labelledby="range-heading"
         class="mt-20"
     >
@@ -184,16 +184,17 @@ const FEATURED_SLUG = "aurora-air-13";
 const { data: products, error } = useProducts();
 const { data: categories } = useCategories();
 
+const list = computed(() => products.value ?? []);
 const featured = computed(
     () =>
-        products.value?.find((product) => product.slug === FEATURED_SLUG) ??
-        products.value?.[0],
+        list.value.find((product) => product.slug === FEATURED_SLUG) ??
+        list.value[0],
 );
 const rest = computed(() =>
-    (products.value ?? []).filter((product) => product !== featured.value),
+    list.value.filter((product) => product !== featured.value),
 );
 const byPrice = computed(() =>
-    [...(products.value ?? [])].sort((a, b) => a.price - b.price),
+    [...list.value].sort((a, b) => a.price - b.price),
 );
 
 const shelf = useTemplateRef<HTMLElement>("shelf");

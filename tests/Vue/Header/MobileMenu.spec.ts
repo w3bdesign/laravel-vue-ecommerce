@@ -1,5 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/vue";
+import { nextTick } from "vue";
 
 import MobileMenu from "../../../resources/js/components/Header/MobileMenu.vue";
 import { makeRouter, stubBrowserApis } from "./testRouter";
@@ -145,5 +146,18 @@ test("closes when the viewport grows to desktop and cleans up on unmount", async
         "change",
         expect.any(Function),
     );
+    expect(document.documentElement.style.overflow).toBe("");
+});
+
+test("unmounting while the menu is opening skips the modal and focus", async () => {
+    const { unmount } = await renderMenu();
+
+    // A plain click doesn't wait for Vue, so this unmount is queued before the
+    // open watcher resumes after its nextTick and the panel is already gone.
+    screen.getByRole("button", { name: "Open menu" }).click();
+    await nextTick(() => unmount());
+    await nextTick();
+
+    expect(HTMLDialogElement.prototype.showModal).not.toHaveBeenCalled();
     expect(document.documentElement.style.overflow).toBe("");
 });

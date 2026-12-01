@@ -188,6 +188,20 @@ test("the slash key focuses the search unless the user is typing or using a modi
     unmount();
 });
 
+test("the slash key still works when nothing has focus", async () => {
+    mockResults(undefined);
+    const { input, unmount } = await renderSearch();
+    const activeElement = vi
+        .spyOn(document, "activeElement", "get")
+        .mockReturnValue(null);
+
+    await fireEvent.keyDown(document, { key: "/" });
+
+    activeElement.mockRestore();
+    expect(input).toHaveFocus();
+    unmount();
+});
+
 test("only queries the API once there is a trimmed search term", async () => {
     mockResults(undefined);
     const { input } = await renderSearch();
