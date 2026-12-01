@@ -30,24 +30,6 @@ const product = {
     categories: [{ id: 2, name: "Creator", slug: "creator" }],
 };
 
-<<<<<<< Updated upstream:tests/Vue/Products/SingleProduct.spec.js
-=======
-beforeEach(() => {
-    setActivePinia(createPinia());
-    route.params = { slug: "kestrel-pro-14" };
-});
-
-const renderProduct = () =>
-    render(SingleProduct, {
-        global: { components: { "router-link": RouterLink } },
-    });
-
-const swrvKey = (): unknown => {
-    const key = vi.mocked(useSWRV).mock.lastCall?.[0];
-    return typeof key === "function" ? key() : key;
-};
-
->>>>>>> Stashed changes:tests/Vue/Products/SingleProduct.spec.ts
 test("shows the product, its data sheet, and adds it to the cart", async () => {
     useSWRV.mockReturnValue({ data: ref(product), error: ref(null) });
 

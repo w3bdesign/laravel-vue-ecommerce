@@ -78,18 +78,12 @@ test("sorts by price when asked", () => {
     expect(names).toEqual(["Pebble Chromebook 14", "Aurora Air 13"]);
 });
 
-<<<<<<< Updated upstream:tests/Vue/Products/ShowallProducts.spec.js
 test("shows an error with a retry button when loading fails", () => {
     useSWRV.mockReturnValue({
         data: ref(undefined),
         error: ref(new Error("boom")),
         mutate: vi.fn(),
     });
-=======
-test("shows an error with a retry button that refetches", async () => {
-    const response = swrvResponse<Product[]>(undefined, new Error("boom"));
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(response);
->>>>>>> Stashed changes:tests/Vue/Products/ShowallProducts.spec.ts
 
     renderList();
 
