@@ -34,7 +34,7 @@
                     </div>
                     <div class="flex justify-center w-full align-center">
                         <button
-                            class="mt-6 px-6 py-2 font-semibold text-white rounded-md hover:opacity-90 transition-all duration-500 ease-in-out focus:outline-none bg-blue-600"
+                            class="mt-6 px-6 py-2 font-semibold text-white rounded-md hover:opacity-90 transition-all duration-500 ease-in-out focus:outline-hidden bg-blue-600"
                             :class="{
                                 disabledButton: localState.paymentIsProcessing,
                             }"
@@ -54,6 +54,7 @@
 import { reactive, onMounted } from "vue";
 import { storeToRefs } from "pinia";
 import { loadStripe } from "@stripe/stripe-js";
+import axios from "axios";
 
 import { useCart } from "../../store/useCart";
 import router from "../../router";
@@ -72,12 +73,12 @@ const store = useCart();
 const { getCartQuantity, getCustomerDetails } = storeToRefs(store);
 
 onMounted(async () => {
-    localState.stripe = await loadStripe(process.env.MIX_STRIPE_KEY);
+    localState.stripe = await loadStripe(import.meta.env.VITE_STRIPE_KEY);
     const stripeElements = localState.stripe.elements();
 
     localState.cardElement = stripeElements.create("card", {
         classes: {
-            base: "bg-gray-100 rounded border border-gray-300 focus:border-indigo-500 text-base outline-none text-gray-700 p-3 leading-8 transition-colors duration-200 ease-in-out",
+            base: "bg-gray-100 rounded-sm border border-gray-300 focus:border-indigo-500 text-base outline-hidden text-gray-700 p-3 leading-8 transition-colors duration-200 ease-in-out",
         },
     });
 
@@ -88,34 +89,35 @@ const checkout = async () => {
     const { firstName, lastName, address, zipcode, city, state, email } =
         store.getCustomerDetails;
 
-    localState.paymentIsProcessing = false;
+    localState.paymentIsProcessing = true;
+    localState.orderError = false;
 
     const { paymentMethod, error } =
-        await localState.stripe.createPaymentMethod(
-            "card",
-            localState.cardElement,
-            {
-                billing_details: {
-                    name: `${firstName} ${lastName}`,
-                    email: email,
-                    address: {
-                        line1: address,
-                        city: city,
-                        state: state,
-                        postal_code: zipcode,
-                    },
+        await localState.stripe.createPaymentMethod({
+            type: "card",
+            card: localState.cardElement,
+            billing_details: {
+                name: `${firstName} ${lastName}`,
+                email: email,
+                address: {
+                    line1: address,
+                    city: city,
+                    state: state,
+                    postal_code: zipcode,
                 },
-            }
-        );
+            },
+        });
 
-    if (error || !paymentMethod.id) {
+    if (error || !paymentMethod?.id) {
+        localState.paymentIsProcessing = false;
         localState.orderError = "Error";
         return;
     }
 
-    const stripeAmount = store.getCartTotal * 100;
+    const stripeAmount = Math.round(store.getCartTotal * 100);
 
     if (stripeAmount < 300) {
+        localState.paymentIsProcessing = false;
         localState.orderError = "Cart total needs to be higher ";
         return;
     }
@@ -130,7 +132,7 @@ const checkout = async () => {
     axios
         .post("/api/purchase", finalCustomerDetails)
         .then((response) => {
-            if (response.statusText === "Created") {
+            if (response.status === 201) {
                 localState.paymentIsProcessing = false;
                 store.clearCart();
                 store.clearCustomer();
@@ -146,25 +148,15 @@ const checkout = async () => {
 </script>
 
 <style>
+@reference "../../../css/app.css";
+
 .disabledButton {
     opacity: 0.2;
     pointer-events: none;
 }
 
 .flex-container {
-    @apply container mx-auto mt-4 flex border border-gray-300 rounded-lg shadow flex-wrap flex-row justify-around items-center content-center;
-}
-
-.item {
-    @apply lg: m-2 xl:m-4 xl:w-1/6 lg:w-1/6 sm:m-2 w-auto;
-}
-
-.inline-block {
-    @apply inline-block mt-4 lg: h-12 h-20 w-32 md:w-full lg:w-full xl:w-full;
-}
-
-.removing {
-    @apply animate-spin cursor-not-allowed;
+    @apply container mx-auto mt-4 flex border border-gray-300 rounded-lg shadow-sm flex-wrap flex-row justify-around items-center content-center;
 }
 
 .fade-enter-active,

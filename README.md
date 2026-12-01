@@ -3,7 +3,7 @@
 
 # Laravel eCommerce
 
-Ecommerce site with Laravel 10, Vue 3 and Stripe.
+Ecommerce site with Laravel 13, Vue 3 and Stripe.
 
 ### Screenshot:
 
@@ -18,9 +18,11 @@ Ecommerce site with Laravel 10, Vue 3 and Stripe.
 
 ## Features
 
--   Laravel 10
+-   Laravel 13 on PHP 8.6
 
--   Vue 3 with SFC and `<script setup>` syntax
+-   Vue 3 with SFC and `<script setup>` syntax, built with Vite
+
+-   Tailwind CSS 4
 
 -   Pinia state management
 
@@ -42,7 +44,7 @@ Ecommerce site with Laravel 10, Vue 3 and Stripe.
 
 -   SonarCloud code quality scanner integration on all pull requests
 
--   Laravel Dusk and Jest tests with CircleCI integration
+-   Laravel Dusk, PHPUnit and Vitest tests with CircleCI integration
 
 ## Main dependencies:
 
@@ -55,25 +57,24 @@ Ecommerce site with Laravel 10, Vue 3 and Stripe.
 -   `@formkit/vue`: Form handling and validation for Vue 3
 -   `@formkit/addons`: Addons for FormKit, including support for Stripe Elements
 -   `swrv`: Stale-While-Revalidate data fetching for Vue
--   `lodash`: A modern JavaScript utility library
 
 ## Setup
 
 -   Fork or clone the project
 
--   Ensure you have PHP 8.2.4 or newer installed and setup properly (alternatively use Docker, see <https://laravel.com/docs/10.x/sail>)
+-   Ensure you have PHP 8.3 or newer installed and setup properly (PHP 8.6 recommended; alternatively use Docker, see <https://laravel.com/docs/13.x/sail>)
 
--   Ensure you have access to a PostgreSQL database
+-   SQLite works out of the box (`touch database/database.sqlite`). MySQL or PostgreSQL can be used by changing the `DB_*` values in `.env`
 
--   Ensure you have Node installed
+-   Ensure you have Node 22.22+ / 24.15+ / 26+ installed
 
--   Rename `.env.example` to `.env` and modify the values
+-   Rename `.env.example` to `.env` and modify the values. Frontend variables are prefixed with `VITE_` (e.g. `VITE_STRIPE_KEY`) and are read at build time
 
 -   Run `composer install` to install the PHP dependencies with Composer. Check out <https://getcomposer.org/> if necessary
 
 -   Run `npm install` to install the Node dependencies needed by the project. Check out <https://nodejs.org/en/> if necessary
 
--   Run `php artisan migrate:install` to setup the Laravel database migrations
+-   Run `php artisan key:generate` and then `php artisan migrate` to setup the database (add `--seed` to create sample users and products)
 
 -   You should create at least one sample product. Although you can use the builtin factory seeders, I prefer to do manual creation for testing purposes.
 
@@ -89,11 +90,13 @@ Ecommerce site with Laravel 10, Vue 3 and Stripe.
     $product->save();
     ```
 
--   Run `npm run watch` to serve the Vue 3 files
+-   Run `npm run dev` to start the Vite dev server (or `npm run build` for a production build)
 
 -   Run `php artisan serve` to serve the PHP files
 
 -   Open up `http://localhost:8000` in your browser
+
+-   Run the tests with `php artisan test`, `npm test` (Vitest) and `php artisan dusk` (requires Chrome and a running server)
 
 
 

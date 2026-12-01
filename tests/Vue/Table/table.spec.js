@@ -1,8 +1,6 @@
 import { render, screen } from "@testing-library/vue";
 import BaseTable from "../../../resources/js/components/base/BaseTable.vue";
 
-import "@testing-library/jest-dom";
-
 describe("BaseTable", () => {
     beforeEach(() => {
         render(BaseTable, {

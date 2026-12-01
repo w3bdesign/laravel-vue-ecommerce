@@ -2,7 +2,7 @@
     <div class="container mx-auto">
         <transition name="fade">
             <div v-if="getCartQuantity">
-                <router-link to="/checkout">
+                <router-link to="/checkout" dusk="cart-link">
                     <img
                         alt="Cart icon"
                         class="h-12 ml-4 lg:ml-2"
@@ -10,6 +10,7 @@
                         src="../../../img/svg/Cart.svg"
                     />
                     <span
+                        dusk="cart-count"
                         class="absolute w-6 h-6 pb-2 ml-16 -mt-12 text-center text-white bg-black rounded-full lg:ml-14"
                     >
                         {{ getCartQuantity }}

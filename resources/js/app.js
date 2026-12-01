@@ -1,9 +1,10 @@
-require("./bootstrap");
+import "./bootstrap";
 
 import { createApp } from "vue";
 import { createPinia } from "pinia";
 import { plugin, defaultConfig } from "@formkit/vue";
 import { createAutoAnimatePlugin } from "@formkit/addons";
+import "@formkit/themes/genesis";
 
 import Layout from "./layout/Layout.vue";
 
@@ -31,8 +32,11 @@ import router from "./router/index";
 
 import piniaPluginPersistedstate from "pinia-plugin-persistedstate";
 
-const app = createApp({});
+// Vite bundles the runtime-only Vue build, so mount the root component directly
+// instead of compiling the in-DOM <layout-component /> template at runtime.
+const app = createApp(Layout);
 const pinia = createPinia();
+pinia.use(piniaPluginPersistedstate);
 
 registerBaseComponents(app);
 
@@ -59,10 +63,7 @@ app.use(
     plugin,
     defaultConfig({
         plugins: [createAutoAnimatePlugin()],
-        theme: "genesis",
-    })
+    }),
 );
-
-pinia.use(piniaPluginPersistedstate);
 
 app.mount("#app");

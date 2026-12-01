@@ -41,7 +41,7 @@
                         aria-labelledby="block-main-menu"
                     >
                         <ul
-                            class="items-center justify-end flex-1 pr-4 -mr-4 list-reset lg:flex"
+                            class="items-center justify-end flex-1 pr-4 -mr-4 lg:flex"
                         >
                             <li
                                 class="inline-block py-2 text-xl font-semibold no-underline lg:text-base pl-6"
@@ -89,8 +89,8 @@
 <style scoped>
 .link-underline {
     border-bottom-width: 0;
-    background-image: linear-gradient(transparent, transparent),
-        linear-gradient(#fff, #fff);
+    background-image:
+        linear-gradient(transparent, transparent), linear-gradient(#fff, #fff);
     background-size: 0 3px;
     background-position: 0 100%;
     background-repeat: no-repeat;
@@ -98,7 +98,8 @@
 }
 
 .link-underline-blue {
-    background-image: linear-gradient(transparent, transparent),
+    background-image:
+        linear-gradient(transparent, transparent),
         linear-gradient(rgb(42, 53, 217), rgb(42, 53, 217));
 }
 
