@@ -95,7 +95,7 @@
     </article>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from "vue";
 import Price from "./Price.vue";
 import ProductImage from "./ProductImage.vue";
@@ -103,13 +103,17 @@ import AddToCartButton from "./AddToCartButton.vue";
 import { useCart } from "../../store/useCart";
 import { lineColor, primaryCategory } from "../../data/categories";
 import { specSummary } from "../../utils/specs";
+import type { Product } from "../../types/api";
 
-const props = defineProps({
-    product: { type: Object, required: true },
-    featured: { type: Boolean, default: false },
-    photoClass: { type: String, default: "" },
-    headingLevel: { type: Number, default: 3 },
-});
+const props = withDefaults(
+    defineProps<{
+        product: Product;
+        featured?: boolean;
+        photoClass?: string;
+        headingLevel?: number;
+    }>(),
+    { featured: false, photoClass: "", headingLevel: 3 },
+);
 
 const store = useCart();
 

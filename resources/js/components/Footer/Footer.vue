@@ -34,7 +34,7 @@
     </footer>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { CodeXml } from "@lucide/vue";
 import AppMark from "../Header/AppMark.vue";
 import { repositoryUrl } from "../../data/navigation";

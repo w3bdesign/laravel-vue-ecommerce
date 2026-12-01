@@ -21,7 +21,7 @@
     <span class="sr-only" aria-live="polite">{{ announcement }}</span>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { ShoppingBag } from "@lucide/vue";

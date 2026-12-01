@@ -55,7 +55,7 @@ More: [all redesign screenshots](DOCS/screenshots/after) · [previous design](DO
 
 ## Main dependencies:
 
--   `vue`: Vue.js 3, a progressive JavaScript framework
+-   `vue`: Vue.js 3, a progressive JavaScript framework (written in strict TypeScript here, checked with `vue-tsc`)
 -   `vue-router`: Official router for Vue.js 3
 -   `pinia`: Intuitive, type safe, light and flexible Store for Vue using the Composition API
 -   `pinia-plugin-persistedstate`: Persist and rehydrate Pinia stores
@@ -92,7 +92,7 @@ More: [all redesign screenshots](DOCS/screenshots/after) · [previous design](DO
 
 -   Add your Stripe test keys (`STRIPE_KEY`, `STRIPE_SECRET`, `VITE_STRIPE_KEY`) to `.env` and pay with test card `4242 4242 4242 4242`
 
--   Run the tests with `php artisan test`, `npm test` (Vitest) and `php artisan dusk` (requires Chrome and a running server)
+-   Run the tests with `php artisan test`, `npm run type-check` (vue-tsc), `npm test` (Vitest) and `php artisan dusk` (requires Chrome and a running server)
 
 
 
