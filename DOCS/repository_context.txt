@@ -81626,6 +81626,11 @@ indent_size = 4
 CHANGELOG.md export-ignore
 ``````
 
+## File: .npmrc
+``````
+ignore-scripts=true
+``````
+
 ## File: .phpstorm.meta.php
 ``````php
 <?php
@@ -86840,296 +86845,6 @@ test("uses the singular, and announces additions and removals", async () => {
 });
 ``````
 
-## File: tests/Vue/Header/MobileMenu.spec.ts
-``````typescript
-import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/vue";
-import MobileMenu from "../../../resources/js/components/Header/MobileMenu.vue";
-import { makeRouter, stubBrowserApis } from "./testRouter";
-let browser: ReturnType<typeof stubBrowserApis>;
-beforeEach(() => {
-    browser = stubBrowserApis();
-});
-afterEach(() => vi.unstubAllGlobals());
-const renderMenu = async () => {
-    const router = makeRouter();
-    await router.push("/");
-    await router.isReady();
-    const view = render(MobileMenu, {
-        global: { plugins: [router], stubs: { transition: false } },
-    });
-    return { router, ...view };
-};
-const openMenu = async () => {
-    await fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
-    return screen.getByRole("dialog", { name: "Menu", hidden: true });
-};
-test("opens as a modal dialog, locks scrolling and focuses the first link", async () => {
-    await renderMenu();
-    const toggle = screen.getByRole("button", { name: "Open menu" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    const dialog = await openMenu();
-    await waitFor(() =>
-        expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled(),
-    );
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(document.documentElement.style.overflow).toBe("hidden");
-    await waitFor(() =>
-        expect(screen.getByRole("link", { name: /home/i })).toHaveFocus(),
-    );
-    expect(dialog).toBeInTheDocument();
-});
-test("the toggle closes the menu and focus returns to it", async () => {
-    await renderMenu();
-    await openMenu();
-    const toggle = screen.getAllByRole("button", { name: "Close menu" })[0];
-    if (!toggle) throw new Error("toggle missing");
-    await fireEvent.click(toggle);
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-    expect(document.documentElement.style.overflow).toBe("");
-    await waitFor(() =>
-        expect(screen.getByRole("button", { name: "Open menu" })).toHaveFocus(),
-    );
-});
-test("closes with Escape, the cancel event and the in-panel close button", async () => {
-    await renderMenu();
-    let dialog = await openMenu();
-    await fireEvent.keyDown(dialog, { key: "Escape" });
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-    dialog = await openMenu();
-    await fireEvent(dialog, new Event("cancel", { cancelable: true }));
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-    dialog = await openMenu();
-    const buttons = screen.getAllByRole("button", {
-        name: "Close menu",
-        hidden: true,
-    });
-    const inPanel = buttons.find((button) => dialog.contains(button));
-    if (!inPanel) throw new Error("close button missing");
-    await fireEvent.click(inPanel);
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-});
-test("closes on a backdrop click but not on clicks inside the panel", async () => {
-    await renderMenu();
-    const dialog = await openMenu();
-    await fireEvent.click(screen.getByText("Hyllekant"));
-    expect(screen.getByRole("dialog", { hidden: true })).toBeInTheDocument();
-    await fireEvent.click(dialog);
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-});
-test("closes when a link is followed or the route changes", async () => {
-    const { router } = await renderMenu();
-    await openMenu();
-    await fireEvent.click(
-        screen.getByRole("link", { name: /all laptops/i, hidden: true }),
-    );
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-    await waitFor(() =>
-        expect(router.currentRoute.value.fullPath).toBe("/products"),
-    );
-    await openMenu();
-    await router.push("/categories");
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-    // A route change is not a user dismissal, so focus is not pulled back.
-    expect(screen.getByRole("button", { name: "Open menu" })).not.toHaveFocus();
-});
-test("closes when the viewport grows to desktop and cleans up on unmount", async () => {
-    const { unmount } = await renderMenu();
-    await openMenu();
-    browser.emitViewport(false);
-    await Promise.resolve();
-    expect(screen.getByRole("dialog", { hidden: true })).toBeInTheDocument();
-    browser.emitViewport(true);
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-    await openMenu();
-    unmount();
-    expect(browser.mediaQuery.removeEventListener).toHaveBeenCalledWith(
-        "change",
-        expect.any(Function),
-    );
-    expect(document.documentElement.style.overflow).toBe("");
-});
-``````
-
-## File: tests/Vue/Header/Search.spec.ts
-``````typescript
-import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/vue";
-import useSWRV from "swrv";
-import Search from "../../../resources/js/components/Header/Search.vue";
-import type { Product } from "../../../resources/js/types/api";
-import { swrvResponse } from "../helpers";
-import { makeRouter } from "./testRouter";
-vi.mock("swrv", () => ({ default: vi.fn() }));
-const product = (id: number, name: string, slug: string): Product => ({
-    id,
-    name,
-    slug,
-    price: 19990,
-    imageUrl: `/images/products/${slug}.jpg`,
-    description: "",
-    specs: {},
-    categories: [{ id: 1, name: "Everyday", slug: "everyday" }],
-});
-const products = [
-    product(1, "Kestrel Pro 14", "kestrel-pro-14"),
-    product(2, "Kestrel Air 13", "kestrel-air-13"),
-];
-const mockResults = (data: Product[] | undefined) =>
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(swrvResponse(data));
-const renderSearch = async () => {
-    const router = makeRouter();
-    await router.push("/");
-    await router.isReady();
-    const push = vi.spyOn(router, "push");
-    const view = render(Search, { global: { plugins: [router] } });
-    const input = screen.getByRole("combobox", { name: "Search laptops" });
-    return { push, input, ...view };
-};
-const search = async (input: HTMLElement, term: string) => {
-    await fireEvent.focus(input);
-    await fireEvent.update(input, term);
-    await vi.advanceTimersByTimeAsync(200);
-};
-beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
-test("shows debounced results with category and price, and the slash hint only when empty", async () => {
-    mockResults(products);
-    const { input, container } = await renderSearch();
-    expect(container.querySelector("kbd")).toBeInTheDocument();
-    expect(input).toHaveAttribute("aria-expanded", "false");
-    await fireEvent.focus(input);
-    await fireEvent.update(input, "  kestrel ");
-    expect(container.querySelector("kbd")).toBeNull();
-    // Still inside the debounce window.
-    expect(screen.queryAllByRole("option")).toHaveLength(0);
-    await vi.advanceTimersByTimeAsync(200);
-    expect(input).toHaveAttribute("aria-expanded", "true");
-    const options = screen.getAllByRole("option");
-    expect(options).toHaveLength(2);
-    expect(options[0]).toHaveTextContent("Kestrel Pro 14");
-    expect(options[0]).toHaveTextContent("Everyday");
-});
-test("tells the user when nothing matches", async () => {
-    mockResults([]);
-    const { input } = await renderSearch();
-    await search(input, "zzz");
-    expect(screen.getByText("No laptops match “zzz”.")).toBeVisible();
-});
-test("stays closed while results are loading", async () => {
-    mockResults(undefined);
-    const { input } = await renderSearch();
-    await search(input, "kes");
-    expect(input).toHaveAttribute("aria-expanded", "false");
-});
-test("arrow keys wrap through results and Enter opens the active product", async () => {
-    mockResults(products);
-    const { input, push } = await renderSearch();
-    await search(input, "kes");
-    await fireEvent.keyDown(input, { key: "Enter" });
-    expect(push).not.toHaveBeenCalled();
-    await fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(input).toHaveAttribute("aria-activedescendant", "search-option-0");
-    await fireEvent.keyDown(input, { key: "ArrowDown" });
-    await fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(input).toHaveAttribute("aria-activedescendant", "search-option-0");
-    await fireEvent.keyDown(input, { key: "ArrowUp" });
-    expect(input).toHaveAttribute("aria-activedescendant", "search-option-1");
-    expect(screen.getAllByRole("option")[1]).toHaveAttribute(
-        "aria-selected",
-        "true",
-    );
-    await fireEvent.keyDown(input, { key: "Enter" });
-    expect(push).toHaveBeenCalledWith({
-        name: "single.product",
-        params: { slug: "kestrel-air-13" },
-    });
-    expect(input).toHaveValue("");
-    expect(input).toHaveAttribute("aria-expanded", "false");
-});
-test("arrow keys do nothing without results", async () => {
-    mockResults([]);
-    const { input } = await renderSearch();
-    await search(input, "zzz");
-    await fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(input).not.toHaveAttribute("aria-activedescendant");
-});
-test("hovering highlights and pressing an option opens it", async () => {
-    mockResults(products);
-    const { input, push } = await renderSearch();
-    await search(input, "kes");
-    const [first] = screen.getAllByRole("option");
-    if (!first) throw new Error("no option");
-    await fireEvent.mouseMove(first);
-    expect(input).toHaveAttribute("aria-activedescendant", "search-option-0");
-    await fireEvent.mouseDown(first);
-    expect(push).toHaveBeenCalledWith({
-        name: "single.product",
-        params: { slug: "kestrel-pro-14" },
-    });
-});
-test("Escape and pointer presses outside close the results", async () => {
-    mockResults(products);
-    const { input } = await renderSearch();
-    await search(input, "kes");
-    await fireEvent.keyDown(input, { key: "Escape" });
-    expect(input).toHaveAttribute("aria-expanded", "false");
-    await fireEvent.focus(input);
-    expect(input).toHaveAttribute("aria-expanded", "true");
-    await fireEvent.pointerDown(input);
-    expect(input).toHaveAttribute("aria-expanded", "true");
-    await fireEvent.pointerDown(document.body);
-    expect(input).toHaveAttribute("aria-expanded", "false");
-    await fireEvent.focus(input);
-    document.dispatchEvent(new Event("pointerdown"));
-    await Promise.resolve();
-    expect(input).toHaveAttribute("aria-expanded", "false");
-});
-test("the slash key focuses the search unless the user is typing or using a modifier", async () => {
-    mockResults(undefined);
-    const { input, unmount } = await renderSearch();
-    const other = document.createElement("textarea");
-    document.body.append(other);
-    await fireEvent.keyDown(document, { key: "/", ctrlKey: true });
-    await fireEvent.keyDown(document, { key: "/", metaKey: true });
-    await fireEvent.keyDown(document, { key: "a" });
-    expect(input).not.toHaveFocus();
-    other.focus();
-    await fireEvent.keyDown(document, { key: "/" });
-    expect(other).toHaveFocus();
-    other.blur();
-    await fireEvent.keyDown(document, { key: "/" });
-    expect(input).toHaveFocus();
-    other.remove();
-    unmount();
-});
-test("only queries the API once there is a trimmed search term", async () => {
-    mockResults(undefined);
-    const { input } = await renderSearch();
-    const key = vi.mocked(useSWRV<Product[], Error>).mock.lastCall?.[0];
-    if (typeof key !== "function") throw new Error("expected a key getter");
-    expect(key()).toBeNull();
-    await search(input, " kestrel ");
-    expect(key()).toBe("/api/products?q=kestrel");
-});
-``````
-
 ## File: tests/Vue/Header/testRouter.ts
 ``````typescript
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
@@ -88337,11 +88052,6 @@ abstract class DuskTestCase extends BaseTestCase
 }
 ``````
 
-## File: .npmrc
-``````
-ignore-scripts=true
-``````
-
 ## File: DESIGN.md
 ``````markdown
 # Design: Hyllekant
@@ -89119,6 +88829,16 @@ None. The previous Laravel-red logo was a placeholder and is not binding.
 
 ## Accessibility & Inclusion
 Target WCAG 2.2 AA: visible focus, full keyboard operation, labelled form fields and search, sufficient contrast, and respect for `prefers-reduced-motion`.
+``````
+
+## File: renovate.json
+``````json
+{
+  "extends": [
+    "config:recommended"
+  ],
+  "minimumReleaseAge": "3 days"
+}
 ``````
 
 ## File: tsconfig.app.json
@@ -90726,225 +90446,6 @@ import OrderCheckout from "../components/Checkout/OrderCheckout.vue";
 </script>
 ``````
 
-## File: resources/js/pages/Index.vue
-``````vue
-<template>
-    <section aria-labelledby="hero-heading" class="-mt-2">
-        <div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-            <h1
-                id="hero-heading"
-                class="max-w-3xl font-condensed text-[2.4rem] leading-[0.95] font-black tracking-tight sm:text-6xl"
-            >
-                Laptops, priced at the shelf edge.
-            </h1>
-            <div class="flex items-center gap-2">
-                <button
-                    v-for="step in [-1, 1]"
-                    :key="step"
-                    type="button"
-                    class="hidden size-11 items-center justify-center rounded-tag border border-ink bg-tag hover:bg-price sm:inline-flex"
-                    :aria-label="
-                        step < 0 ? 'Scroll shelf left' : 'Scroll shelf right'
-                    "
-                    aria-controls="hero-shelf"
-                    @click="scrollShelf(step)"
-                >
-                    <ChevronLeft
-                        v-if="step < 0"
-                        :size="20"
-                        aria-hidden="true"
-                    />
-                    <ChevronRight v-else :size="20" aria-hidden="true" />
-                </button>
-                <base-button
-                    to="/products"
-                    variant="secondary"
-                    class="hidden! sm:inline-flex!"
-                >
-                    Browse all <ArrowRight :size="18" aria-hidden="true" />
-                </base-button>
-            </div>
-        </div>
-        <base-loading-spinner v-if="!products && !error" class="mt-6" />
-        <p
-            v-else-if="error"
-            role="alert"
-            class="mt-6 border border-signal bg-tag p-6"
-        >
-            Error loading products
-        </p>
-        <ul
-            v-else
-            id="hero-shelf"
-            ref="shelf"
-            class="mt-6 -mr-4 flex snap-x snap-mandatory overflow-x-auto pb-4 sm:-mr-6 [scrollbar-width:thin]"
-        >
-            <li
-                v-if="featured"
-                class="w-[86vw] shrink-0 snap-start sm:w-[40rem] lg:w-[46rem]"
-            >
-                <ShelfTag
-                    :product="featured"
-                    featured
-                    :heading-level="2"
-                    photo-class="h-[22vh] sm:h-[min(40vh,22rem)]"
-                />
-            </li>
-            <li
-                v-for="product in rest"
-                :key="product.id"
-                class="w-[70vw] shrink-0 snap-start sm:w-72"
-            >
-                <ShelfTag
-                    :product="product"
-                    :heading-level="2"
-                    photo-class="h-[22vh] sm:h-[min(40vh,22rem)]"
-                />
-            </li>
-        </ul>
-        <base-button
-            to="/products"
-            variant="secondary"
-            block
-            class="mt-2 sm:hidden!"
-        >
-            Browse all laptops <ArrowRight :size="18" aria-hidden="true" />
-        </base-button>
-    </section>
-    <section
-        v-if="categories?.length"
-        aria-labelledby="aisles-heading"
-        class="mt-20"
-    >
-        <h2
-            id="aisles-heading"
-            class="font-condensed text-3xl font-black tracking-tight sm:text-4xl"
-        >
-            Shop by aisle
-        </h2>
-        <ul class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <li v-for="category in categories" :key="category.slug">
-                <router-link
-                    :to="{
-                        path: '/products',
-                        query: { category: category.slug },
-                    }"
-                    class="on-rail rail group relative flex min-h-28 flex-col justify-between gap-4 p-4 text-white no-underline sm:min-h-32 sm:p-5"
-                >
-                    <span
-                        class="absolute inset-x-0 top-0 h-1.5"
-                        :style="{ background: lineColor(category.slug) }"
-                        aria-hidden="true"
-                    />
-                    <span class="font-expanded text-lg font-black sm:text-xl">{{
-                        category.name
-                    }}</span>
-                    <span
-                        class="flex items-center justify-between text-sm text-white/75"
-                    >
-                        {{ category.products_count }}
-                        {{
-                            category.products_count === 1 ? "laptop" : "laptops"
-                        }}
-                        <ArrowRight
-                            :size="18"
-                            class="transition-transform group-hover:translate-x-1"
-                            aria-hidden="true"
-                        />
-                    </span>
-                </router-link>
-            </li>
-        </ul>
-    </section>
-    <section
-        v-if="products?.length"
-        aria-labelledby="range-heading"
-        class="mt-20"
-    >
-        <div class="flex flex-wrap items-end justify-between gap-3">
-            <h2
-                id="range-heading"
-                class="font-condensed text-3xl font-black tracking-tight sm:text-4xl"
-            >
-                Compare the range
-            </h2>
-            <p class="text-ink-soft">
-                Sorted by price. Select a model for its full data sheet.
-            </p>
-        </div>
-        <div class="mt-6"><RangeTable :products="byPrice" /></div>
-    </section>
-    <section
-        aria-labelledby="built-heading"
-        class="mt-20 grid gap-8 border-t-2 border-ink pt-10 lg:grid-cols-[1fr_1.4fr]"
-    >
-        <h2
-            id="built-heading"
-            class="font-condensed text-3xl font-black tracking-tight sm:text-4xl"
-        >
-            How this demo works
-        </h2>
-        <dl class="grid gap-6 sm:grid-cols-2">
-            <div v-for="fact in facts" :key="fact.term">
-                <dt class="font-bold">{{ fact.term }}</dt>
-                <dd class="mt-1 text-ink-soft">{{ fact.detail }}</dd>
-            </div>
-        </dl>
-    </section>
-</template>
-<script setup lang="ts">
-import { computed, useTemplateRef } from "vue";
-import { ArrowRight, ChevronLeft, ChevronRight } from "@lucide/vue";
-import BaseButton from "../components/base/BaseButton.vue";
-import BaseLoadingSpinner from "../components/base/BaseLoadingSpinner.vue";
-import ShelfTag from "../components/Products/ShelfTag.vue";
-import RangeTable from "../components/Index/RangeTable.vue";
-import { useCategories, useProducts } from "../composables/useApi";
-import { usePageTitle } from "../composables/usePageTitle";
-import { lineColor } from "../data/categories";
-const FEATURED_SLUG = "aurora-air-13";
-const { data: products, error } = useProducts();
-const { data: categories } = useCategories();
-const featured = computed(
-    () =>
-        products.value?.find((product) => product.slug === FEATURED_SLUG) ??
-        products.value?.[0],
-);
-const rest = computed(() =>
-    (products.value ?? []).filter((product) => product !== featured.value),
-);
-const byPrice = computed(() =>
-    [...(products.value ?? [])].sort((a, b) => a.price - b.price),
-);
-const shelf = useTemplateRef<HTMLElement>("shelf");
-const scrollShelf = (step: number) => {
-    shelf.value?.scrollBy({
-        left: step * shelf.value.clientWidth * 0.8,
-        behavior: "smooth",
-    });
-};
-const facts = [
-    {
-        term: "Server-side prices",
-        detail: "The cart sends product IDs and quantities only. Laravel looks up every price and computes the total before charging.",
-    },
-    {
-        term: "Stripe test mode",
-        detail: "Card entry runs on Stripe Elements. Use 4242 4242 4242 4242 with any future date and CVC.",
-    },
-    {
-        term: "Laravel 13 and Vue 3.5",
-        detail: "A JSON API with form requests and API resources, consumed by a Vue SPA built with Vite and Tailwind CSS 4.",
-    },
-    {
-        term: "Tested end to end",
-        detail: "PHPUnit covers the API and checkout, Vitest the components, and Laravel Dusk drives the full flow in Chrome.",
-    },
-];
-usePageTitle(null);
-</script>
-``````
-
 ## File: resources/js/pages/NotFound.vue
 ``````vue
 <template>
@@ -90962,67 +90463,6 @@ usePageTitle(null);
 import BaseButton from "../components/base/BaseButton.vue";
 import { usePageTitle } from "../composables/usePageTitle";
 usePageTitle("Not found");
-</script>
-``````
-
-## File: resources/js/pages/Products.vue
-``````vue
-<template>
-    <base-page-title :title="activeCategory?.name ?? 'All laptops'">
-        {{ subtitle }}
-        <template #actions>
-            <label class="flex items-center gap-2 text-sm font-semibold">
-                Sort
-                <select
-                    :value="sort"
-                    class="min-h-10 rounded-tag border border-ink-faint bg-tag px-3 font-normal"
-                    @change="onSortChange"
-                >
-                    <option value="featured">Featured</option>
-                    <option value="price-asc">Price: low to high</option>
-                    <option value="price-desc">Price: high to low</option>
-                    <option value="name">Name</option>
-                </select>
-            </label>
-        </template>
-    </base-page-title>
-    <CategoryFilter
-        :categories="categories ?? []"
-        :active="category"
-        :query="route.query"
-        class="mb-10"
-    />
-    <ShowAllProducts :category="category" :sort="sort" />
-</template>
-<script setup lang="ts">
-import { computed } from "vue";
-import { useRoute, useRouter, type LocationQueryRaw } from "vue-router";
-import BasePageTitle from "../components/base/BasePageTitle.vue";
-import CategoryFilter from "../components/Products/CategoryFilter.vue";
-import ShowAllProducts from "../components/Products/ShowAllProducts.vue";
-import { useCategories } from "../composables/useApi";
-const route = useRoute();
-const router = useRouter();
-const { data: categories } = useCategories();
-const category = computed(() => String(route.query.category ?? ""));
-const sort = computed(() => String(route.query.sort ?? "featured"));
-const activeCategory = computed(() =>
-    categories.value?.find((item) => item.slug === category.value),
-);
-const subtitle = computed(() =>
-    activeCategory.value
-        ? `${activeCategory.value.products_count} laptops in this aisle.`
-        : "Every model on one shelf. Filter by aisle or sort by price.",
-);
-const updateQuery = (changes: LocationQueryRaw) =>
-    router.replace({ query: { ...route.query, ...changes } });
-const onSortChange = (event: Event) => {
-    if (!(event.target instanceof HTMLSelectElement)) {
-        return;
-    }
-    const { value } = event.target;
-    updateQuery({ sort: value === "featured" ? undefined : value });
-};
 </script>
 ``````
 
@@ -91387,6 +90827,318 @@ class ExampleTest extends TestCase
 }
 ``````
 
+## File: tests/Vue/Header/MobileMenu.spec.ts
+``````typescript
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/vue";
+import { nextTick } from "vue";
+import MobileMenu from "../../../resources/js/components/Header/MobileMenu.vue";
+import { makeRouter, stubBrowserApis } from "./testRouter";
+let browser: ReturnType<typeof stubBrowserApis>;
+beforeEach(() => {
+    browser = stubBrowserApis();
+});
+afterEach(() => vi.unstubAllGlobals());
+const renderMenu = async () => {
+    const router = makeRouter();
+    await router.push("/");
+    await router.isReady();
+    const view = render(MobileMenu, {
+        global: { plugins: [router], stubs: { transition: false } },
+    });
+    return { router, ...view };
+};
+const openMenu = async () => {
+    await fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
+    return screen.getByRole("dialog", { name: "Menu", hidden: true });
+};
+test("opens as a modal dialog, locks scrolling and focuses the first link", async () => {
+    await renderMenu();
+    const toggle = screen.getByRole("button", { name: "Open menu" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const dialog = await openMenu();
+    await waitFor(() =>
+        expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled(),
+    );
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    await waitFor(() =>
+        expect(screen.getByRole("link", { name: /home/i })).toHaveFocus(),
+    );
+    expect(dialog).toBeInTheDocument();
+});
+test("the toggle closes the menu and focus returns to it", async () => {
+    await renderMenu();
+    await openMenu();
+    const toggle = screen.getAllByRole("button", { name: "Close menu" })[0];
+    if (!toggle) throw new Error("toggle missing");
+    await fireEvent.click(toggle);
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+    expect(document.documentElement.style.overflow).toBe("");
+    await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Open menu" })).toHaveFocus(),
+    );
+});
+test("closes with Escape, the cancel event and the in-panel close button", async () => {
+    await renderMenu();
+    let dialog = await openMenu();
+    await fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+    dialog = await openMenu();
+    await fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+    dialog = await openMenu();
+    const buttons = screen.getAllByRole("button", {
+        name: "Close menu",
+        hidden: true,
+    });
+    const inPanel = buttons.find((button) => dialog.contains(button));
+    if (!inPanel) throw new Error("close button missing");
+    await fireEvent.click(inPanel);
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+});
+test("closes on a backdrop click but not on clicks inside the panel", async () => {
+    await renderMenu();
+    const dialog = await openMenu();
+    await fireEvent.click(screen.getByText("Hyllekant"));
+    expect(screen.getByRole("dialog", { hidden: true })).toBeInTheDocument();
+    await fireEvent.click(dialog);
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+});
+test("closes when a link is followed or the route changes", async () => {
+    const { router } = await renderMenu();
+    await openMenu();
+    await fireEvent.click(
+        screen.getByRole("link", { name: /all laptops/i, hidden: true }),
+    );
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+    await waitFor(() =>
+        expect(router.currentRoute.value.fullPath).toBe("/products"),
+    );
+    await openMenu();
+    await router.push("/categories");
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+    // A route change is not a user dismissal, so focus is not pulled back.
+    expect(screen.getByRole("button", { name: "Open menu" })).not.toHaveFocus();
+});
+test("closes when the viewport grows to desktop and cleans up on unmount", async () => {
+    const { unmount } = await renderMenu();
+    await openMenu();
+    browser.emitViewport(false);
+    await Promise.resolve();
+    expect(screen.getByRole("dialog", { hidden: true })).toBeInTheDocument();
+    browser.emitViewport(true);
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+    await openMenu();
+    unmount();
+    expect(browser.mediaQuery.removeEventListener).toHaveBeenCalledWith(
+        "change",
+        expect.any(Function),
+    );
+    expect(document.documentElement.style.overflow).toBe("");
+});
+test("unmounting while the menu is opening skips the modal and focus", async () => {
+    const { unmount } = await renderMenu();
+    // A plain click doesn't wait for Vue, so this unmount is queued before the
+    // open watcher resumes after its nextTick and the panel is already gone.
+    screen.getByRole("button", { name: "Open menu" }).click();
+    await nextTick(() => unmount());
+    await nextTick();
+    expect(HTMLDialogElement.prototype.showModal).not.toHaveBeenCalled();
+    expect(document.documentElement.style.overflow).toBe("");
+});
+``````
+
+## File: tests/Vue/Header/Search.spec.ts
+``````typescript
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, render, screen } from "@testing-library/vue";
+import useSWRV from "swrv";
+import Search from "../../../resources/js/components/Header/Search.vue";
+import type { Product } from "../../../resources/js/types/api";
+import { swrvResponse } from "../helpers";
+import { makeRouter } from "./testRouter";
+vi.mock("swrv", () => ({ default: vi.fn() }));
+const product = (id: number, name: string, slug: string): Product => ({
+    id,
+    name,
+    slug,
+    price: 19990,
+    imageUrl: `/images/products/${slug}.jpg`,
+    description: "",
+    specs: {},
+    categories: [{ id: 1, name: "Everyday", slug: "everyday" }],
+});
+const products = [
+    product(1, "Kestrel Pro 14", "kestrel-pro-14"),
+    product(2, "Kestrel Air 13", "kestrel-air-13"),
+];
+const mockResults = (data: Product[] | undefined) =>
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(swrvResponse(data));
+const renderSearch = async () => {
+    const router = makeRouter();
+    await router.push("/");
+    await router.isReady();
+    const push = vi.spyOn(router, "push");
+    const view = render(Search, { global: { plugins: [router] } });
+    const input = screen.getByRole("combobox", { name: "Search laptops" });
+    return { push, input, ...view };
+};
+const search = async (input: HTMLElement, term: string) => {
+    await fireEvent.focus(input);
+    await fireEvent.update(input, term);
+    await vi.advanceTimersByTimeAsync(200);
+};
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+test("shows debounced results with category and price, and the slash hint only when empty", async () => {
+    mockResults(products);
+    const { input, container } = await renderSearch();
+    expect(container.querySelector("kbd")).toBeInTheDocument();
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    await fireEvent.focus(input);
+    await fireEvent.update(input, "  kestrel ");
+    expect(container.querySelector("kbd")).toBeNull();
+    // Still inside the debounce window.
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(2);
+    expect(options[0]).toHaveTextContent("Kestrel Pro 14");
+    expect(options[0]).toHaveTextContent("Everyday");
+});
+test("tells the user when nothing matches", async () => {
+    mockResults([]);
+    const { input } = await renderSearch();
+    await search(input, "zzz");
+    expect(screen.getByText("No laptops match “zzz”.")).toBeVisible();
+});
+test("stays closed while results are loading", async () => {
+    mockResults(undefined);
+    const { input } = await renderSearch();
+    await search(input, "kes");
+    expect(input).toHaveAttribute("aria-expanded", "false");
+});
+test("arrow keys wrap through results and Enter opens the active product", async () => {
+    mockResults(products);
+    const { input, push } = await renderSearch();
+    await search(input, "kes");
+    await fireEvent.keyDown(input, { key: "Enter" });
+    expect(push).not.toHaveBeenCalled();
+    await fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).toHaveAttribute("aria-activedescendant", "search-option-0");
+    await fireEvent.keyDown(input, { key: "ArrowDown" });
+    await fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).toHaveAttribute("aria-activedescendant", "search-option-0");
+    await fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(input).toHaveAttribute("aria-activedescendant", "search-option-1");
+    expect(screen.getAllByRole("option")[1]).toHaveAttribute(
+        "aria-selected",
+        "true",
+    );
+    await fireEvent.keyDown(input, { key: "Enter" });
+    expect(push).toHaveBeenCalledWith({
+        name: "single.product",
+        params: { slug: "kestrel-air-13" },
+    });
+    expect(input).toHaveValue("");
+    expect(input).toHaveAttribute("aria-expanded", "false");
+});
+test("arrow keys do nothing without results", async () => {
+    mockResults([]);
+    const { input } = await renderSearch();
+    await search(input, "zzz");
+    await fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).not.toHaveAttribute("aria-activedescendant");
+});
+test("hovering highlights and pressing an option opens it", async () => {
+    mockResults(products);
+    const { input, push } = await renderSearch();
+    await search(input, "kes");
+    const [first] = screen.getAllByRole("option");
+    if (!first) throw new Error("no option");
+    await fireEvent.mouseMove(first);
+    expect(input).toHaveAttribute("aria-activedescendant", "search-option-0");
+    await fireEvent.mouseDown(first);
+    expect(push).toHaveBeenCalledWith({
+        name: "single.product",
+        params: { slug: "kestrel-pro-14" },
+    });
+});
+test("Escape and pointer presses outside close the results", async () => {
+    mockResults(products);
+    const { input } = await renderSearch();
+    await search(input, "kes");
+    await fireEvent.keyDown(input, { key: "Escape" });
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    await fireEvent.focus(input);
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    await fireEvent.pointerDown(input);
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    await fireEvent.pointerDown(document.body);
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    await fireEvent.focus(input);
+    document.dispatchEvent(new Event("pointerdown"));
+    await Promise.resolve();
+    expect(input).toHaveAttribute("aria-expanded", "false");
+});
+test("the slash key focuses the search unless the user is typing or using a modifier", async () => {
+    mockResults(undefined);
+    const { input, unmount } = await renderSearch();
+    const other = document.createElement("textarea");
+    document.body.append(other);
+    await fireEvent.keyDown(document, { key: "/", ctrlKey: true });
+    await fireEvent.keyDown(document, { key: "/", metaKey: true });
+    await fireEvent.keyDown(document, { key: "a" });
+    expect(input).not.toHaveFocus();
+    other.focus();
+    await fireEvent.keyDown(document, { key: "/" });
+    expect(other).toHaveFocus();
+    other.blur();
+    await fireEvent.keyDown(document, { key: "/" });
+    expect(input).toHaveFocus();
+    other.remove();
+    unmount();
+});
+test("the slash key still works when nothing has focus", async () => {
+    mockResults(undefined);
+    const { input, unmount } = await renderSearch();
+    const activeElement = vi
+        .spyOn(document, "activeElement", "get")
+        .mockReturnValue(null);
+    await fireEvent.keyDown(document, { key: "/" });
+    activeElement.mockRestore();
+    expect(input).toHaveFocus();
+    unmount();
+});
+test("only queries the API once there is a trimmed search term", async () => {
+    mockResults(undefined);
+    const { input } = await renderSearch();
+    const key = vi.mocked(useSWRV<Product[], Error>).mock.lastCall?.[0];
+    if (typeof key !== "function") throw new Error("expected a key getter");
+    expect(key()).toBeNull();
+    await search(input, " kestrel ");
+    expect(key()).toBe("/api/products?q=kestrel");
+});
+``````
+
 ## File: .env.example
 ``````
 APP_NAME=Laravel
@@ -91567,16 +91319,6 @@ Tokens are defined in `resources/css/app.css` (`@theme`). Follow `DESIGN.md` whe
         <env name="TELESCOPE_ENABLED" value="false"/>
     </php>
 </phpunit>
-``````
-
-## File: renovate.json
-``````json
-{
-  "extends": [
-    "config:recommended"
-  ],
-  "minimumReleaseAge": "3 days"
-}
 ``````
 
 ## File: vitest.config.ts
@@ -92392,215 +92134,280 @@ defineProps<{ products: Product[] }>();
 </script>
 ``````
 
-## File: resources/js/components/Products/ShowAllProducts.vue
+## File: resources/js/pages/Index.vue
 ``````vue
 <template>
-    <base-loading-spinner v-if="!data && !error" :count="8" />
-    <div v-else-if="error" role="alert" class="border border-signal bg-tag p-6">
-        <h2 class="text-xl font-bold">Error loading products</h2>
-        <p class="mt-1 text-ink-soft">
-            The shelf could not be stocked. Check your connection and try again.
-        </p>
-        <base-button variant="outline" class="mt-4" @click="mutate()"
-            >Try again</base-button
-        >
-    </div>
-    <p
-        v-else-if="!sorted.length"
-        class="border border-rule bg-tag p-6 text-ink-soft"
-    >
-        No laptops on this shelf yet.
-    </p>
-    <ul
-        v-else
-        class="grid grid-cols-1 gap-y-12 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-    >
-        <li v-for="product in sorted" :key="product.id">
-            <ShelfTag :product="product" :heading-level="headingLevel" />
-        </li>
-    </ul>
-</template>
-<script setup lang="ts">
-import { computed } from "vue";
-import BaseButton from "../base/BaseButton.vue";
-import BaseLoadingSpinner from "../base/BaseLoadingSpinner.vue";
-import ShelfTag from "./ShelfTag.vue";
-import { useProducts } from "../../composables/useApi";
-import type { Product } from "../../types/api";
-const props = withDefaults(
-    defineProps<{
-        category?: string;
-        sort?: string;
-        headingLevel?: number;
-    }>(),
-    { category: "", sort: "featured", headingLevel: 2 },
-);
-const { data, error, mutate } = useProducts(() => ({
-    category: props.category,
-}));
-type Sorter = (a: Product, b: Product) => number;
-const sorters: Record<string, Sorter> = {
-    "price-asc": (a, b) => a.price - b.price,
-    "price-desc": (a, b) => b.price - a.price,
-    name: (a, b) => a.name.localeCompare(b.name),
-};
-const sorted = computed(() => {
-    const products = [...(data.value ?? [])];
-    const sorter = sorters[props.sort];
-    return sorter ? products.sort(sorter) : products;
-});
-</script>
-``````
-
-## File: resources/js/components/Products/SingleProduct.vue
-``````vue
-<template>
-    <div
-        v-if="error"
-        role="alert"
-        class="mx-auto max-w-xl border border-rule bg-tag p-8 text-center"
-    >
-        <h1 class="text-2xl font-bold">This laptop isn't on the shelf</h1>
-        <p class="mt-2 text-ink-soft">
-            It may have been moved or the link is wrong.
-        </p>
-        <base-button to="/products" variant="secondary" class="mt-6"
-            >Browse all laptops</base-button
-        >
-    </div>
-    <base-loading-spinner
-        v-else-if="!data"
-        label="Loading product ..."
-        :count="1"
-    />
-    <article v-else>
-        <nav aria-label="Breadcrumb" class="mb-6 text-sm text-ink-soft">
-            <ol class="flex flex-wrap items-center gap-x-2">
-                <li>
-                    <router-link to="/products" class="hover:text-ink"
-                        >All laptops</router-link
-                    >
-                </li>
-                <template v-if="category">
-                    <li aria-hidden="true">/</li>
-                    <li>
-                        <router-link
-                            :to="{
-                                path: '/products',
-                                query: { category: category.slug },
-                            }"
-                            class="hover:text-ink"
-                            >{{ category.name }}</router-link
-                        >
-                    </li>
-                </template>
-                <li aria-hidden="true">/</li>
-                <li aria-current="page" class="font-semibold text-ink">
-                    {{ data.name }}
-                </li>
-            </ol>
-        </nav>
-        <div class="grid gap-10 lg:grid-cols-12 lg:gap-12">
-            <div class="lg:col-span-7">
-                <div class="aspect-4/3 overflow-hidden bg-tag">
-                    <ProductImage :src="data.imageUrl" :alt="data.name" eager />
-                </div>
-                <div class="rail h-3" aria-hidden="true" />
-                <section
-                    v-if="specs.length"
-                    aria-labelledby="spec-heading"
-                    class="mx-3 border border-t-0 border-rule bg-tag p-5 sm:p-6"
+    <section aria-labelledby="hero-heading" class="-mt-2">
+        <div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+            <h1
+                id="hero-heading"
+                class="max-w-3xl font-condensed text-[2.4rem] leading-[0.95] font-black tracking-tight sm:text-6xl"
+            >
+                Laptops, priced at the shelf edge.
+            </h1>
+            <div class="flex items-center gap-2">
+                <button
+                    v-for="step in [-1, 1]"
+                    :key="step"
+                    type="button"
+                    class="hidden size-11 items-center justify-center rounded-tag border border-ink bg-tag hover:bg-price sm:inline-flex"
+                    :aria-label="
+                        step < 0 ? 'Scroll shelf left' : 'Scroll shelf right'
+                    "
+                    aria-controls="hero-shelf"
+                    @click="scrollShelf(step)"
                 >
-                    <h2
-                        id="spec-heading"
-                        class="font-expanded text-sm font-bold uppercase tracking-wide"
-                    >
-                        Product data sheet
-                    </h2>
-                    <dl class="mt-4 divide-y divide-rule border-y border-rule">
-                        <div
-                            v-for="spec in specs"
-                            :key="spec.key"
-                            class="grid grid-cols-[9rem_1fr] gap-4 py-2.5 text-[0.95rem]"
-                        >
-                            <dt class="text-ink-soft">{{ spec.label }}</dt>
-                            <dd class="font-medium">{{ spec.value }}</dd>
-                        </div>
-                    </dl>
-                </section>
+                    <ChevronLeft
+                        v-if="step < 0"
+                        :size="20"
+                        aria-hidden="true"
+                    />
+                    <ChevronRight v-else :size="20" aria-hidden="true" />
+                </button>
+                <base-button
+                    to="/products"
+                    variant="secondary"
+                    class="hidden! sm:inline-flex!"
+                >
+                    Browse all <ArrowRight :size="18" aria-hidden="true" />
+                </base-button>
             </div>
-            <div class="lg:col-span-5">
-                <div
-                    class="relative border border-rule bg-tag p-6 sm:p-8 lg:sticky lg:top-6"
+        </div>
+        <base-loading-spinner v-if="!products && !error" class="mt-6" />
+        <p
+            v-else-if="error"
+            role="alert"
+            class="mt-6 border border-signal bg-tag p-6"
+        >
+            Error loading products
+        </p>
+        <ul
+            v-else
+            id="hero-shelf"
+            ref="shelf"
+            class="mt-6 -mr-4 flex snap-x snap-mandatory overflow-x-auto pb-4 sm:-mr-6 [scrollbar-width:thin]"
+        >
+            <li
+                v-if="featured"
+                class="w-[86vw] shrink-0 snap-start sm:w-[40rem] lg:w-[46rem]"
+            >
+                <ShelfTag
+                    :product="featured"
+                    featured
+                    :heading-level="2"
+                    photo-class="h-[22vh] sm:h-[min(40vh,22rem)]"
+                />
+            </li>
+            <li
+                v-for="product in rest"
+                :key="product.id"
+                class="w-[70vw] shrink-0 snap-start sm:w-72"
+            >
+                <ShelfTag
+                    :product="product"
+                    :heading-level="2"
+                    photo-class="h-[22vh] sm:h-[min(40vh,22rem)]"
+                />
+            </li>
+        </ul>
+        <base-button
+            to="/products"
+            variant="secondary"
+            block
+            class="mt-2 sm:hidden!"
+        >
+            Browse all laptops <ArrowRight :size="18" aria-hidden="true" />
+        </base-button>
+    </section>
+    <section
+        v-if="categories?.length"
+        aria-labelledby="aisles-heading"
+        class="mt-20"
+    >
+        <h2
+            id="aisles-heading"
+            class="font-condensed text-3xl font-black tracking-tight sm:text-4xl"
+        >
+            Shop by aisle
+        </h2>
+        <ul class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+            <li v-for="category in categories" :key="category.slug">
+                <router-link
+                    :to="{
+                        path: '/products',
+                        query: { category: category.slug },
+                    }"
+                    class="on-rail rail group relative flex min-h-28 flex-col justify-between gap-4 p-4 text-white no-underline sm:min-h-32 sm:p-5"
                 >
                     <span
                         class="absolute inset-x-0 top-0 h-1.5"
-                        :style="{ background: lineColor(category?.slug) }"
+                        :style="{ background: lineColor(category.slug) }"
                         aria-hidden="true"
                     />
-                    <h1
-                        class="font-condensed text-4xl leading-none font-black tracking-tight sm:text-5xl"
+                    <span class="font-expanded text-lg font-black sm:text-xl">{{
+                        category.name
+                    }}</span>
+                    <span
+                        class="flex items-center justify-between text-sm text-white/75"
                     >
-                        {{ data.name }}
-                    </h1>
-                    <p
-                        class="mt-4 max-w-prose text-[1.05rem] leading-relaxed text-ink-soft"
-                    >
-                        {{ data.description }}
-                    </p>
-                    <div class="mt-6 inline-block bg-price px-3 pt-3 pb-2">
-                        <Price :value="data.price" size="xl" />
-                    </div>
-                    <AddToCartButton
-                        :product="data"
-                        size="lg"
-                        block
-                        class="mt-6"
-                    />
-                    <p
-                        v-if="inCart"
-                        class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-4 text-sm"
-                        aria-live="polite"
-                    >
-                        <span
-                            ><strong>{{ inCart }}</strong> in your cart</span
-                        >
-                        <router-link
-                            to="/checkout"
-                            class="font-semibold underline"
-                            >Go to checkout</router-link
-                        >
-                    </p>
-                </div>
-            </div>
+                        {{ category.products_count }}
+                        {{
+                            category.products_count === 1 ? "laptop" : "laptops"
+                        }}
+                        <ArrowRight
+                            :size="18"
+                            class="transition-transform group-hover:translate-x-1"
+                            aria-hidden="true"
+                        />
+                    </span>
+                </router-link>
+            </li>
+        </ul>
+    </section>
+    <section
+        v-if="byPrice.length"
+        aria-labelledby="range-heading"
+        class="mt-20"
+    >
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <h2
+                id="range-heading"
+                class="font-condensed text-3xl font-black tracking-tight sm:text-4xl"
+            >
+                Compare the range
+            </h2>
+            <p class="text-ink-soft">
+                Sorted by price. Select a model for its full data sheet.
+            </p>
         </div>
-    </article>
+        <div class="mt-6"><RangeTable :products="byPrice" /></div>
+    </section>
+    <section
+        aria-labelledby="built-heading"
+        class="mt-20 grid gap-8 border-t-2 border-ink pt-10 lg:grid-cols-[1fr_1.4fr]"
+    >
+        <h2
+            id="built-heading"
+            class="font-condensed text-3xl font-black tracking-tight sm:text-4xl"
+        >
+            How this demo works
+        </h2>
+        <dl class="grid gap-6 sm:grid-cols-2">
+            <div v-for="fact in facts" :key="fact.term">
+                <dt class="font-bold">{{ fact.term }}</dt>
+                <dd class="mt-1 text-ink-soft">{{ fact.detail }}</dd>
+            </div>
+        </dl>
+    </section>
+</template>
+<script setup lang="ts">
+import { computed, useTemplateRef } from "vue";
+import { ArrowRight, ChevronLeft, ChevronRight } from "@lucide/vue";
+import BaseButton from "../components/base/BaseButton.vue";
+import BaseLoadingSpinner from "../components/base/BaseLoadingSpinner.vue";
+import ShelfTag from "../components/Products/ShelfTag.vue";
+import RangeTable from "../components/Index/RangeTable.vue";
+import { useCategories, useProducts } from "../composables/useApi";
+import { usePageTitle } from "../composables/usePageTitle";
+import { lineColor } from "../data/categories";
+const FEATURED_SLUG = "aurora-air-13";
+const { data: products, error } = useProducts();
+const { data: categories } = useCategories();
+const list = computed(() => products.value ?? []);
+const featured = computed(
+    () =>
+        list.value.find((product) => product.slug === FEATURED_SLUG) ??
+        list.value[0],
+);
+const rest = computed(() =>
+    list.value.filter((product) => product !== featured.value),
+);
+const byPrice = computed(() =>
+    [...list.value].sort((a, b) => a.price - b.price),
+);
+const shelf = useTemplateRef<HTMLElement>("shelf");
+const scrollShelf = (step: number) => {
+    shelf.value?.scrollBy({
+        left: step * shelf.value.clientWidth * 0.8,
+        behavior: "smooth",
+    });
+};
+const facts = [
+    {
+        term: "Server-side prices",
+        detail: "The cart sends product IDs and quantities only. Laravel looks up every price and computes the total before charging.",
+    },
+    {
+        term: "Stripe test mode",
+        detail: "Card entry runs on Stripe Elements. Use 4242 4242 4242 4242 with any future date and CVC.",
+    },
+    {
+        term: "Laravel 13 and Vue 3.5",
+        detail: "A JSON API with form requests and API resources, consumed by a Vue SPA built with Vite and Tailwind CSS 4.",
+    },
+    {
+        term: "Tested end to end",
+        detail: "PHPUnit covers the API and checkout, Vitest the components, and Laravel Dusk drives the full flow in Chrome.",
+    },
+];
+usePageTitle(null);
+</script>
+``````
+
+## File: resources/js/pages/Products.vue
+``````vue
+<template>
+    <base-page-title :title="activeCategory?.name ?? 'All laptops'">
+        {{ subtitle }}
+        <template #actions>
+            <label class="flex items-center gap-2 text-sm font-semibold">
+                Sort
+                <select
+                    v-model="sort"
+                    class="min-h-10 rounded-tag border border-ink-faint bg-tag px-3 font-normal"
+                >
+                    <option value="featured">Featured</option>
+                    <option value="price-asc">Price: low to high</option>
+                    <option value="price-desc">Price: high to low</option>
+                    <option value="name">Name</option>
+                </select>
+            </label>
+        </template>
+    </base-page-title>
+    <CategoryFilter
+        :categories="categories ?? []"
+        :active="category"
+        :query="route.query"
+        class="mb-10"
+    />
+    <ShowAllProducts :category="category" :sort="sort" />
 </template>
 <script setup lang="ts">
 import { computed } from "vue";
-import { useRoute } from "vue-router";
-import BaseButton from "../base/BaseButton.vue";
-import BaseLoadingSpinner from "../base/BaseLoadingSpinner.vue";
-import Price from "./Price.vue";
-import ProductImage from "./ProductImage.vue";
-import AddToCartButton from "./AddToCartButton.vue";
-import { useProduct } from "../../composables/useApi";
-import { usePageTitle } from "../../composables/usePageTitle";
-import { useCart } from "../../store/useCart";
-import { lineColor, primaryCategory } from "../../data/categories";
-import { specSheet } from "../../utils/specs";
+import { useRoute, useRouter, type LocationQueryRaw } from "vue-router";
+import BasePageTitle from "../components/base/BasePageTitle.vue";
+import CategoryFilter from "../components/Products/CategoryFilter.vue";
+import ShowAllProducts from "../components/Products/ShowAllProducts.vue";
+import { useCategories } from "../composables/useApi";
 const route = useRoute();
-const store = useCart();
-const { data, error } = useProduct(() => {
-    const { slug } = route.params;
-    return Array.isArray(slug) ? slug[0] : slug;
+const router = useRouter();
+const { data: categories } = useCategories();
+const updateQuery = (changes: LocationQueryRaw) =>
+    router.replace({ query: { ...route.query, ...changes } });
+const category = computed(() => String(route.query.category ?? ""));
+const sort = computed({
+    get: () => String(route.query.sort ?? "featured"),
+    set: (value: string) =>
+        updateQuery({ sort: value === "featured" ? undefined : value }),
 });
-const category = computed(() => primaryCategory(data.value));
-const specs = computed(() => specSheet(data.value?.specs));
-const inCart = computed(() =>
-    data.value ? store.quantityOf(data.value.slug) : 0,
+const activeCategory = computed(() =>
+    categories.value?.find((item) => item.slug === category.value),
 );
-usePageTitle(() => data.value?.name);
+const subtitle = computed(() =>
+    activeCategory.value
+        ? `${activeCategory.value.products_count} laptops in this aisle.`
+        : "Every model on one shelf. Filter by aisle or sort by price.",
+);
 </script>
 ``````
 
@@ -92983,6 +92790,214 @@ const { getCartContent: items, getCartTotal: total } = storeToRefs(store);
 </script>
 ``````
 
+## File: resources/js/components/Products/ShowAllProducts.vue
+``````vue
+<template>
+    <div v-if="error" role="alert" class="border border-signal bg-tag p-6">
+        <h2 class="text-xl font-bold">Error loading products</h2>
+        <p class="mt-1 text-ink-soft">
+            The shelf could not be stocked. Check your connection and try again.
+        </p>
+        <base-button variant="outline" class="mt-4" @click="mutate()"
+            >Try again</base-button
+        >
+    </div>
+    <base-loading-spinner v-else-if="!data" :count="8" />
+    <p
+        v-else-if="!data.length"
+        class="border border-rule bg-tag p-6 text-ink-soft"
+    >
+        No laptops on this shelf yet.
+    </p>
+    <ul
+        v-else
+        class="grid grid-cols-1 gap-y-12 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+    >
+        <li v-for="product in sortProducts(data)" :key="product.id">
+            <ShelfTag :product="product" :heading-level="headingLevel" />
+        </li>
+    </ul>
+</template>
+<script setup lang="ts">
+import BaseButton from "../base/BaseButton.vue";
+import BaseLoadingSpinner from "../base/BaseLoadingSpinner.vue";
+import ShelfTag from "./ShelfTag.vue";
+import { useProducts } from "../../composables/useApi";
+import type { Product } from "../../types/api";
+const props = withDefaults(
+    defineProps<{
+        category?: string;
+        sort?: string;
+        headingLevel?: number;
+    }>(),
+    { category: "", sort: "featured", headingLevel: 2 },
+);
+const { data, error, mutate } = useProducts(() => ({
+    category: props.category,
+}));
+type Sorter = (a: Product, b: Product) => number;
+const sorters: Record<string, Sorter> = {
+    "price-asc": (a, b) => a.price - b.price,
+    "price-desc": (a, b) => b.price - a.price,
+    name: (a, b) => a.name.localeCompare(b.name),
+};
+const sortProducts = (products: Product[]) => {
+    const sorter = sorters[props.sort];
+    return sorter ? [...products].sort(sorter) : products;
+};
+</script>
+``````
+
+## File: resources/js/components/Products/SingleProduct.vue
+``````vue
+<template>
+    <div
+        v-if="error"
+        role="alert"
+        class="mx-auto max-w-xl border border-rule bg-tag p-8 text-center"
+    >
+        <h1 class="text-2xl font-bold">This laptop isn't on the shelf</h1>
+        <p class="mt-2 text-ink-soft">
+            It may have been moved or the link is wrong.
+        </p>
+        <base-button to="/products" variant="secondary" class="mt-6"
+            >Browse all laptops</base-button
+        >
+    </div>
+    <base-loading-spinner
+        v-else-if="!data"
+        label="Loading product ..."
+        :count="1"
+    />
+    <article v-else>
+        <nav aria-label="Breadcrumb" class="mb-6 text-sm text-ink-soft">
+            <ol class="flex flex-wrap items-center gap-x-2">
+                <li>
+                    <router-link to="/products" class="hover:text-ink"
+                        >All laptops</router-link
+                    >
+                </li>
+                <template v-if="category">
+                    <li aria-hidden="true">/</li>
+                    <li>
+                        <router-link
+                            :to="{
+                                path: '/products',
+                                query: { category: category.slug },
+                            }"
+                            class="hover:text-ink"
+                            >{{ category.name }}</router-link
+                        >
+                    </li>
+                </template>
+                <li aria-hidden="true">/</li>
+                <li aria-current="page" class="font-semibold text-ink">
+                    {{ data.name }}
+                </li>
+            </ol>
+        </nav>
+        <div class="grid gap-10 lg:grid-cols-12 lg:gap-12">
+            <div class="lg:col-span-7">
+                <div class="aspect-4/3 overflow-hidden bg-tag">
+                    <ProductImage :src="data.imageUrl" :alt="data.name" eager />
+                </div>
+                <div class="rail h-3" aria-hidden="true" />
+                <section
+                    v-if="specs.length"
+                    aria-labelledby="spec-heading"
+                    class="mx-3 border border-t-0 border-rule bg-tag p-5 sm:p-6"
+                >
+                    <h2
+                        id="spec-heading"
+                        class="font-expanded text-sm font-bold uppercase tracking-wide"
+                    >
+                        Product data sheet
+                    </h2>
+                    <dl class="mt-4 divide-y divide-rule border-y border-rule">
+                        <div
+                            v-for="spec in specs"
+                            :key="spec.key"
+                            class="grid grid-cols-[9rem_1fr] gap-4 py-2.5 text-[0.95rem]"
+                        >
+                            <dt class="text-ink-soft">{{ spec.label }}</dt>
+                            <dd class="font-medium">{{ spec.value }}</dd>
+                        </div>
+                    </dl>
+                </section>
+            </div>
+            <div class="lg:col-span-5">
+                <div
+                    class="relative border border-rule bg-tag p-6 sm:p-8 lg:sticky lg:top-6"
+                >
+                    <span
+                        class="absolute inset-x-0 top-0 h-1.5"
+                        :style="{ background: lineColor(category?.slug) }"
+                        aria-hidden="true"
+                    />
+                    <h1
+                        class="font-condensed text-4xl leading-none font-black tracking-tight sm:text-5xl"
+                    >
+                        {{ data.name }}
+                    </h1>
+                    <p
+                        class="mt-4 max-w-prose text-[1.05rem] leading-relaxed text-ink-soft"
+                    >
+                        {{ data.description }}
+                    </p>
+                    <div class="mt-6 inline-block bg-price px-3 pt-3 pb-2">
+                        <Price :value="data.price" size="xl" />
+                    </div>
+                    <AddToCartButton
+                        :product="data"
+                        size="lg"
+                        block
+                        class="mt-6"
+                    />
+                    <p
+                        v-if="store.quantityOf(data.slug)"
+                        class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-4 text-sm"
+                        aria-live="polite"
+                    >
+                        <span
+                            ><strong>{{ store.quantityOf(data.slug) }}</strong>
+                            in your cart</span
+                        >
+                        <router-link
+                            to="/checkout"
+                            class="font-semibold underline"
+                            >Go to checkout</router-link
+                        >
+                    </p>
+                </div>
+            </div>
+        </div>
+    </article>
+</template>
+<script setup lang="ts">
+import { computed } from "vue";
+import { useRoute } from "vue-router";
+import BaseButton from "../base/BaseButton.vue";
+import BaseLoadingSpinner from "../base/BaseLoadingSpinner.vue";
+import Price from "./Price.vue";
+import ProductImage from "./ProductImage.vue";
+import AddToCartButton from "./AddToCartButton.vue";
+import { useProduct } from "../../composables/useApi";
+import { usePageTitle } from "../../composables/usePageTitle";
+import { useCart } from "../../store/useCart";
+import { lineColor, primaryCategory } from "../../data/categories";
+import { specSheet } from "../../utils/specs";
+const route = useRoute();
+const store = useCart();
+const { data, error } = useProduct(() => {
+    const { slug } = route.params;
+    return Array.isArray(slug) ? slug[0] : slug;
+});
+const category = computed(() => primaryCategory(data.value));
+const specs = computed(() => specSheet(data.value?.specs));
+usePageTitle(() => data.value?.name);
+</script>
+``````
+
 ## File: tests/Vue/Products/ShowallProducts.spec.ts
 ``````typescript
 import "@testing-library/jest-dom/vitest";
@@ -93227,28 +93242,6 @@ test("skips the aisle crumb and data sheet when the product has neither", () => 
 });
 ``````
 
-## File: .gitignore
-``````
-/node_modules
-/public/hot
-/public/storage
-/storage/*.key
-/vendor
-.phpunit.result.cache
-Homestead.json
-Homestead.yaml
-npm-debug.log
-yarn-error.log
-/.idea
-/.vscode
-.env
-.env.testing
-/public/build
-/.phpunit.cache
-*.tsbuildinfo
-/coverage
-``````
-
 ## File: composer.json
 ``````json
 {
@@ -93318,126 +93311,6 @@ yarn-error.log
     "minimum-stability": "stable",
     "prefer-stable": true
 }
-``````
-
-## File: README.md
-``````markdown
-[![CircleCI](https://dl.circleci.com/status-badge/img/gh/w3bdesign/laravel-vue-ecommerce/tree/main.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/gh/w3bdesign/laravel-vue-ecommerce/tree/main)
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=w3bdesign_laravel-vue&metric=alert_status)](https://sonarcloud.io/dashboard?id=w3bdesign_laravel-vue)
-[![codecov](https://codecov.io/gh/w3bdesign/laravel-vue-ecommerce/graph/badge.svg)](https://codecov.io/gh/w3bdesign/laravel-vue-ecommerce)
-
-# Laravel eCommerce
-
-Ecommerce site with Laravel 13, Vue 3 and Stripe.
-
-Live storefront: **Hyllekant**, a fictional Norwegian laptop shop (demo catalog, Stripe test payments only).
-
-### Screenshots
-
-<img src="DOCS/screenshots/after/desktop-home.png" alt="Hyllekant home page: shelf of laptops with yellow price tags" />
-
-| Product page | Checkout (mobile) |
-| --- | --- |
-| <img src="DOCS/screenshots/after/desktop-product.png" alt="Product page with data sheet" /> | <img src="DOCS/screenshots/after/mobile-checkout.png" alt="Mobile checkout with Stripe card field" width="300" /> |
-
-More: [all redesign screenshots](DOCS/screenshots/after) · [previous design](DOCS/screenshots/before)
-
-## Features
-
--   Laravel 13 on PHP 8.6
-
--   Vue 3 with SFC and `<script setup>` syntax, built with Vite
-
--   Tailwind CSS 4
-
--   Pinia state management
-
--   State persist with pinia-plugin-persistedstate
-
--   Product search integrated with Laravel
-
--   Order form setup with FormKit and builtin validation
-
--   Stripe for payments
-
--   Easily change currency by setting two environment variables: `CASHIER_CURRENCY` and `CASHIER_CURRENCY_LOCALE`
-
--   Code linting with Laravel Pint
-
--   "Hyllekant" shelf-tag design system built on Tailwind CSS 4 `@theme` tokens, self-hosted Archivo variable font and Lucide icons
-
--   Server-side pricing: the cart sends only product IDs and quantities; Laravel computes the total from the database before charging
-
--   JSON API with Form Requests, API Resources, a `PlaceOrder` action and rate-limited checkout
-
--   Category browsing, sorting, keyboard-accessible search combobox and a product data sheet
-
--   Accessible responsive mobile menu (focus trap, Escape to close), skip link, visible focus and reduced-motion support (WCAG 2.2 AA target)
-
--   SonarCloud code quality scanner integration on all pull requests
-
--   Laravel Dusk, PHPUnit and Vitest tests with CircleCI integration
-
-## Main dependencies:
-
--   `vue`: Vue.js 3, a progressive JavaScript framework (written in strict TypeScript here, checked with `vue-tsc`)
--   `vue-router`: Official router for Vue.js 3
--   `pinia`: Intuitive, type safe, light and flexible Store for Vue using the Composition API
--   `pinia-plugin-persistedstate`: Persist and rehydrate Pinia stores
--   `@lucide/vue`: Icon set
--   `@fontsource-variable/archivo`: Self-hosted variable font
--   `@stripe/stripe-js`: Stripe.js and Elements for collecting payment information
--   `@formkit/vue`: Form handling and validation for Vue 3
--   `@formkit/addons`: Addons for FormKit, including support for Stripe Elements
--   `swrv`: Stale-While-Revalidate data fetching for Vue
-
-## Setup
-
--   Fork or clone the project
-
--   Ensure you have PHP 8.3 or newer installed and setup properly (PHP 8.6 recommended; alternatively use Docker, see <https://laravel.com/docs/13.x/sail>)
-
--   SQLite works out of the box (`touch database/database.sqlite`). MySQL or PostgreSQL can be used by changing the `DB_*` values in `.env`
-
--   Ensure you have Node 22.22+ / 24.15+ / 26+ installed
-
--   Rename `.env.example` to `.env` and modify the values. Frontend variables are prefixed with `VITE_` (e.g. `VITE_STRIPE_KEY`) and are read at build time
-
--   Run `composer install` to install the PHP dependencies with Composer. Check out <https://getcomposer.org/> if necessary
-
--   Run `npm install` to install the Node dependencies needed by the project. Check out <https://nodejs.org/en/> if necessary
-
--   Run `php artisan key:generate` and then `php artisan migrate --seed` to set up the database with the demo catalog (12 fictional laptops in 5 categories, local product photos)
-
--   Run `npm run dev` to start the Vite dev server (or `npm run build` for a production build)
-
--   Run `php artisan serve` to serve the PHP files
-
--   Open up `http://localhost:8000` in your browser
-
--   Add your Stripe test keys (`STRIPE_KEY`, `STRIPE_SECRET`, `VITE_STRIPE_KEY`) to `.env` and pay with test card `4242 4242 4242 4242`
-
--   Run the tests with `php artisan test`, `npm run type-check` (vue-tsc), `npm test` (Vitest) and `php artisan dusk` (requires Chrome and a running server)
-
-
-
-## API
-
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| GET | `/api/products?q=&category=` | List products (optional search and category filter) |
-| GET | `/api/product/{slug}` | Single product with specs and categories |
-| GET | `/api/categories` | Categories with product counts |
-| GET | `/api/categories/{slug}` | Category with its products |
-| POST | `/api/purchase` | Place an order: customer fields, `payment_method_id` and `cart: [{id, quantity}]`. Returns 201, 422 on validation errors or 402 on payment failure |
-
-Product photo credits are in [DOCS/image-credits.md](DOCS/image-credits.md).
-
-## TODO
-
--   Consider adding an admin dashboard
-
--   Look into performance optimization
 ``````
 
 ## File: .github/workflows/repomix.yml
@@ -93665,6 +93538,148 @@ onBeforeUnmount(() => {
     document.documentElement.style.overflow = "";
 });
 </script>
+``````
+
+## File: .gitignore
+``````
+/node_modules
+/public/hot
+/public/storage
+/storage/*.key
+/vendor
+.phpunit.result.cache
+Homestead.json
+Homestead.yaml
+npm-debug.log
+yarn-error.log
+/.idea
+/.vscode
+.env
+.env.testing
+/public/build
+/.phpunit.cache
+*.tsbuildinfo
+/coverage
+``````
+
+## File: README.md
+``````markdown
+[![CircleCI](https://dl.circleci.com/status-badge/img/gh/w3bdesign/laravel-vue-ecommerce/tree/main.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/gh/w3bdesign/laravel-vue-ecommerce/tree/main)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=w3bdesign_laravel-vue&metric=alert_status)](https://sonarcloud.io/dashboard?id=w3bdesign_laravel-vue)
+[![codecov](https://codecov.io/gh/w3bdesign/laravel-vue-ecommerce/graph/badge.svg)](https://codecov.io/gh/w3bdesign/laravel-vue-ecommerce)
+
+# Laravel eCommerce
+
+Ecommerce site with Laravel 13, Vue 3 and Stripe.
+
+Live storefront: **Hyllekant**, a fictional Norwegian laptop shop (demo catalog, Stripe test payments only).
+
+### Screenshots
+
+<img src="DOCS/screenshots/after/desktop-home.png" alt="Hyllekant home page: shelf of laptops with yellow price tags" />
+
+| Product page | Checkout (mobile) |
+| --- | --- |
+| <img src="DOCS/screenshots/after/desktop-product.png" alt="Product page with data sheet" /> | <img src="DOCS/screenshots/after/mobile-checkout.png" alt="Mobile checkout with Stripe card field" width="300" /> |
+
+More: [all redesign screenshots](DOCS/screenshots/after) · [previous design](DOCS/screenshots/before)
+
+## Features
+
+-   Laravel 13 on PHP 8.6
+
+-   Vue 3 with SFC and `<script setup>` syntax, built with Vite
+
+-   Tailwind CSS 4
+
+-   Pinia state management
+
+-   State persist with pinia-plugin-persistedstate
+
+-   Product search integrated with Laravel
+
+-   Order form setup with FormKit and builtin validation
+
+-   Stripe for payments
+
+-   Easily change currency by setting two environment variables: `CASHIER_CURRENCY` and `CASHIER_CURRENCY_LOCALE`
+
+-   Code linting with Laravel Pint
+
+-   "Hyllekant" shelf-tag design system built on Tailwind CSS 4 `@theme` tokens, self-hosted Archivo variable font and Lucide icons
+
+-   Server-side pricing: the cart sends only product IDs and quantities; Laravel computes the total from the database before charging
+
+-   JSON API with Form Requests, API Resources, a `PlaceOrder` action and rate-limited checkout
+
+-   Category browsing, sorting, keyboard-accessible search combobox and a product data sheet
+
+-   Accessible responsive mobile menu (focus trap, Escape to close), skip link, visible focus and reduced-motion support (WCAG 2.2 AA target)
+
+-   SonarCloud code quality scanner integration on all pull requests
+
+-   Laravel Dusk, PHPUnit and Vitest tests with CircleCI integration
+
+## Main dependencies:
+
+-   `vue`: Vue.js 3, a progressive JavaScript framework (written in strict TypeScript here, checked with `vue-tsc`)
+-   `vue-router`: Official router for Vue.js 3
+-   `pinia`: Intuitive, type safe, light and flexible Store for Vue using the Composition API
+-   `pinia-plugin-persistedstate`: Persist and rehydrate Pinia stores
+-   `@lucide/vue`: Icon set
+-   `@fontsource-variable/archivo`: Self-hosted variable font
+-   `@stripe/stripe-js`: Stripe.js and Elements for collecting payment information
+-   `@formkit/vue`: Form handling and validation for Vue 3
+-   `@formkit/addons`: Addons for FormKit, including support for Stripe Elements
+-   `swrv`: Stale-While-Revalidate data fetching for Vue
+
+## Setup
+
+-   Fork or clone the project
+
+-   Ensure you have PHP 8.3 or newer installed and setup properly (PHP 8.6 recommended; alternatively use Docker, see <https://laravel.com/docs/13.x/sail>)
+
+-   SQLite works out of the box (`touch database/database.sqlite`). MySQL or PostgreSQL can be used by changing the `DB_*` values in `.env`
+
+-   Ensure you have Node 22.22+ / 24.15+ / 26+ installed
+
+-   Rename `.env.example` to `.env` and modify the values. Frontend variables are prefixed with `VITE_` (e.g. `VITE_STRIPE_KEY`) and are read at build time
+
+-   Run `composer install` to install the PHP dependencies with Composer. Check out <https://getcomposer.org/> if necessary
+
+-   Run `npm install` to install the Node dependencies needed by the project. Check out <https://nodejs.org/en/> if necessary
+
+-   Run `php artisan key:generate` and then `php artisan migrate --seed` to set up the database with the demo catalog (12 fictional laptops in 5 categories, local product photos)
+
+-   Run `npm run dev` to start the Vite dev server (or `npm run build` for a production build)
+
+-   Run `php artisan serve` to serve the PHP files
+
+-   Open up `http://localhost:8000` in your browser
+
+-   Add your Stripe test keys (`STRIPE_KEY`, `STRIPE_SECRET`, `VITE_STRIPE_KEY`) to `.env` and pay with test card `4242 4242 4242 4242`
+
+-   Run the tests with `php artisan test`, `npm run type-check` (vue-tsc), `npm test` (Vitest) and `php artisan dusk` (requires Chrome and a running server)
+
+
+
+## API
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/products?q=&category=` | List products (optional search and category filter) |
+| GET | `/api/product/{slug}` | Single product with specs and categories |
+| GET | `/api/categories` | Categories with product counts |
+| GET | `/api/categories/{slug}` | Category with its products |
+| POST | `/api/purchase` | Place an order: customer fields, `payment_method_id` and `cart: [{id, quantity}]`. Returns 201, 422 on validation errors or 402 on payment failure |
+
+Product photo credits are in [DOCS/image-credits.md](DOCS/image-credits.md).
+
+## TODO
+
+-   Consider adding an admin dashboard
+
+-   Look into performance optimization
 ``````
 
 ## File: package.json
