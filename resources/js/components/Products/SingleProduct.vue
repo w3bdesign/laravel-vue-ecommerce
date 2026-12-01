@@ -52,6 +52,10 @@ import { useRoute } from "vue-router";
 
 import { useCart } from "../../store/useCart";
 import { formatPrice } from "../../utils/functions";
+import fallbackProductImage from "../../../img/jpg/product-image.jpg";
+
+const placeholderImage =
+    import.meta.env.VITE_PLACEHOLDER_LARGE_IMAGE_URL || fallbackProductImage;
 
 const route = useRoute();
 const store = useCart();

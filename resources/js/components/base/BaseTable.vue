@@ -6,7 +6,7 @@
     </div>
     <div class="relative mt-2 overflow-x-auto">
         <table
-            class="w-full flex flex-row flex-no-wrap sm:bg-white rounded-lg overflow-hidden sm:shadow-lg my-5"
+            class="w-full flex flex-row flex-nowrap sm:bg-white rounded-lg overflow-hidden sm:shadow-lg my-5"
         >
             <caption class="sr-only">
                 {{
@@ -15,7 +15,7 @@
             </caption>
             <thead class="text-white">
                 <tr
-                    class="bg-gray-600 flex flex-col flex-no wrap sm:table-row rounded-l-lg sm:rounded-none mb-2 sm:mb-0"
+                    class="bg-gray-600 flex flex-col flex-nowrap sm:table-row rounded-l-lg sm:rounded-none mb-2 sm:mb-0"
                 >
                     <th
                         v-for="header in tableHeaders"
@@ -28,13 +28,11 @@
                 </tr>
             </thead>
             <tbody class="flex-1 sm:flex-none">
-                <tr
-                    class="flex flex-col flex-no wrap sm:table-row mb-2 sm:mb-0"
-                >
+                <tr class="flex flex-col flex-nowrap sm:table-row mb-2 sm:mb-0">
                     <td
                         :key="data"
                         v-for="data in tableData"
-                        class="border-grey-light border hover:bg-gray-100 p-3 text-center"
+                        class="border-gray-200 border hover:bg-gray-100 p-3 text-center"
                     >
                         {{ data }}
                     </td>

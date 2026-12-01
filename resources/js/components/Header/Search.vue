@@ -1,6 +1,6 @@
 <template>
     <input
-        class="w-full px-3 py-2 my-2 border-2 border-gray-300 rounded-md text-sm focus:border-blue-500 focus:outline-none transition-all duration-300"
+        class="w-full px-3 py-2 my-2 border-2 border-gray-300 rounded-md text-sm focus:border-blue-500 focus:outline-hidden transition-all duration-300"
         type="text"
         v-model="searchTerm"
         placeholder="Search"
@@ -8,13 +8,13 @@
 
     <div v-if="data && data.length > 0 && searchTerm.length > 0">
         <div
-            class="flex justify-center absolute bg-white left-0 right-0 h-auto mx-auto py-16 px-8 shadow-md overflow-y-auto overflow-x-hidden scrolling-touch z-50 max-w-screen-md"
+            class="flex justify-center absolute bg-white left-0 right-0 h-auto mx-auto py-16 px-8 shadow-md overflow-y-auto overflow-x-hidden z-50 max-w-screen-md"
         >
             <div class="w-full">
                 <div
                     v-for="product in data"
                     :key="product.id"
-                    class="border-t-2 border-b-2 border-grey-500 py-4 w-full"
+                    class="border-t-2 border-b-2 border-gray-200 py-4 w-full"
                 >
                     <RouterLink
                         :to="{
@@ -26,7 +26,7 @@
                             <div class="mr-8 md:mr-0">
                                 <img
                                     v-if="product.imageUrl"
-                                    class="transform scale-70 max-w-[90px] max-h-full transition ease-in-out duration-200 transform-origin-center left-0 w-65 h-auto object-contain"
+                                    class="transform max-w-[90px] max-h-full transition ease-in-out duration-200 left-0 h-auto object-contain"
                                     :alt="product.name"
                                     :src="product.imageUrl"
                                 />
@@ -66,6 +66,6 @@ const searchTerm = ref("");
 
 const { data } = useSWRV(
     () => (searchTerm.value ? `/api/products?q=${searchTerm.value}` : null),
-    fetcher
+    fetcher,
 );
 </script>

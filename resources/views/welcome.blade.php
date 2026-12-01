@@ -12,7 +12,7 @@
 
     <!-- Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
-    <link href="{{ asset('css/app.css') }}" rel="stylesheet">
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <style>
         body {
@@ -22,10 +22,7 @@
 </head>
 
 <body class="antialiased">
-    <div id="app" class="container p-4 mx-auto">
-        <layout-component />
-    </div>
-    <script src="{{ mix('js/app.js') }}"></script>
+    <div id="app" class="container p-4 mx-auto"></div>
 
 </body>
 

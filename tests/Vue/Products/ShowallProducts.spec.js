@@ -1,12 +1,10 @@
 import { render } from "@testing-library/vue";
+import useSWRV from "swrv";
 import ShowAllProducts from "../../../resources/js/components/Products/ShowAllProducts.vue";
 import formatPrice from "../../../resources/js/utils/functions";
 
-import "@testing-library/jest-dom";
-
-jest.mock("swrv", () => ({
-    __esModule: true,
-    default: jest.fn(),
+vi.mock("swrv", () => ({
+    default: vi.fn(),
 }));
 
 const useRouterLink = {
@@ -29,7 +27,6 @@ const useRouterLink = {
  * @name verifyProductsAreRenderedAndRouterLinkWorksTest
  */
 test("Verify products are rendered and router-link works", async () => {
-    const useSWRV = require("swrv").default;
     const products = [
         {
             id: 1,
@@ -58,7 +55,9 @@ test("Verify products are rendered and router-link works", async () => {
 
     for (const product of products) {
         expect(getByText(product.name)).toBeInTheDocument();
-        expect(getByText(formatPrice(product.price))).toBeInTheDocument();
+        expect(
+            getByText(formatPrice(product.price).replace(/\s/g, " ")),
+        ).toBeInTheDocument();
 
         const productLink = getByText(product.name).closest("a");
         const productImage = productLink.querySelector("img");
@@ -83,7 +82,6 @@ test("Verify products are rendered and router-link works", async () => {
  * @name verifyErrorMessageIsDisplayedWhenErrorOccursTest
  */
 test("Verify error message is displayed when error occurs", async () => {
-    const useSWRV = require("swrv").default;
     useSWRV.mockReturnValue({
         data: null,
         error: new Error("Error loading products"),

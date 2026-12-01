@@ -7,15 +7,15 @@
 
     <div class="relative mt-2 overflow-x-auto">
         <table
-            class="w-full flex flex-row flex-no-wrap sm:bg-white rounded-lg overflow-hidden sm:shadow-lg my-5"
+            class="w-full flex flex-row flex-nowrap sm:bg-white rounded-lg overflow-hidden sm:shadow-lg my-5"
         >
             <caption class="sr-only">
                 Cart summary
             </caption>
             <thead class="text-white">
-                <template v-for="_content in getCartContent" :key="content">
+                <template v-for="item in getCartContent" :key="item.id">
                     <tr
-                        class="bg-gray-600 flex flex-col flex-no wrap sm:table-row rounded-l-lg sm:rounded-none mb-2 sm:mb-0"
+                        class="bg-gray-600 flex flex-col flex-nowrap sm:table-row rounded-l-lg sm:rounded-none mb-2 sm:mb-0"
                     >
                         <th
                             v-for="header in tableHeaders"
@@ -29,18 +29,18 @@
                 </template>
             </thead>
             <tbody class="flex-1 sm:flex-none">
-                <template
-                    v-for="{ id, name, quantity, price } in getCartContent"
-                    :key="id"
-                    class="border-grey-light border hover:bg-gray-100 p-3 text-center"
-                >
+                <template v-for="item in getCartContent" :key="item.id">
                     <tr
-                        class="flex flex-col flex-no wrap sm:table-row mb-2 sm:mb-0"
+                        class="flex flex-col flex-nowrap sm:table-row mb-2 sm:mb-0"
                     >
                         <td
-                            class="border-grey-light border hover:bg-gray-100 h-12"
+                            class="border-gray-200 border hover:bg-gray-100 h-12"
                         >
-                            <a tabindex="0" @click="removeProductFromCart(id)">
+                            <a
+                                tabindex="0"
+                                @click="removeProductFromCart(item)"
+                                @keydown.enter="removeProductFromCart(item)"
+                            >
                                 <img
                                     class="mt-2 mx-auto cursor-pointer"
                                     alt="Remove icon"
@@ -50,19 +50,19 @@
                             </a>
                         </td>
                         <td
-                            class="border-grey-light border hover:bg-gray-100 p-3 text-center h-12"
+                            class="border-gray-200 border hover:bg-gray-100 p-3 text-center h-12"
                         >
-                            {{ name }}
+                            {{ item.name }}
                         </td>
                         <td
-                            class="border-grey-light border hover:bg-gray-100 p-3 text-center h-12"
+                            class="border-gray-200 border hover:bg-gray-100 p-3 text-center h-12"
                         >
-                            {{ quantity }}
+                            {{ item.quantity }}
                         </td>
                         <td
-                            class="border-grey-light border hover:bg-gray-100 p-3 text-center h-12"
+                            class="border-gray-200 border hover:bg-gray-100 p-3 text-center h-12"
                         >
-                            {{ formatPrice(price) }}
+                            {{ formatPrice(item.price) }}
                         </td>
                     </tr>
                 </template>
@@ -91,8 +91,8 @@ const store = useCart();
 
 const { getCartContent, getCartTotal, getCartQuantity } = storeToRefs(store);
 
-const removeProductFromCart = (id) => {
-    store.removeProductFromCart(id);
+const removeProductFromCart = (item) => {
+    store.removeProductFromCart({ item });
 };
 </script>
 

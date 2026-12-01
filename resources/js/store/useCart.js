@@ -1,4 +1,5 @@
 import { defineStore } from "pinia";
+import axios from "axios";
 
 const state = {
     cart: [],
@@ -23,7 +24,7 @@ export const useCart = defineStore("shopState", {
         },
         addToCart({ item }) {
             const foundProductInCartIndex = this.cart.findIndex(
-                (cartItem) => item.slug === cartItem.slug
+                (cartItem) => item.slug === cartItem.slug,
             );
 
             if (foundProductInCartIndex > -1) {
@@ -60,7 +61,7 @@ export const useCart = defineStore("shopState", {
         getCartQuantity() {
             return this.cart.reduce(
                 (total, product) => total + product.quantity,
-                0
+                0,
             );
         },
         getOrderDetails() {
@@ -75,7 +76,7 @@ export const useCart = defineStore("shopState", {
         getCartTotal() {
             return this.cart.reduce(
                 (total, product) => total + product.price * product.quantity,
-                0
+                0,
             );
         },
     },

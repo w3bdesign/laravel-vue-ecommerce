@@ -12,3 +12,5 @@ yarn-error.log
 /.vscode
 .env
 .env.testing
+/public/build
+/.phpunit.cache

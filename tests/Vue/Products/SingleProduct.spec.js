@@ -1,28 +1,25 @@
 import { fireEvent, render } from "@testing-library/vue";
+import useSWRV from "swrv";
 
 import SingleProduct from "../../../resources/js/components/Products/SingleProduct.vue";
 import { useCart } from "../../../resources/js/store/useCart";
 import formatPrice from "../../../resources/js/utils/functions";
 
-import "@testing-library/jest-dom";
-
-jest.mock("swrv", () => ({
-    __esModule: true,
-    default: jest.fn(),
+vi.mock("swrv", () => ({
+    default: vi.fn(),
 }));
 
 // Mock the useCart function
-jest.mock("@/store/useCart", () => {
-    const addToCartMock = jest.fn();
+vi.mock("@/store/useCart", () => {
+    const addToCartMock = vi.fn();
     return {
-        useCart: jest.fn(() => ({ addToCart: addToCartMock })),
-        __addToCartMock: addToCartMock,
+        useCart: vi.fn(() => ({ addToCart: addToCartMock })),
     };
 });
 
 // Mock the useRoute function
-jest.mock("vue-router", () => ({
-    useRoute: jest.fn(() => ({
+vi.mock("vue-router", () => ({
+    useRoute: vi.fn(() => ({
         params: {
             slug: "product-1",
         },
@@ -44,7 +41,7 @@ const useRouterLink = {
  * @description
  * The test case does the following:
  * 1. Mocks the `useSWRV` hook to return the product data.
- * 2. Mocks the `useCart` store to use a Jest function as the `addToCart` method.
+ * 2. Mocks the `useCart` store to use a Vitest mock function as the `addToCart` method.
  * 3. Renders the `SingleProduct` component with the necessary global components.
  * 4. Verifies the product information is displayed.
  * 5. Clicks the 'Add To Cart' button.
@@ -53,7 +50,6 @@ const useRouterLink = {
  * @returns {void}
  */
 test("Verify 'Add to Cart' functionality", async () => {
-    const useSWRV = require("swrv").default;
     const product = {
         id: 1,
         name: "Product 1",
@@ -64,7 +60,7 @@ test("Verify 'Add to Cart' functionality", async () => {
     };
     useSWRV.mockReturnValue({ data: product, error: null });
 
-    const addToCartMock = jest.fn();
+    const addToCartMock = vi.fn();
     useCart.mockReturnValue({
         addToCart: addToCartMock,
     });
@@ -79,7 +75,9 @@ test("Verify 'Add to Cart' functionality", async () => {
 
     // Verify product information is displayed
     expect(getByText(product.name)).toBeInTheDocument();
-    expect(getByText(formatPrice(product.price))).toBeInTheDocument();
+    expect(
+        getByText(formatPrice(product.price).replace(/\s/g, " ")),
+    ).toBeInTheDocument();
     expect(getByText(product.description)).toBeInTheDocument();
 
     // Click the 'Add To Cart' button

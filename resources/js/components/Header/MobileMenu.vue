@@ -11,14 +11,14 @@
         >
             <ul class="z-50">
                 <li
-                    class="z-50 text-xl w-auto p-4 m-4 font-bold text-center border border-gray-300 border-opacity-50 shadow-md rounded"
+                    class="z-50 text-xl w-auto p-4 m-4 font-bold text-center border border-gray-300/50 shadow-md rounded-sm"
                 >
                     <router-link to="/" @click="displayMobileMenu">
                         Home
                     </router-link>
                 </li>
                 <li
-                    class="z-50 text-xl w-auto p-4 m-4 font-bold text-center border border-gray-300 border-opacity-50 shadow-md rounded"
+                    class="z-50 text-xl w-auto p-4 m-4 font-bold text-center border border-gray-300/50 shadow-md rounded-sm"
                 >
                     <router-link to="/products" @click="displayMobileMenu">
                         Products
@@ -112,7 +112,10 @@ const displayMobileMenu = () => {
 .burger.burger-squeeze .burger-lines,
 .burger.burger-squeeze .burger-lines::after,
 .burger.burger-squeeze .burger-lines::before {
-    transition: 0.2s top 0.2s, 0.1s left, 0.2s transform,
+    transition:
+        0.2s top 0.2s,
+        0.1s left,
+        0.2s transform,
         0.4s background-color 0.2s;
 }
 
@@ -124,7 +127,11 @@ const displayMobileMenu = () => {
 .burger.burger-squeeze.open .burger-lines,
 .burger.burger-squeeze.open .burger-lines::after,
 .burger.burger-squeeze.open .burger-lines::before {
-    transition: 0.2s background-color, 0.2s top, 0.2s left, 0.2s transform 0.15s;
+    transition:
+        0.2s background-color,
+        0.2s top,
+        0.2s left,
+        0.2s transform 0.15s;
 }
 
 .burger.burger-squeeze.open .burger-lines {
