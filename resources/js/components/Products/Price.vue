@@ -14,18 +14,19 @@
     </span>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from "vue";
 import { formatPrice, formatPriceParts } from "../../utils/functions";
 
-const props = defineProps({
-    value: { type: Number, required: true },
-    size: {
-        type: String,
-        default: "md",
-        validator: (value) => ["sm", "md", "lg", "xl"].includes(value),
-    },
-});
+type PriceSize = "sm" | "md" | "lg" | "xl";
+
+const props = withDefaults(
+    defineProps<{
+        value: number;
+        size?: PriceSize;
+    }>(),
+    { size: "md" },
+);
 
 const parts = computed(() => formatPriceParts(props.value));
 const number = computed(() => parts.value.number);

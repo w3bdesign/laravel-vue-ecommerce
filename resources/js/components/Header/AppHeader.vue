@@ -35,7 +35,7 @@
     </header>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import AppMark from "./AppMark.vue";
 import CartTag from "./CartTag.vue";
 import MobileMenu from "./MobileMenu.vue";

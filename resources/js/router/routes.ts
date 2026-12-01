@@ -1,6 +1,8 @@
+import type { RouteRecordRaw } from "vue-router";
+
 import Index from "../pages/Index.vue";
 
-const routes = [
+const routes: RouteRecordRaw[] = [
     { path: "/", component: Index },
     { path: "/products", component: () => import("../pages/Products.vue") },
     {

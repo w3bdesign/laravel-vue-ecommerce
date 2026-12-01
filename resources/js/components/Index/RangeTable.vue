@@ -85,11 +85,10 @@
     </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import Price from "../Products/Price.vue";
 import { lineColor, primaryCategory } from "../../data/categories";
+import type { Product } from "../../types/api";
 
-defineProps({
-    products: { type: Array, required: true },
-});
+defineProps<{ products: Product[] }>();
 </script>

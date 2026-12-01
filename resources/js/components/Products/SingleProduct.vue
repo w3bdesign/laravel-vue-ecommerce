@@ -129,7 +129,7 @@
     </article>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 
@@ -147,7 +147,10 @@ import { specSheet } from "../../utils/specs";
 const route = useRoute();
 const store = useCart();
 
-const { data, error } = useProduct(() => route.params.slug);
+const { data, error } = useProduct(() => {
+    const { slug } = route.params;
+    return Array.isArray(slug) ? slug[0] : slug;
+});
 
 const category = computed(() => primaryCategory(data.value));
 const specs = computed(() => specSheet(data.value?.specs));

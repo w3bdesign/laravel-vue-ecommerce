@@ -73,8 +73,15 @@
     </div>
 </template>
 
-<script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+<script setup lang="ts">
+import {
+    computed,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    useTemplateRef,
+    watch,
+} from "vue";
 import { useRouter } from "vue-router";
 import { Search as SearchIcon } from "@lucide/vue";
 import ProductImage from "../Products/ProductImage.vue";
@@ -82,14 +89,14 @@ import Price from "../Products/Price.vue";
 import { useProducts } from "../../composables/useApi";
 
 const router = useRouter();
-const root = ref(null);
-const input = ref(null);
+const root = useTemplateRef<HTMLElement>("root");
+const input = useTemplateRef<HTMLInputElement>("input");
 const term = ref("");
 const debounced = ref("");
 const focused = ref(false);
 const activeIndex = ref(-1);
 
-let timer;
+let timer: ReturnType<typeof setTimeout> | undefined;
 watch(term, (value) => {
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -108,7 +115,7 @@ const open = computed(
         focused.value && debounced.value.length > 0 && data.value !== undefined,
 );
 
-const move = (step) => {
+const move = (step: number) => {
     if (!results.value.length) {
         return;
     }
@@ -121,7 +128,7 @@ const close = () => {
     activeIndex.value = -1;
 };
 
-const choose = (index) => {
+const choose = (index: number) => {
     const product = results.value[index];
     if (!product) {
         return;
@@ -133,15 +140,16 @@ const choose = (index) => {
     input.value?.blur();
 };
 
-const onPointerDown = (event) => {
-    if (!root.value?.contains(event.target)) {
+const onPointerDown = (event: PointerEvent) => {
+    const { target } = event;
+    if (!(target instanceof Node) || !root.value?.contains(target)) {
         close();
     }
 };
 
-const onSlash = (event) => {
+const onSlash = (event: KeyboardEvent) => {
     const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(
-        document.activeElement?.tagName,
+        document.activeElement?.tagName ?? "",
     );
     if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey) {
         event.preventDefault();

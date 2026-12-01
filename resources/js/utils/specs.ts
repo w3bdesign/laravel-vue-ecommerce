@@ -1,5 +1,13 @@
 /** Ordered labels for the full spec sheet; unknown keys follow in API order. */
-const specLabels = {
+import type { Specs } from "../types/api";
+
+export interface SpecRow {
+    key: string;
+    label: string;
+    value: string;
+}
+
+const specLabels: Record<string, string> = {
     display: "Display",
     processor: "Processor",
     memory: "Memory",
@@ -9,11 +17,11 @@ const specLabels = {
     weight: "Weight",
 };
 
-export const specSheet = (specs = {}) =>
+export const specSheet = (specs: Specs | null | undefined = {}): SpecRow[] =>
     Object.entries(specs ?? {})
         .sort(([a], [b]) => {
             const order = Object.keys(specLabels);
-            const rank = (key) =>
+            const rank = (key: string) =>
                 order.includes(key) ? order.indexOf(key) : order.length;
             return rank(a) - rank(b);
         })
@@ -26,7 +34,7 @@ export const specSheet = (specs = {}) =>
         }));
 
 /** The three lines a shelf tag has room for. */
-export const specSummary = (specs) => {
+export const specSummary = (specs: Specs | null | undefined): string[] => {
     if (!specs) {
         return [];
     }
@@ -35,5 +43,5 @@ export const specSummary = (specs) => {
         specs.processor,
         [specs.memory, specs.storage].filter(Boolean).join(" · "),
         specs.display,
-    ].filter(Boolean);
+    ].filter((line): line is string => Boolean(line));
 };

@@ -30,11 +30,11 @@
     </div>
 </template>
 
-<script setup>
-import { ref } from "vue";
+<script setup lang="ts">
+import { useTemplateRef } from "vue";
 import AppHeader from "../components/Header/AppHeader.vue";
 import AppFooter from "../components/Footer/Footer.vue";
 
-const main = ref(null);
+const main = useTemplateRef<HTMLElement>("main");
 const focusMain = () => main.value?.focus();
 </script>

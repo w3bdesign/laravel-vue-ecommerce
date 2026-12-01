@@ -21,9 +21,9 @@
     </div>
 </template>
 
-<script setup>
-defineProps({
-    label: { type: String, default: "Loading products ..." },
-    count: { type: Number, default: 4 },
-});
+<script setup lang="ts">
+const { label = "Loading products ...", count = 4 } = defineProps<{
+    label?: string;
+    count?: number;
+}>();
 </script>

@@ -10,17 +10,20 @@
     />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, watch } from "vue";
 import fallbackImage from "../../../img/jpg/product-image.jpg";
 
-const props = defineProps({
-    src: { type: String, default: "" },
-    alt: { type: String, default: "" },
-    eager: { type: Boolean, default: false },
-});
+const props = withDefaults(
+    defineProps<{
+        src?: string | null;
+        alt?: string;
+        eager?: boolean;
+    }>(),
+    { src: "", alt: "", eager: false },
+);
 
-const currentSrc = ref(props.src || fallbackImage);
+const currentSrc = ref<string>(props.src || fallbackImage);
 
 watch(
     () => props.src,

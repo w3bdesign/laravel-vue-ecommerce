@@ -7,14 +7,7 @@
                 <select
                     :value="sort"
                     class="min-h-10 rounded-tag border border-ink-faint bg-tag px-3 font-normal"
-                    @change="
-                        updateQuery({
-                            sort:
-                                $event.target.value === 'featured'
-                                    ? undefined
-                                    : $event.target.value,
-                        })
-                    "
+                    @change="onSortChange"
                 >
                     <option value="featured">Featured</option>
                     <option value="price-asc">Price: low to high</option>
@@ -35,9 +28,9 @@
     <ShowAllProducts :category="category" :sort="sort" />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRoute, useRouter, type LocationQueryRaw } from "vue-router";
 import BasePageTitle from "../components/base/BasePageTitle.vue";
 import CategoryFilter from "../components/Products/CategoryFilter.vue";
 import ShowAllProducts from "../components/Products/ShowAllProducts.vue";
@@ -59,6 +52,14 @@ const subtitle = computed(() =>
         : "Every model on one shelf. Filter by aisle or sort by price.",
 );
 
-const updateQuery = (changes) =>
+const updateQuery = (changes: LocationQueryRaw) =>
     router.replace({ query: { ...route.query, ...changes } });
+
+const onSortChange = (event: Event) => {
+    if (!(event.target instanceof HTMLSelectElement)) {
+        return;
+    }
+    const { value } = event.target;
+    updateQuery({ sort: value === "featured" ? undefined : value });
+};
 </script>

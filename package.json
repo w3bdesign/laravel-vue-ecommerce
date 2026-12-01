@@ -10,7 +10,8 @@
         "build": "vite build",
         "test": "vitest run",
         "test:watch": "vitest",
-        "format": "prettier --write \"resources/**/*.{js,vue,css}\" \"tests/Vue/**/*.js\" \"*.{js,json}\""
+        "format": "prettier --write \"resources/**/*.{ts,vue,css}\" \"tests/Vue/**/*.ts\" \"*.{ts,json}\"",
+        "type-check": "vue-tsc --build"
     },
     "dependencies": {
         "@fontsource-variable/archivo": "^5.3.0",
@@ -32,13 +33,17 @@
         "@testing-library/dom": "10.4.2",
         "@testing-library/jest-dom": "8.0.0",
         "@testing-library/vue": "8.1.0",
+        "@types/node": "^26.6.11",
         "@vitejs/plugin-vue": "6.0.11",
+        "@vue/tsconfig": "^0.9.1",
         "jsdom": "31.0.1",
         "laravel-vite-plugin": "3.2.1",
         "prettier": "3.10.1",
         "tailwindcss": "4.3.5",
+        "typescript": "^6.0.3",
         "vite": "8.4.0",
-        "vitest": "5.1.2"
+        "vitest": "5.1.2",
+        "vue-tsc": "^3.3.14"
     },
     "overrides": {
         "minimatch": "^11.0.10"

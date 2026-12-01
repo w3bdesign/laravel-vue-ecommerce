@@ -109,12 +109,16 @@
     </div>
 </template>
 
-<script setup>
-import { computed, onMounted, ref } from "vue";
+<script setup lang="ts">
+import { computed, onMounted, ref, useTemplateRef } from "vue";
 import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
-import { loadStripe } from "@stripe/stripe-js";
-import axios from "axios";
+import {
+    loadStripe,
+    type Stripe,
+    type StripeCardElement,
+} from "@stripe/stripe-js";
+import axios, { type AxiosError } from "axios";
 import { Check, LoaderCircle } from "@lucide/vue";
 
 import BaseButton from "../base/BaseButton.vue";
@@ -124,6 +128,7 @@ import FakeVisaDetails from "./FakeVisaDetails.vue";
 import OrderForm from "./OrderForm.vue";
 import { useCart } from "../../store/useCart";
 import { formatPrice } from "../../utils/functions";
+import type { Order } from "../../types/api";
 
 const store = useCart();
 const router = useRouter();
@@ -136,12 +141,12 @@ const {
 const hasDetails = computed(() => Boolean(customer.value.firstName));
 const processing = ref(false);
 const orderError = ref("");
-const cardElement = ref(null);
+const cardElement = useTemplateRef<HTMLElement>("cardElement");
 
-let stripe;
-let card;
+let stripe: Stripe | null = null;
+let card: StripeCardElement | undefined;
 
-const stepBadge = (done) =>
+const stepBadge = (done: boolean) =>
     [
         "grid size-7 place-content-center font-condensed text-base font-black",
         done ? "bg-ok text-white" : "bg-ink text-white",
@@ -153,6 +158,9 @@ onMounted(async () => {
     }
 
     stripe = await loadStripe(import.meta.env.VITE_STRIPE_KEY);
+    if (!stripe) {
+        return;
+    }
     card = stripe.elements().create("card", {
         style: {
             base: {
@@ -167,7 +175,7 @@ onMounted(async () => {
     card.mount(cardElement.value);
 });
 
-const errorMessage = (error) =>
+const errorMessage = (error: AxiosError<{ message?: string }>) =>
     error.response?.status === 422
         ? "Some order details were rejected. Check your details and cart, then try again."
         : (error.response?.data?.message ??
@@ -181,6 +189,12 @@ const checkout = async () => {
     orderError.value = "";
 
     try {
+        if (!stripe || !card) {
+            throw new Error(
+                "The payment form is still loading. Please try again.",
+            );
+        }
+
         const { paymentMethod, error } = await stripe.createPaymentMethod({
             type: "card",
             card,
@@ -197,7 +211,7 @@ const checkout = async () => {
             );
         }
 
-        const { data } = await axios.post("/api/purchase", {
+        const { data } = await axios.post<Order>("/api/purchase", {
             ...customer.value,
             cart: store.orderLines,
             payment_method_id: paymentMethod.id,
@@ -208,7 +222,14 @@ const checkout = async () => {
         store.clearCustomer();
         router.push("/success");
     } catch (error) {
-        orderError.value = error.response ? errorMessage(error) : error.message;
+        if (axios.isAxiosError<{ message?: string }>(error) && error.response) {
+            orderError.value = errorMessage(error);
+        } else {
+            orderError.value =
+                error instanceof Error
+                    ? error.message
+                    : "The payment could not be completed. Please try again.";
+        }
     } finally {
         processing.value = false;
     }

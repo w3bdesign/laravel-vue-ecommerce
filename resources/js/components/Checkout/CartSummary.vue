@@ -104,7 +104,7 @@
     </section>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { storeToRefs } from "pinia";
 import { Minus, Plus, Trash2 } from "@lucide/vue";
 import Price from "../Products/Price.vue";
