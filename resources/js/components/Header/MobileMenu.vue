@@ -25,47 +25,50 @@
                 id="mobile-menu"
                 ref="panel"
                 aria-label="Menu"
-                class="on-rail fixed inset-x-0 top-0 bottom-auto m-0 h-auto max-h-none w-full max-w-none border-0 bg-rail px-4 pt-4 pb-8 text-white shadow-[0_16px_40px_rgb(0_0_0/0.35)] backdrop:bg-ink/50 lg:hidden"
+                class="on-rail fixed inset-x-0 top-0 bottom-auto m-0 h-auto max-h-none w-full max-w-none border-0 bg-rail p-0 text-white shadow-[0_16px_40px_rgb(0_0_0/0.35)] backdrop:bg-ink/50 lg:hidden"
+                @keydown.esc.prevent="close"
                 @cancel.prevent="close"
                 @click="onDialogClick"
             >
-                <div class="flex items-center justify-between">
-                    <span class="font-expanded text-xl font-black"
-                        >Hyllekant</span
-                    >
-                    <button
-                        type="button"
-                        class="inline-flex size-11 items-center justify-center rounded-tag hover:bg-white/10"
-                        aria-label="Close menu"
-                        @click="close"
-                    >
-                        <X :size="24" aria-hidden="true" />
-                    </button>
+                <div class="px-4 pt-4 pb-8">
+                    <div class="flex items-center justify-between">
+                        <span class="font-expanded text-xl font-black"
+                            >Hyllekant</span
+                        >
+                        <button
+                            type="button"
+                            class="inline-flex size-11 items-center justify-center rounded-tag hover:bg-white/10"
+                            aria-label="Close menu"
+                            @click="close"
+                        >
+                            <X :size="24" aria-hidden="true" />
+                        </button>
+                    </div>
+                    <nav aria-label="Mobile">
+                        <ul
+                            class="mt-6 divide-y divide-rail-edge border-y border-rail-edge"
+                        >
+                            <li v-for="link in navLinks" :key="link.to">
+                                <router-link
+                                    :to="link.to"
+                                    class="flex min-h-14 items-center justify-between font-expanded text-lg font-bold no-underline"
+                                    exact-active-class="text-price"
+                                    @click="close"
+                                >
+                                    {{ link.label }}
+                                    <ArrowRight :size="20" aria-hidden="true" />
+                                </router-link>
+                            </li>
+                        </ul>
+                    </nav>
                 </div>
-                <nav aria-label="Mobile">
-                    <ul
-                        class="mt-6 divide-y divide-rail-edge border-y border-rail-edge"
-                    >
-                        <li v-for="link in navLinks" :key="link.to">
-                            <router-link
-                                :to="link.to"
-                                class="flex min-h-14 items-center justify-between font-expanded text-lg font-bold no-underline"
-                                exact-active-class="text-price"
-                                @click="close"
-                            >
-                                {{ link.label }}
-                                <ArrowRight :size="20" aria-hidden="true" />
-                            </router-link>
-                        </li>
-                    </ul>
-                </nav>
             </dialog>
         </Transition>
     </Teleport>
 </template>
 
 <script setup>
-import { nextTick, ref, watch } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { ArrowRight, Menu, X } from "@lucide/vue";
 import { navLinks } from "../../data/navigation";
@@ -105,6 +108,7 @@ const onDialogClick = (event) => {
 watch(open, async (isOpen) => {
     document.documentElement.style.overflow = isOpen ? "hidden" : "";
     if (isOpen) {
+        returnFocus = false;
         await nextTick();
         panel.value?.showModal();
         focusables()[1]?.focus();
@@ -117,4 +121,23 @@ watch(
         open.value = false;
     },
 );
+
+// The dialog is hidden from lg up, but a modal dialog keeps the page inert
+// even while hidden, so close it if the viewport grows (e.g. tablet rotation).
+let desktop;
+const onViewportChange = (event) => {
+    if (event.matches) {
+        open.value = false;
+    }
+};
+
+onMounted(() => {
+    desktop = window.matchMedia("(min-width: 64rem)");
+    desktop.addEventListener("change", onViewportChange);
+});
+
+onBeforeUnmount(() => {
+    desktop?.removeEventListener("change", onViewportChange);
+    document.documentElement.style.overflow = "";
+});
 </script>
