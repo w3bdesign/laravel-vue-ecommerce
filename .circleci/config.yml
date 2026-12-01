@@ -53,7 +53,7 @@ jobs:
 
   vue-tests:
     docker:
-      - image: cimg/node:24.22
+      - image: cimg/node:26.13
     working_directory: ~/laravel
     steps:
       - checkout
