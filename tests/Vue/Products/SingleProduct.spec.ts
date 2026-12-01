@@ -1,14 +1,15 @@
-import { ref } from "vue";
 import { fireEvent, render, screen } from "@testing-library/vue";
+import { createPinia, setActivePinia } from "pinia";
 import useSWRV from "swrv";
 
 import SingleProduct from "../../../resources/js/components/Products/SingleProduct.vue";
 import { useCart } from "../../../resources/js/store/useCart";
 import formatPrice from "../../../resources/js/utils/functions";
+import type { Product } from "../../../resources/js/types/api";
+import { RouterLink, swrvResponse } from "../helpers";
 
 vi.mock("swrv", () => ({ default: vi.fn() }));
 
-vi.mock("@/store/useCart", () => ({ useCart: vi.fn() }));
 const route = vi.hoisted(() => ({
     params: { slug: "kestrel-pro-14" } as { slug: string | string[] },
 }));
@@ -17,9 +18,7 @@ vi.mock("vue-router", () => ({
     useRoute: vi.fn(() => route),
 }));
 
-const RouterLink = { props: ["to"], template: "<a href='#'><slot /></a>" };
-
-const product = {
+const product: Product = {
     id: 3,
     name: "Kestrel Pro 14",
     price: 24990,
@@ -30,11 +29,25 @@ const product = {
     categories: [{ id: 2, name: "Creator", slug: "creator" }],
 };
 
-test("shows the product, its data sheet, and adds it to the cart", async () => {
-    useSWRV.mockReturnValue({ data: ref(product), error: ref(null) });
+beforeEach(() => {
+    setActivePinia(createPinia());
+    route.params = { slug: "kestrel-pro-14" };
+});
 
-    const addToCart = vi.fn();
-    useCart.mockReturnValue({ addToCart, quantityOf: () => 0 });
+const renderProduct = () =>
+    render(SingleProduct, {
+        global: { components: { "router-link": RouterLink } },
+    });
+
+const swrvKey = (): unknown => {
+    const key = vi.mocked(useSWRV).mock.lastCall?.[0];
+    return typeof key === "function" ? key() : key;
+};
+
+test("shows the product, its data sheet, and adds it to the cart", async () => {
+    vi.mocked(useSWRV<Product, Error>).mockReturnValue(swrvResponse(product));
+
+    const addToCart = vi.spyOn(useCart(), "addToCart");
 
     render(SingleProduct, {
         global: { components: { "router-link": RouterLink } },
@@ -57,11 +70,9 @@ test("shows the product, its data sheet, and adds it to the cart", async () => {
 });
 
 test("shows a not-found message when the product does not exist", () => {
-    useSWRV.mockReturnValue({
-        data: ref(undefined),
-        error: ref(new Error("404")),
-    });
-    useCart.mockReturnValue({ addToCart: vi.fn(), quantityOf: () => 0 });
+    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
+        swrvResponse<Product>(undefined, new Error("404")),
+    );
 
     render(SingleProduct, {
         global: { components: { "router-link": RouterLink } },
