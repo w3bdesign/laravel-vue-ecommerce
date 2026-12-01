@@ -1,171 +1,216 @@
 <template>
-    <div>
-        <section class="mt-10">
-            <div v-if="localState.orderError" class="h-10 p-4">
-                <span class="text-lg text-center text-red-500"
-                    >Error during order. Please retry</span
-                >
-            </div>
-            <div v-if="getCartQuantity">
-                <cart-summary />
-            </div>
-        </section>
-        <h2 v-if="!getCartQuantity" class="m-4 text-3xl text-center">
-            Cart is currently empty
-        </h2>
-        <div v-else>
-            <div v-show="!getCustomerDetails.firstName">
-                <order-form />
-            </div>
-            <transition name="fade">
-                <div v-show="getCustomerDetails.firstName">
-                    <customer-details />
-                    <fakevisa-details />
-                    <h2 class="h-10 p-4 mt-6 text-2xl font-bold text-center">
-                        Stripe payment
+    <div
+        v-if="!quantity"
+        class="mx-auto max-w-xl border border-rule bg-tag p-8 text-center"
+    >
+        <h2 class="text-2xl font-bold">Cart is currently empty</h2>
+        <p class="mt-2 text-ink-soft">
+            Add a laptop from the shelf to start a test order.
+        </p>
+        <base-button to="/products" variant="secondary" class="mt-6"
+            >Browse laptops</base-button
+        >
+    </div>
+
+    <div v-else class="grid gap-8 lg:grid-cols-12 lg:items-start">
+        <div class="space-y-6 lg:col-span-7">
+            <section
+                aria-labelledby="details-heading"
+                class="border border-rule bg-tag p-5 sm:p-6"
+            >
+                <div class="mb-5 flex items-center justify-between gap-4">
+                    <h2
+                        id="details-heading"
+                        class="flex items-center gap-3 font-expanded text-lg font-black"
+                    >
+                        <span :class="stepBadge(hasDetails)" aria-hidden="true">
+                            <Check v-if="hasDetails" :size="16" />
+                            <template v-else>1</template>
+                        </span>
+                        Your details
                     </h2>
-                    <div class="flex justify-center w-full align-center">
+                    <base-button
+                        v-if="hasDetails"
+                        variant="outline"
+                        size="sm"
+                        @click="store.clearCustomer()"
+                        >Edit</base-button
+                    >
+                </div>
+                <CustomerDetails v-if="hasDetails" />
+                <OrderForm v-else />
+            </section>
+
+            <section
+                aria-labelledby="payment-heading"
+                class="border bg-tag p-5 sm:p-6"
+                :class="hasDetails ? 'border-ink' : 'border-rule'"
+            >
+                <h2
+                    id="payment-heading"
+                    class="mb-5 flex items-center gap-3 font-expanded text-lg font-black"
+                >
+                    <span :class="stepBadge(false)" aria-hidden="true">2</span>
+                    Stripe payment
+                </h2>
+                <p v-if="!hasDetails" class="text-ink-soft">
+                    Save your details to unlock payment.
+                </p>
+
+                <div v-show="hasDetails" class="space-y-4">
+                    <FakeVisaDetails />
+                    <div>
+                        <span
+                            id="card-label"
+                            class="mb-1.5 block text-sm font-semibold"
+                            >Card</span
+                        >
                         <div
                             id="card-element"
-                            class="w-full h-16 mt-6 lg:w-5/12 xl:w-5/12"
-                        >
-                            Stripe
-                        </div>
+                            ref="cardElement"
+                            aria-labelledby="card-label"
+                            class="rounded-tag border border-ink-faint bg-tag px-3.5 py-3.5 transition-shadow [&.StripeElement--focus]:border-ink [&.StripeElement--focus]:shadow-[0_0_0_2px_var(--color-ink)] [&.StripeElement--invalid]:border-signal"
+                        />
                     </div>
-                    <div class="flex justify-center w-full align-center">
-                        <button
-                            class="mt-6 px-6 py-2 font-semibold text-white rounded-md hover:opacity-90 transition-all duration-500 ease-in-out focus:outline-hidden bg-blue-600"
-                            :class="{
-                                disabledButton: localState.paymentIsProcessing,
-                            }"
-                            :disabled="localState.paymentIsProcessing"
-                            @click="checkout(product)"
-                        >
-                            Submit order
-                        </button>
-                    </div>
+
+                    <p
+                        v-if="orderError"
+                        role="alert"
+                        class="border border-signal bg-signal/5 px-4 py-3 text-sm font-medium text-signal-deep"
+                    >
+                        {{ orderError }}
+                    </p>
+
+                    <base-button
+                        size="lg"
+                        block
+                        :disabled="processing"
+                        @click="checkout"
+                    >
+                        <LoaderCircle
+                            v-if="processing"
+                            :size="18"
+                            class="animate-spin"
+                            aria-hidden="true"
+                        />
+                        {{
+                            processing
+                                ? "Processing payment…"
+                                : `Submit order · ${formatPrice(total)}`
+                        }}
+                    </base-button>
                 </div>
-            </transition>
+            </section>
+        </div>
+
+        <div class="order-first lg:order-none lg:sticky lg:top-6 lg:col-span-5">
+            <CartSummary />
         </div>
     </div>
 </template>
 
 <script setup>
-import { reactive, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { storeToRefs } from "pinia";
+import { useRouter } from "vue-router";
 import { loadStripe } from "@stripe/stripe-js";
 import axios from "axios";
+import { Check, LoaderCircle } from "@lucide/vue";
 
+import BaseButton from "../base/BaseButton.vue";
+import CartSummary from "./CartSummary.vue";
+import CustomerDetails from "./CustomerDetails.vue";
+import FakeVisaDetails from "./FakeVisaDetails.vue";
+import OrderForm from "./OrderForm.vue";
 import { useCart } from "../../store/useCart";
-import router from "../../router";
-
-const localState = reactive({
-    removingCartItem: false,
-    paymentIsProcessing: false,
-    stripe: {},
-    cardElement: {},
-    customer: {},
-    orderError: false,
-});
+import { formatPrice } from "../../utils/functions";
 
 const store = useCart();
+const router = useRouter();
+const {
+    getCartQuantity: quantity,
+    getCartTotal: total,
+    getCustomerDetails: customer,
+} = storeToRefs(store);
 
-const { getCartQuantity, getCustomerDetails } = storeToRefs(store);
+const hasDetails = computed(() => Boolean(customer.value.firstName));
+const processing = ref(false);
+const orderError = ref("");
+const cardElement = ref(null);
+
+let stripe;
+let card;
+
+const stepBadge = (done) =>
+    [
+        "grid size-7 place-content-center font-condensed text-base font-black",
+        done ? "bg-ok text-white" : "bg-ink text-white",
+    ].join(" ");
 
 onMounted(async () => {
-    localState.stripe = await loadStripe(import.meta.env.VITE_STRIPE_KEY);
-    const stripeElements = localState.stripe.elements();
+    if (!cardElement.value) {
+        return;
+    }
 
-    localState.cardElement = stripeElements.create("card", {
-        classes: {
-            base: "bg-gray-100 rounded-sm border border-gray-300 focus:border-indigo-500 text-base outline-hidden text-gray-700 p-3 leading-8 transition-colors duration-200 ease-in-out",
+    stripe = await loadStripe(import.meta.env.VITE_STRIPE_KEY);
+    card = stripe.elements().create("card", {
+        style: {
+            base: {
+                color: "#141516",
+                fontFamily: "system-ui, sans-serif",
+                fontSize: "16px",
+                "::placeholder": { color: "#6b6f73" },
+            },
+            invalid: { color: "#b8170f" },
         },
     });
-
-    localState.cardElement.mount("#card-element");
+    card.mount(cardElement.value);
 });
+
+const errorMessage = (error) =>
+    error.response?.status === 422
+        ? "Some order details were rejected. Check your details and cart, then try again."
+        : (error.response?.data?.message ??
+          "The payment could not be completed. Please try again.");
 
 const checkout = async () => {
     const { firstName, lastName, address, zipcode, city, state, email } =
-        store.getCustomerDetails;
+        customer.value;
 
-    localState.paymentIsProcessing = true;
-    localState.orderError = false;
+    processing.value = true;
+    orderError.value = "";
 
-    const { paymentMethod, error } =
-        await localState.stripe.createPaymentMethod({
+    try {
+        const { paymentMethod, error } = await stripe.createPaymentMethod({
             type: "card",
-            card: localState.cardElement,
+            card,
             billing_details: {
                 name: `${firstName} ${lastName}`,
-                email: email,
-                address: {
-                    line1: address,
-                    city: city,
-                    state: state,
-                    postal_code: zipcode,
-                },
+                email,
+                address: { line1: address, city, state, postal_code: zipcode },
             },
         });
 
-    if (error || !paymentMethod?.id) {
-        localState.paymentIsProcessing = false;
-        localState.orderError = "Error";
-        return;
-    }
+        if (error || !paymentMethod?.id) {
+            throw new Error(
+                error?.message ?? "Check the card details and try again.",
+            );
+        }
 
-    const stripeAmount = Math.round(store.getCartTotal * 100);
-
-    if (stripeAmount < 300) {
-        localState.paymentIsProcessing = false;
-        localState.orderError = "Cart total needs to be higher ";
-        return;
-    }
-
-    const finalCustomerDetails = {
-        ...store.getCustomerDetails,
-        cart: JSON.stringify(store.getCartContent),
-        amount: stripeAmount,
-        payment_method_id: paymentMethod.id,
-    };
-
-    axios
-        .post("/api/purchase", finalCustomerDetails)
-        .then((response) => {
-            if (response.status === 201) {
-                localState.paymentIsProcessing = false;
-                store.clearCart();
-                store.clearCustomer();
-                store.saveOrderId(paymentMethod.id);
-                router.push("/success");
-            }
-        })
-        .catch(() => {
-            localState.paymentIsProcessing = false;
-            localState.orderError = true;
+        const { data } = await axios.post("/api/purchase", {
+            ...customer.value,
+            cart: store.orderLines,
+            payment_method_id: paymentMethod.id,
         });
+
+        store.saveOrder(data);
+        store.clearCart();
+        store.clearCustomer();
+        router.push("/success");
+    } catch (error) {
+        orderError.value = error.response ? errorMessage(error) : error.message;
+    } finally {
+        processing.value = false;
+    }
 };
 </script>
-
-<style>
-@reference "../../../css/app.css";
-
-.disabledButton {
-    opacity: 0.2;
-    pointer-events: none;
-}
-
-.flex-container {
-    @apply container mx-auto mt-4 flex border border-gray-300 rounded-lg shadow-sm flex-wrap flex-row justify-around items-center content-center;
-}
-
-.fade-enter-active,
-.fade-leave-active {
-    transition: all 0.5s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-    opacity: 0;
-}
-</style>

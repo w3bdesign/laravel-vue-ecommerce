@@ -1,25 +1,20 @@
-// Pages
 import Index from "../pages/Index.vue";
-import Products from "../pages/Products.vue";
-import Checkout from "../pages/Checkout.vue";
-import Categories from "../pages/Categories.vue";
-import Success from "../pages/Success.vue";
-
-// Components
-import SingleProduct from "../components/Products/SingleProduct.vue";
 
 const routes = [
     { path: "/", component: Index },
-    { path: "/products", component: Products },
+    { path: "/products", component: () => import("../pages/Products.vue") },
     {
         name: "single.product",
         path: "/product/:slug",
-        component: SingleProduct,
-        props: true,
+        component: () => import("../components/Products/SingleProduct.vue"),
     },
-    { path: "/checkout", component: Checkout },
-    { path: "/categories", component: Categories },
-    { path: "/success", component: Success },
+    { path: "/checkout", component: () => import("../pages/Checkout.vue") },
+    { path: "/categories", component: () => import("../pages/Categories.vue") },
+    { path: "/success", component: () => import("../pages/Success.vue") },
+    {
+        path: "/:pathMatch(.*)*",
+        component: () => import("../pages/NotFound.vue"),
+    },
 ];
 
 export default routes;

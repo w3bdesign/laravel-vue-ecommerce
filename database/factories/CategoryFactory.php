@@ -6,26 +6,14 @@ use App\Models\Category;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
+/**
+ * @extends Factory<Category>
+ */
 class CategoryFactory extends Factory
 {
-    /**
-     * The name of the factory's corresponding model.
-     *
-     * @var string
-     */
-    protected $model = Category::class;
-
-    /**
-     * Define the model's default state.
-     *
-     * @return array
-     */
-    public function definition()
+    public function definition(): array
     {
-        $name = $this->faker->jobTitle;
-        $nameArr = explode(' ', $name);
-
-        $name = trim($nameArr[0]);
+        $name = Str::title(fake()->unique()->words(2, true));
 
         return [
             'name' => $name,

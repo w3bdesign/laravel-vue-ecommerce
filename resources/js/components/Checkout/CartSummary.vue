@@ -1,117 +1,117 @@
 <template>
-    <div class="w-full">
-        <h3 class="h-12 py-4 mt-2 text-2xl font-bold text-center">
-            Cart summary
-        </h3>
-    </div>
-
-    <div class="relative mt-2 overflow-x-auto">
-        <table
-            class="w-full flex flex-row flex-nowrap sm:bg-white rounded-lg overflow-hidden sm:shadow-lg my-5"
+    <section aria-labelledby="cart-heading" class="border border-rule bg-tag">
+        <h2
+            id="cart-heading"
+            class="border-b border-rule px-5 py-4 font-expanded text-lg font-black"
         >
-            <caption class="sr-only">
-                Cart summary
-            </caption>
-            <thead class="text-white">
-                <template v-for="item in getCartContent" :key="item.id">
-                    <tr
-                        class="bg-gray-600 flex flex-col flex-nowrap sm:table-row rounded-l-lg sm:rounded-none mb-2 sm:mb-0"
-                    >
-                        <th
-                            v-for="header in tableHeaders"
-                            :key="header"
-                            scope="col"
-                            class="p-3 text-center h-12"
-                        >
-                            {{ header }}
-                        </th>
-                    </tr>
-                </template>
-            </thead>
-            <tbody class="flex-1 sm:flex-none">
-                <template v-for="item in getCartContent" :key="item.id">
-                    <tr
-                        class="flex flex-col flex-nowrap sm:table-row mb-2 sm:mb-0"
-                    >
-                        <td
-                            class="border-gray-200 border hover:bg-gray-100 h-12"
-                        >
-                            <a
-                                tabindex="0"
-                                @click="removeProductFromCart(item)"
-                                @keydown.enter="removeProductFromCart(item)"
-                            >
-                                <img
-                                    class="mt-2 mx-auto cursor-pointer"
-                                    alt="Remove icon"
-                                    aria-label="Remove"
-                                    src="../../../img/svg/Remove.svg"
-                                />
-                            </a>
-                        </td>
-                        <td
-                            class="border-gray-200 border hover:bg-gray-100 p-3 text-center h-12"
+            Cart summary
+        </h2>
+
+        <ul class="divide-y divide-rule">
+            <li
+                v-for="item in items"
+                :key="item.slug"
+                class="grid grid-cols-[4.5rem_1fr] gap-4 px-5 py-4"
+            >
+                <div class="aspect-4/3 overflow-hidden bg-shelf">
+                    <ProductImage :src="item.imageUrl" alt="" />
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-start justify-between gap-3">
+                        <router-link
+                            :to="{
+                                name: 'single.product',
+                                params: { slug: item.slug },
+                            }"
+                            class="font-semibold hover:underline"
                         >
                             {{ item.name }}
-                        </td>
-                        <td
-                            class="border-gray-200 border hover:bg-gray-100 p-3 text-center h-12"
+                        </router-link>
+                        <span class="shrink-0 font-semibold">{{
+                            formatPrice(item.price * item.quantity)
+                        }}</span>
+                    </div>
+                    <p class="text-sm text-ink-soft">
+                        {{ formatPrice(item.price) }} each
+                    </p>
+
+                    <div class="mt-2 flex items-center justify-between">
+                        <fieldset
+                            class="inline-flex items-center border border-ink-faint"
                         >
-                            {{ item.quantity }}
-                        </td>
-                        <td
-                            class="border-gray-200 border hover:bg-gray-100 p-3 text-center h-12"
+                            <legend class="sr-only">
+                                Quantity of {{ item.name }}
+                            </legend>
+                            <button
+                                type="button"
+                                class="grid size-9 place-content-center hover:bg-shelf"
+                                :aria-label="`Decrease quantity of ${item.name}`"
+                                @click="
+                                    store.setQuantity({
+                                        item,
+                                        quantity: item.quantity - 1,
+                                    })
+                                "
+                            >
+                                <Minus :size="16" aria-hidden="true" />
+                            </button>
+                            <output
+                                class="w-8 text-center font-semibold"
+                                aria-live="polite"
+                                >{{ item.quantity }}</output
+                            >
+                            <button
+                                type="button"
+                                class="grid size-9 place-content-center hover:bg-shelf disabled:opacity-40"
+                                :disabled="item.quantity >= MAX_QUANTITY"
+                                :aria-label="`Increase quantity of ${item.name}`"
+                                @click="
+                                    store.setQuantity({
+                                        item,
+                                        quantity: item.quantity + 1,
+                                    })
+                                "
+                            >
+                                <Plus :size="16" aria-hidden="true" />
+                            </button>
+                        </fieldset>
+                        <button
+                            type="button"
+                            class="inline-flex min-h-9 items-center gap-1.5 px-2 text-sm text-ink-soft hover:text-signal-deep"
+                            @click="store.removeProductFromCart({ item })"
                         >
-                            {{ formatPrice(item.price) }}
-                        </td>
-                    </tr>
-                </template>
-            </tbody>
-        </table>
+                            <Trash2 :size="16" aria-hidden="true" />
+                            Remove<span class="sr-only"> {{ item.name }}</span>
+                        </button>
+                    </div>
+                </div>
+            </li>
+        </ul>
+
         <div
-            v-if="getCartQuantity"
-            class="container mx-auto flex flex-wrap flex-row justify-end items-end content-center"
+            class="flex items-end justify-between gap-4 border-t-2 border-ink px-5 py-4"
         >
-            <span class="p-4 text-xl font-bold text-right"
-                >Total: {{ formatPrice(getCartTotal) }}</span
-            >
+            <div>
+                <p class="font-semibold">Total</p>
+                <p class="text-xs text-ink-soft">
+                    Confirmed by the server at payment
+                </p>
+            </div>
+            <span class="bg-price px-2.5 pt-2 pb-1.5"
+                ><Price :value="total" size="md"
+            /></span>
         </div>
-    </div>
+    </section>
 </template>
 
 <script setup>
 import { storeToRefs } from "pinia";
-
+import { Minus, Plus, Trash2 } from "@lucide/vue";
+import Price from "../Products/Price.vue";
+import ProductImage from "../Products/ProductImage.vue";
 import { formatPrice } from "../../utils/functions";
-import { useCart } from "../../store/useCart";
-
-const tableHeaders = ["Remove", "Name", "Quantity", "Price"];
+import { MAX_QUANTITY, useCart } from "../../store/useCart";
 
 const store = useCart();
-
-const { getCartContent, getCartTotal, getCartQuantity } = storeToRefs(store);
-
-const removeProductFromCart = (item) => {
-    store.removeProductFromCart({ item });
-};
+const { getCartContent: items, getCartTotal: total } = storeToRefs(store);
 </script>
-
-<style>
-@media (min-width: 640px) {
-    table {
-        display: inline-table !important;
-    }
-
-    thead tr:not(:first-child) {
-        display: none;
-    }
-}
-
-td:not(:last-child) {
-    border-bottom: 0;
-}
-
-th:not(:last-child) {
-    border-bottom: 2px solid rgba(0, 0, 0, 0.1);
-}
-</style>

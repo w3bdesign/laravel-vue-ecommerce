@@ -1,45 +1,47 @@
 import { defineStore } from "pinia";
-import axios from "axios";
 
-const state = {
-    cart: [],
-    order: {},
-    customer: {},
-    loading: true,
-    error: null,
-};
+const MAX_QUANTITY = 10;
 
 export const useCart = defineStore("shopState", {
-    state: () => state,
+    state: () => ({
+        cart: [],
+        order: {},
+        customer: {},
+    }),
     actions: {
-        async getProductsFromApi() {
-            try {
-                this.loading = true;
-                const response = await axios.get("/api/products");
-                this.products = response.data;
-                this.loading = false;
-            } catch (error) {
-                this.error = error;
-            }
-        },
         addToCart({ item }) {
-            const foundProductInCartIndex = this.cart.findIndex(
-                (cartItem) => item.slug === cartItem.slug,
+            const line = this.cart.find(
+                (cartItem) => cartItem.slug === item.slug,
             );
 
-            if (foundProductInCartIndex > -1) {
-                this.cart[foundProductInCartIndex].quantity += 1;
+            if (line) {
+                line.quantity = Math.min(line.quantity + 1, MAX_QUANTITY);
             } else {
-                item.quantity = 1;
-                this.cart.push(item);
+                this.cart.push({ ...item, quantity: 1 });
+            }
+        },
+        setQuantity({ item, quantity }) {
+            const line = this.cart.find(
+                (cartItem) => cartItem.slug === item.slug,
+            );
+
+            if (!line) {
+                return;
+            }
+
+            if (quantity < 1) {
+                this.removeProductFromCart({ item });
+            } else {
+                line.quantity = Math.min(quantity, MAX_QUANTITY);
             }
         },
         removeProductFromCart({ item }) {
-            this.cart.splice(this.cart.indexOf(item), 1);
+            this.cart = this.cart.filter(
+                (cartItem) => cartItem.slug !== item.slug,
+            );
         },
-
         clearCart() {
-            this.cart.length = 0;
+            this.cart = [];
         },
         clearCustomer() {
             this.customer = {};
@@ -48,37 +50,29 @@ export const useCart = defineStore("shopState", {
             this.order = {};
         },
         saveCustomerDetails(customer) {
-            this.customer = customer;
+            this.customer = { ...customer };
         },
-        saveOrderId(order) {
+        saveOrder(order) {
             this.order = order;
-        },
-        getSingleProduct(slug) {
-            return this.products.find((product) => product.slug === slug);
         },
     },
     getters: {
-        getCartQuantity() {
-            return this.cart.reduce(
-                (total, product) => total + product.quantity,
-                0,
-            );
-        },
-        getOrderDetails() {
-            return this.order;
-        },
-        getCartContent() {
-            return this.cart;
-        },
-        getCustomerDetails() {
-            return this.customer;
-        },
-        getCartTotal() {
-            return this.cart.reduce(
+        getCartQuantity: (state) =>
+            state.cart.reduce((total, product) => total + product.quantity, 0),
+        getOrderDetails: (state) => state.order,
+        getCartContent: (state) => state.cart,
+        getCustomerDetails: (state) => state.customer,
+        getCartTotal: (state) =>
+            state.cart.reduce(
                 (total, product) => total + product.price * product.quantity,
                 0,
-            );
-        },
+            ),
+        quantityOf: (state) => (slug) =>
+            state.cart.find((product) => product.slug === slug)?.quantity ?? 0,
+        orderLines: (state) =>
+            state.cart.map(({ id, quantity }) => ({ id, quantity })),
     },
     persist: true,
 });
+
+export { MAX_QUANTITY };

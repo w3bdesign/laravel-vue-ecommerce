@@ -1,71 +1,162 @@
 <template>
-    <input
-        class="w-full px-3 py-2 my-2 border-2 border-gray-300 rounded-md text-sm focus:border-blue-500 focus:outline-hidden transition-all duration-300"
-        type="text"
-        v-model="searchTerm"
-        placeholder="Search"
-    />
-
-    <div v-if="data && data.length > 0 && searchTerm.length > 0">
-        <div
-            class="flex justify-center absolute bg-white left-0 right-0 h-auto mx-auto py-16 px-8 shadow-md overflow-y-auto overflow-x-hidden z-50 max-w-screen-md"
+    <div ref="root" class="relative w-full">
+        <label for="site-search" class="sr-only">Search laptops</label>
+        <SearchIcon
+            :size="18"
+            class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-white/70"
+            aria-hidden="true"
+        />
+        <input
+            id="site-search"
+            ref="input"
+            v-model="term"
+            type="search"
+            role="combobox"
+            autocomplete="off"
+            aria-autocomplete="list"
+            aria-controls="search-results"
+            :aria-expanded="open"
+            :aria-activedescendant="
+                activeIndex >= 0 ? `search-option-${activeIndex}` : undefined
+            "
+            placeholder="Search laptops"
+            class="min-h-11 w-full rounded-tag border border-rail-edge bg-white/8 pr-10 pl-10 text-[0.95rem] text-white placeholder:text-white/65 focus:border-price focus:outline-none"
+            @focus="focused = true"
+            @keydown.down.prevent="move(1)"
+            @keydown.up.prevent="move(-1)"
+            @keydown.enter="choose(activeIndex)"
+            @keydown.esc="close"
+        />
+        <kbd
+            v-if="!term"
+            class="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded-tag border border-rail-edge px-1.5 text-xs text-white/70 md:block"
+            aria-hidden="true"
+            >/</kbd
         >
-            <div class="w-full">
-                <div
-                    v-for="product in data"
+
+        <div
+            v-show="open"
+            class="absolute inset-x-0 top-full z-40 mt-2 max-h-[min(28rem,70vh)] overflow-y-auto border border-ink bg-tag text-ink shadow-[0_12px_32px_rgb(20_21_22/0.22)]"
+        >
+            <p v-if="results.length === 0" class="p-4 text-sm text-ink-soft">
+                No laptops match “{{ debounced }}”.
+            </p>
+            <ul id="search-results" role="listbox" aria-label="Search results">
+                <li
+                    v-for="(product, index) in results"
+                    :id="`search-option-${index}`"
                     :key="product.id"
-                    class="border-t-2 border-b-2 border-gray-200 py-4 w-full"
+                    role="option"
+                    :aria-selected="index === activeIndex"
+                    class="flex cursor-pointer items-center gap-3 border-b border-rule p-3 last:border-b-0"
+                    :class="
+                        index === activeIndex ? 'bg-price' : 'hover:bg-shelf'
+                    "
+                    @mousedown.prevent="choose(index)"
+                    @mousemove="activeIndex = index"
                 >
-                    <RouterLink
-                        :to="{
-                            name: 'single.product',
-                            params: { slug: product.slug },
-                        }"
-                    >
-                        <div class="flex justify-end">
-                            <div class="mr-8 md:mr-0">
-                                <img
-                                    v-if="product.imageUrl"
-                                    class="transform max-w-[90px] max-h-full transition ease-in-out duration-200 left-0 h-auto object-contain"
-                                    :alt="product.name"
-                                    :src="product.imageUrl"
-                                />
-                            </div>
-                            <div class="w-[170px]">
-                                <div class="product__name">
-                                    <div
-                                        class="product__title"
-                                        :title="product.name"
-                                    >
-                                        {{ product.name }}
-                                    </div>
-                                </div>
-                                <div class="mt-4">
-                                    <div class="product__price">
-                                        {{ formatPrice(product.price) }}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </RouterLink>
-                </div>
-            </div>
+                    <span class="h-12 w-16 shrink-0 overflow-hidden bg-shelf">
+                        <ProductImage :src="product.imageUrl" alt="" />
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block truncate font-semibold">{{
+                            product.name
+                        }}</span>
+                        <span class="block truncate text-xs text-ink-soft">{{
+                            product.categories?.[0]?.name
+                        }}</span>
+                    </span>
+                    <Price :value="product.price" size="sm" />
+                </li>
+            </ul>
         </div>
     </div>
 </template>
 
 <script setup>
-import { ref } from "vue";
-import useSWRV from "swrv";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useRouter } from "vue-router";
+import { Search as SearchIcon } from "@lucide/vue";
+import ProductImage from "../Products/ProductImage.vue";
+import Price from "../Products/Price.vue";
+import { useProducts } from "../../composables/useApi";
 
-import formatPrice from "../../utils/functions";
+const router = useRouter();
+const root = ref(null);
+const input = ref(null);
+const term = ref("");
+const debounced = ref("");
+const focused = ref(false);
+const activeIndex = ref(-1);
 
-const fetcher = (key) => fetch(key).then((res) => res.json());
+let timer;
+watch(term, (value) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+        debounced.value = value.trim();
+        activeIndex.value = -1;
+    }, 180);
+});
 
-const searchTerm = ref("");
-
-const { data } = useSWRV(
-    () => (searchTerm.value ? `/api/products?q=${searchTerm.value}` : null),
-    fetcher,
+const { data } = useProducts(() =>
+    debounced.value ? { q: debounced.value } : null,
 );
+
+const results = computed(() => (debounced.value ? (data.value ?? []) : []));
+const open = computed(
+    () =>
+        focused.value && debounced.value.length > 0 && data.value !== undefined,
+);
+
+const move = (step) => {
+    if (!results.value.length) {
+        return;
+    }
+    const count = results.value.length;
+    activeIndex.value = (activeIndex.value + step + count) % count;
+};
+
+const close = () => {
+    focused.value = false;
+    activeIndex.value = -1;
+};
+
+const choose = (index) => {
+    const product = results.value[index];
+    if (!product) {
+        return;
+    }
+    router.push({ name: "single.product", params: { slug: product.slug } });
+    term.value = "";
+    debounced.value = "";
+    close();
+    input.value?.blur();
+};
+
+const onPointerDown = (event) => {
+    if (!root.value?.contains(event.target)) {
+        close();
+    }
+};
+
+const onSlash = (event) => {
+    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(
+        document.activeElement?.tagName,
+    );
+    if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey) {
+        event.preventDefault();
+        input.value?.focus();
+    }
+};
+
+onMounted(() => {
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onSlash);
+});
+
+onBeforeUnmount(() => {
+    clearTimeout(timer);
+    document.removeEventListener("pointerdown", onPointerDown);
+    document.removeEventListener("keydown", onSlash);
+});
 </script>

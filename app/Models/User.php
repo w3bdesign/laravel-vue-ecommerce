@@ -2,27 +2,33 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Cashier\Billable;
 
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable, Billable;
+    use Billable, HasFactory, Notifiable;
 
     /**
-     * The attributes that are mass assignable.
+     * Stripe columns are deliberately excluded; Cashier manages them.
      *
-     * @var array
+     * @var list<string>
      */
-    protected $guarded = [];
+    protected $fillable = [
+        'name',
+        'email',
+        'password',
+        'address',
+        'city',
+        'state',
+        'zipcode',
+    ];
 
     /**
-     * The attributes that should be hidden for arrays.
-     *
-     * @var array
+     * @var list<string>
      */
     protected $hidden = [
         'password',
@@ -30,8 +36,6 @@ class User extends Authenticatable
     ];
 
     /**
-     * Get the attributes that should be cast.
-     *
      * @return array<string, string>
      */
     protected function casts(): array
@@ -42,7 +46,7 @@ class User extends Authenticatable
         ];
     }
 
-    public function orders()
+    public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
     }
