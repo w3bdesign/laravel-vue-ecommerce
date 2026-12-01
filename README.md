@@ -1,5 +1,6 @@
 [![CircleCI](https://dl.circleci.com/status-badge/img/gh/w3bdesign/laravel-vue-ecommerce/tree/main.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/gh/w3bdesign/laravel-vue-ecommerce/tree/main)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=w3bdesign_laravel-vue&metric=alert_status)](https://sonarcloud.io/dashboard?id=w3bdesign_laravel-vue)
+[![codecov](https://codecov.io/gh/w3bdesign/laravel-vue-ecommerce/graph/badge.svg)](https://codecov.io/gh/w3bdesign/laravel-vue-ecommerce)
 
 # Laravel eCommerce
 

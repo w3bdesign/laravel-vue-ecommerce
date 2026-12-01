@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/vue";
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, render, screen } from "@testing-library/vue";
 import { createPinia } from "pinia";
 import useSWRV from "swrv";
 import ShowAllProducts from "../../../resources/js/components/Products/ShowAllProducts.vue";
@@ -82,17 +83,66 @@ test("sorts by price when asked", () => {
     expect(names).toEqual(["Pebble Chromebook 14", "Aurora Air 13"]);
 });
 
-test("shows an error with a retry button when loading fails", () => {
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
-        swrvResponse<Product[]>(undefined, new Error("boom")),
-    );
+test("shows an error with a retry button that refetches", async () => {
+    const response = swrvResponse<Product[]>(undefined, new Error("boom"));
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(response);
 
     renderList();
 
     expect(screen.getByText("Error loading products")).toBeInTheDocument();
-    expect(
-        screen.getByRole("button", { name: "Try again" }),
-    ).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(response.mutate).toHaveBeenCalledTimes(1);
+});
+
+test("shows a loading shelf before data arrives", () => {
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse<Product[]>(undefined),
+    );
+
+    renderList();
+
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("No laptops on this shelf yet.")).toBeNull();
+});
+
+const third: Product = {
+    ...products[0]!,
+    id: 3,
+    name: "Basalt 16",
+    price: 8990,
+    slug: "basalt-16",
+};
+
+test.each([
+    ["price-desc", ["Aurora Air 13", "Basalt 16", "Pebble Chromebook 14"]],
+    ["name", ["Aurora Air 13", "Basalt 16", "Pebble Chromebook 14"]],
+    ["featured", ["Aurora Air 13", "Pebble Chromebook 14", "Basalt 16"]],
+    ["unknown", ["Aurora Air 13", "Pebble Chromebook 14", "Basalt 16"]],
+])("sort %s orders the shelf", (sort, expected) => {
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse([...products, third]),
+    );
+
+    renderList({ sort });
+
+    const names = screen
+        .getAllByRole("heading")
+        .map((heading) => heading.textContent?.trim());
+    expect(names).toEqual(expected);
+});
+
+test("requests the given category", () => {
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse(products),
+    );
+
+    renderList({ category: "gaming" });
+
+    const key = vi.mocked(useSWRV).mock.lastCall?.[0];
+    expect(typeof key === "function" ? key() : key).toBe(
+        "/api/products?category=gaming",
+    );
 });
 
 test("shows the empty state for an empty shelf", () => {

@@ -15,5 +15,21 @@ export default defineConfig({
         globals: true,
         include: ["tests/Vue/**/*.spec.ts"],
         setupFiles: ["tests/Vue/setup.ts"],
+        coverage: {
+            provider: "v8",
+            include: ["resources/js/**/*.{ts,vue}"],
+            exclude: [
+                "resources/js/app.ts",
+                "resources/js/**/*.d.ts",
+                "resources/js/types/**",
+            ],
+            reporter: ["text", "html", "lcov"],
+            thresholds: {
+                lines: 90,
+                statements: 90,
+                functions: 90,
+                branches: 90,
+            },
+        },
     },
 });

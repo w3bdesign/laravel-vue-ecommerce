@@ -10,8 +10,12 @@ import { RouterLink, swrvResponse } from "../helpers";
 
 vi.mock("swrv", () => ({ default: vi.fn() }));
 
+const route = vi.hoisted(() => ({
+    params: { slug: "kestrel-pro-14" } as { slug: string | string[] },
+}));
+
 vi.mock("vue-router", () => ({
-    useRoute: vi.fn(() => ({ params: { slug: "kestrel-pro-14" } })),
+    useRoute: vi.fn(() => route),
 }));
 
 const product: Product = {
@@ -25,7 +29,20 @@ const product: Product = {
     categories: [{ id: 2, name: "Creator", slug: "creator" }],
 };
 
-beforeEach(() => setActivePinia(createPinia()));
+beforeEach(() => {
+    setActivePinia(createPinia());
+    route.params = { slug: "kestrel-pro-14" };
+});
+
+const renderProduct = () =>
+    render(SingleProduct, {
+        global: { components: { "router-link": RouterLink } },
+    });
+
+const swrvKey = (): unknown => {
+    const key = vi.mocked(useSWRV).mock.lastCall?.[0];
+    return typeof key === "function" ? key() : key;
+};
 
 test("shows the product, its data sheet, and adds it to the cart", async () => {
     vi.mocked(useSWRV<Product, Error>).mockReturnValue(swrvResponse(product));
@@ -64,4 +81,53 @@ test("shows a not-found message when the product does not exist", () => {
     expect(
         screen.getByRole("heading", { name: "This laptop isn't on the shelf" }),
     ).toBeInTheDocument();
+});
+
+test("shows a loading state until the product arrives", () => {
+    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
+        swrvResponse<Product>(undefined),
+    );
+
+    renderProduct();
+
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(swrvKey()).toBe("/api/product/kestrel-pro-14");
+});
+
+test("uses the first slug segment when the route param is repeated", () => {
+    route.params = { slug: ["kestrel-pro-14", "extra"] };
+    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
+        swrvResponse<Product>(undefined),
+    );
+
+    renderProduct();
+
+    expect(swrvKey()).toBe("/api/product/kestrel-pro-14");
+});
+
+test("names the page after the product and links to checkout once in the cart", async () => {
+    vi.mocked(useSWRV<Product, Error>).mockReturnValue(swrvResponse(product));
+    useCart().addToCart({ item: product });
+
+    renderProduct();
+
+    expect(document.title).toBe(`${product.name} · Hyllekant`);
+    expect(screen.getByText("1")).toBeInTheDocument();
+    expect(screen.getByText(/in your cart/)).toBeInTheDocument();
+    expect(
+        screen.getByRole("link", { name: "Go to checkout" }),
+    ).toBeInTheDocument();
+});
+
+test("skips the aisle crumb and data sheet when the product has neither", () => {
+    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
+        swrvResponse<Product>({ ...product, specs: {}, categories: [] }),
+    );
+
+    renderProduct();
+
+    expect(screen.queryByRole("link", { name: "Creator" })).toBeNull();
+    expect(screen.queryByText("Product data sheet")).toBeNull();
+    expect(screen.queryByText(/in your cart/)).toBeNull();
 });
