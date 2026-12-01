@@ -1,8 +1,7 @@
 <template>
-    <div
+    <section
         class="overflow-x-auto border border-ink bg-tag"
         tabindex="0"
-        role="region"
         aria-labelledby="range-heading"
     >
         <table class="w-full min-w-[56rem] border-collapse text-left text-sm">
@@ -83,7 +82,7 @@
                 </tr>
             </tbody>
         </table>
-    </div>
+    </section>
 </template>
 
 <script setup>

@@ -19,6 +19,14 @@ class ProductSeeder extends Seeder
         'everyday' => 'Everyday',
     ];
 
+    private const MEMORY_16GB_LPDDR5 = '16 GB LPDDR5';
+
+    private const SSD_512GB = '512 GB NVMe SSD';
+
+    private const SSD_1TB = '1 TB NVMe SSD';
+
+    private const INTEGRATED_GRAPHICS = 'Integrated graphics';
+
     public function run(): void
     {
         $categories = collect(self::CATEGORIES)->map(
@@ -44,6 +52,20 @@ class ProductSeeder extends Seeder
     private function catalog(): array
     {
         return [
+            ...$this->ultrabooks(),
+            ...$this->creatorLaptops(),
+            ...$this->gamingLaptops(),
+            ...$this->businessLaptops(),
+            ...$this->everydayLaptops(),
+        ];
+    }
+
+    /**
+     * @return list<array{slug: string, name: string, category: string, price: int, description: string, specs: array<string, string>}>
+     */
+    private function ultrabooks(): array
+    {
+        return [
             [
                 'slug' => 'aurora-air-13',
                 'name' => 'Aurora Air 13',
@@ -53,9 +75,9 @@ class ProductSeeder extends Seeder
                 'specs' => [
                     'display' => '13.3" IPS, 2560 x 1600, 400 nits',
                     'processor' => '8-core low-power processor',
-                    'memory' => '16 GB LPDDR5',
-                    'storage' => '512 GB NVMe SSD',
-                    'graphics' => 'Integrated graphics',
+                    'memory' => self::MEMORY_16GB_LPDDR5,
+                    'storage' => self::SSD_512GB,
+                    'graphics' => self::INTEGRATED_GRAPHICS,
                     'battery' => '54 Wh, up to 15 hours',
                     'weight' => '1.15 kg',
                 ],
@@ -69,13 +91,22 @@ class ProductSeeder extends Seeder
                 'specs' => [
                     'display' => '15.3" IPS, 2880 x 1864, 500 nits',
                     'processor' => '10-core low-power processor',
-                    'memory' => '16 GB LPDDR5',
-                    'storage' => '1 TB NVMe SSD',
-                    'graphics' => 'Integrated graphics',
+                    'memory' => self::MEMORY_16GB_LPDDR5,
+                    'storage' => self::SSD_1TB,
+                    'graphics' => self::INTEGRATED_GRAPHICS,
                     'battery' => '66 Wh, up to 16 hours',
                     'weight' => '1.51 kg',
                 ],
             ],
+        ];
+    }
+
+    /**
+     * @return list<array{slug: string, name: string, category: string, price: int, description: string, specs: array<string, string>}>
+     */
+    private function creatorLaptops(): array
+    {
+        return [
             [
                 'slug' => 'kestrel-pro-14',
                 'name' => 'Kestrel Pro 14',
@@ -86,7 +117,7 @@ class ProductSeeder extends Seeder
                     'display' => '14.5" OLED, 2880 x 1800, 120 Hz, 100% DCI-P3',
                     'processor' => '14-core performance processor',
                     'memory' => '32 GB LPDDR5X',
-                    'storage' => '1 TB NVMe SSD',
+                    'storage' => self::SSD_1TB,
                     'graphics' => 'Dedicated GPU, 8 GB GDDR6',
                     'battery' => '75 Wh, up to 11 hours',
                     'weight' => '1.65 kg',
@@ -109,6 +140,31 @@ class ProductSeeder extends Seeder
                 ],
             ],
             [
+                'slug' => 'studio-slate-13',
+                'name' => 'Studio Slate 13',
+                'category' => 'creator',
+                'price' => 14990,
+                'description' => 'A detachable tablet with a keyboard cover and a pressure-sensitive pen in the box. The 3:2 OLED screen suits illustration, handwritten notes and photo retouching.',
+                'specs' => [
+                    'display' => '13" OLED touchscreen, 2880 x 1920, 3:2',
+                    'processor' => '8-core low-power processor',
+                    'memory' => '16 GB LPDDR5X',
+                    'storage' => self::SSD_512GB,
+                    'graphics' => self::INTEGRATED_GRAPHICS,
+                    'battery' => '48 Wh, up to 10 hours',
+                    'weight' => '0.88 kg (tablet only)',
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @return list<array{slug: string, name: string, category: string, price: int, description: string, specs: array<string, string>}>
+     */
+    private function gamingLaptops(): array
+    {
+        return [
+            [
                 'slug' => 'vanta-g7',
                 'name' => 'Vanta G7',
                 'category' => 'gaming',
@@ -118,7 +174,7 @@ class ProductSeeder extends Seeder
                     'display' => '15.6" IPS, 2560 x 1440, 165 Hz',
                     'processor' => '12-core performance processor',
                     'memory' => '16 GB DDR5',
-                    'storage' => '1 TB NVMe SSD',
+                    'storage' => self::SSD_1TB,
                     'graphics' => 'Dedicated GPU, 8 GB GDDR6',
                     'battery' => '80 Wh, up to 6 hours',
                     'weight' => '2.30 kg',
@@ -140,6 +196,15 @@ class ProductSeeder extends Seeder
                     'weight' => '3.20 kg',
                 ],
             ],
+        ];
+    }
+
+    /**
+     * @return list<array{slug: string, name: string, category: string, price: int, description: string, specs: array<string, string>}>
+     */
+    private function businessLaptops(): array
+    {
+        return [
             [
                 'slug' => 'ledger-x1',
                 'name' => 'Ledger X1',
@@ -149,9 +214,9 @@ class ProductSeeder extends Seeder
                 'specs' => [
                     'display' => '14" IPS anti-glare, 1920 x 1200, 400 nits',
                     'processor' => '10-core business processor',
-                    'memory' => '16 GB LPDDR5',
-                    'storage' => '512 GB NVMe SSD',
-                    'graphics' => 'Integrated graphics',
+                    'memory' => self::MEMORY_16GB_LPDDR5,
+                    'storage' => self::SSD_512GB,
+                    'graphics' => self::INTEGRATED_GRAPHICS,
                     'battery' => '57 Wh, up to 14 hours',
                     'weight' => '1.12 kg',
                 ],
@@ -166,12 +231,37 @@ class ProductSeeder extends Seeder
                     'display' => '14" IPS anti-glare, 2880 x 1800, 500 nits',
                     'processor' => '14-core business processor',
                     'memory' => '32 GB LPDDR5X',
-                    'storage' => '1 TB NVMe SSD',
-                    'graphics' => 'Integrated graphics',
+                    'storage' => self::SSD_1TB,
+                    'graphics' => self::INTEGRATED_GRAPHICS,
                     'battery' => '65 Wh, up to 15 hours',
                     'weight' => '1.25 kg',
                 ],
             ],
+            [
+                'slug' => 'tundra-rugged-14',
+                'name' => 'Tundra Rugged 14',
+                'category' => 'business',
+                'price' => 27990,
+                'description' => 'A semi-rugged laptop for field work, with a magnesium chassis, sealed ports and a sunlight-readable display. A second, hot-swappable battery lets it keep running while one pack is replaced.',
+                'specs' => [
+                    'display' => '14" IPS touchscreen, 1920 x 1080, 1000 nits',
+                    'processor' => '10-core business processor',
+                    'memory' => '16 GB DDR5',
+                    'storage' => self::SSD_512GB,
+                    'graphics' => self::INTEGRATED_GRAPHICS,
+                    'battery' => '2 x 53 Wh hot-swappable, up to 20 hours',
+                    'weight' => '2.40 kg',
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @return list<array{slug: string, name: string, category: string, price: int, description: string, specs: array<string, string>}>
+     */
+    private function everydayLaptops(): array
+    {
+        return [
             [
                 'slug' => 'pebble-chromebook-14',
                 'name' => 'Pebble Chromebook 14',
@@ -183,7 +273,7 @@ class ProductSeeder extends Seeder
                     'processor' => '4-core efficiency processor',
                     'memory' => '8 GB LPDDR4X',
                     'storage' => '128 GB eMMC',
-                    'graphics' => 'Integrated graphics',
+                    'graphics' => self::INTEGRATED_GRAPHICS,
                     'battery' => '47 Wh, up to 12 hours',
                     'weight' => '1.40 kg',
                 ],
@@ -199,41 +289,9 @@ class ProductSeeder extends Seeder
                     'processor' => '6-core efficiency processor',
                     'memory' => '8 GB LPDDR5',
                     'storage' => '256 GB NVMe SSD',
-                    'graphics' => 'Integrated graphics',
+                    'graphics' => self::INTEGRATED_GRAPHICS,
                     'battery' => '50 Wh, up to 11 hours',
                     'weight' => '1.30 kg',
-                ],
-            ],
-            [
-                'slug' => 'tundra-rugged-14',
-                'name' => 'Tundra Rugged 14',
-                'category' => 'business',
-                'price' => 27990,
-                'description' => 'A semi-rugged laptop for field work, with a magnesium chassis, sealed ports and a sunlight-readable display. A second, hot-swappable battery lets it keep running while one pack is replaced.',
-                'specs' => [
-                    'display' => '14" IPS touchscreen, 1920 x 1080, 1000 nits',
-                    'processor' => '10-core business processor',
-                    'memory' => '16 GB DDR5',
-                    'storage' => '512 GB NVMe SSD',
-                    'graphics' => 'Integrated graphics',
-                    'battery' => '2 x 53 Wh hot-swappable, up to 20 hours',
-                    'weight' => '2.40 kg',
-                ],
-            ],
-            [
-                'slug' => 'studio-slate-13',
-                'name' => 'Studio Slate 13',
-                'category' => 'creator',
-                'price' => 14990,
-                'description' => 'A detachable tablet with a keyboard cover and a pressure-sensitive pen in the box. The 3:2 OLED screen suits illustration, handwritten notes and photo retouching.',
-                'specs' => [
-                    'display' => '13" OLED touchscreen, 2880 x 1920, 3:2',
-                    'processor' => '8-core low-power processor',
-                    'memory' => '16 GB LPDDR5X',
-                    'storage' => '512 GB NVMe SSD',
-                    'graphics' => 'Integrated graphics',
-                    'battery' => '48 Wh, up to 10 hours',
-                    'weight' => '0.88 kg (tablet only)',
                 ],
             ],
         ];

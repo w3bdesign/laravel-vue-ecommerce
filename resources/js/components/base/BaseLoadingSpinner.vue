@@ -1,9 +1,8 @@
 <template>
     <div
-        role="status"
         class="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4"
     >
-        <span class="sr-only">{{ label }}</span>
+        <output class="sr-only">{{ label }}</output>
         <div
             v-for="n in count"
             :key="n"

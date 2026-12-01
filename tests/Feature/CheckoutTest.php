@@ -21,6 +21,10 @@ class CheckoutTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const PURCHASE_URL = '/api/purchase';
+
+    private const CUSTOMER_EMAIL = 'jane@example.com';
+
     private Product $laptop;
 
     private Product $chromebook;
@@ -37,7 +41,7 @@ class CheckoutTest extends TestCase
     {
         $this->expectCharge(12990 * 2 * 100 + 4990 * 100);
 
-        $response = $this->postJson('/api/purchase', $this->payload([
+        $response = $this->postJson(self::PURCHASE_URL, $this->payload([
             ['id' => $this->laptop->id, 'quantity' => 2],
             ['id' => $this->chromebook->id, 'quantity' => 1],
         ]));
@@ -53,7 +57,7 @@ class CheckoutTest extends TestCase
             ->assertJsonMissingPath('data');
 
         $this->assertSame(3097000, $order->total);
-        $this->assertSame('jane@example.com', $order->user->email);
+        $this->assertSame(self::CUSTOMER_EMAIL, $order->user->email);
         $this->assertSame('Jane Doe', $order->user->name);
         $this->assertDatabaseHas('order_product', [
             'order_id' => $order->id,
@@ -67,7 +71,7 @@ class CheckoutTest extends TestCase
     {
         $this->expectCharge(12990 * 100);
 
-        $this->postJson('/api/purchase', $this->payload([
+        $this->postJson(self::PURCHASE_URL, $this->payload([
             ['id' => $this->laptop->id, 'quantity' => 1, 'price' => 1],
         ]) + ['amount' => 100])
             ->assertCreated()
@@ -79,7 +83,7 @@ class CheckoutTest extends TestCase
     {
         $this->expectCharge(12990 * 5 * 100);
 
-        $this->postJson('/api/purchase', $this->payload([
+        $this->postJson(self::PURCHASE_URL, $this->payload([
             ['id' => $this->laptop->id, 'quantity' => 2],
             ['id' => $this->laptop->id, 'quantity' => 3],
         ]))
@@ -92,10 +96,10 @@ class CheckoutTest extends TestCase
 
     public function test_existing_customer_is_reused_and_address_updated(): void
     {
-        $user = User::factory()->create(['email' => 'jane@example.com', 'city' => 'Bergen']);
+        $user = User::factory()->create(['email' => self::CUSTOMER_EMAIL, 'city' => 'Bergen']);
         $this->expectCharge(12990 * 100);
 
-        $this->postJson('/api/purchase', $this->payload([
+        $this->postJson(self::PURCHASE_URL, $this->payload([
             ['id' => $this->laptop->id, 'quantity' => 1],
         ]))->assertCreated();
 
@@ -117,7 +121,7 @@ class CheckoutTest extends TestCase
             $cart
         );
 
-        $this->postJson('/api/purchase', $this->payload($cart))
+        $this->postJson(self::PURCHASE_URL, $this->payload($cart))
             ->assertUnprocessable()
             ->assertJsonValidationErrors($errorKey);
 
@@ -142,7 +146,7 @@ class CheckoutTest extends TestCase
     {
         $this->expectNoCharge();
 
-        $this->postJson('/api/purchase', [])
+        $this->postJson(self::PURCHASE_URL, [])
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
                 'firstName', 'lastName', 'email', 'address', 'city', 'state',
@@ -155,7 +159,7 @@ class CheckoutTest extends TestCase
     {
         $this->expectNoCharge();
 
-        $this->postJson('/api/purchase', [
+        $this->postJson(self::PURCHASE_URL, [
             ...$this->payload([]),
             'cart' => json_encode([['id' => $this->laptop->id, 'quantity' => 1]]),
         ])->assertUnprocessable()->assertJsonValidationErrors('cart');
@@ -166,7 +170,7 @@ class CheckoutTest extends TestCase
         $cheap = Product::factory()->create(['price' => 2]);
         $this->expectNoCharge();
 
-        $this->postJson('/api/purchase', $this->payload([
+        $this->postJson(self::PURCHASE_URL, $this->payload([
             ['id' => $cheap->id, 'quantity' => 1],
         ]))
             ->assertUnprocessable()
@@ -184,7 +188,7 @@ class CheckoutTest extends TestCase
             $mock->shouldReceive('charge')->once()->andThrow($exception);
         });
 
-        $response = $this->postJson('/api/purchase', $this->payload([
+        $response = $this->postJson(self::PURCHASE_URL, $this->payload([
             ['id' => $this->laptop->id, 'quantity' => 1],
         ]));
 
@@ -213,10 +217,10 @@ class CheckoutTest extends TestCase
         $this->expectNoCharge();
 
         foreach (range(1, 10) as $_) {
-            $this->postJson('/api/purchase', [])->assertUnprocessable();
+            $this->postJson(self::PURCHASE_URL, [])->assertUnprocessable();
         }
 
-        $this->postJson('/api/purchase', [])->assertTooManyRequests();
+        $this->postJson(self::PURCHASE_URL, [])->assertTooManyRequests();
     }
 
     private function expectCharge(int $expectedAmount): void
@@ -256,7 +260,7 @@ class CheckoutTest extends TestCase
         return [
             'firstName' => 'Jane',
             'lastName' => 'Doe',
-            'email' => 'jane@example.com',
+            'email' => self::CUSTOMER_EMAIL,
             'address' => 'Karl Johans gate 1',
             'city' => 'Oslo',
             'state' => 'Oslo',

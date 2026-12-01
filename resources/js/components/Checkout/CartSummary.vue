@@ -36,11 +36,12 @@
                     </p>
 
                     <div class="mt-2 flex items-center justify-between">
-                        <div
+                        <fieldset
                             class="inline-flex items-center border border-ink-faint"
-                            role="group"
-                            :aria-label="`Quantity of ${item.name}`"
                         >
+                            <legend class="sr-only">
+                                Quantity of {{ item.name }}
+                            </legend>
                             <button
                                 type="button"
                                 class="grid size-9 place-content-center hover:bg-shelf"
@@ -73,7 +74,7 @@
                             >
                                 <Plus :size="16" aria-hidden="true" />
                             </button>
-                        </div>
+                        </fieldset>
                         <button
                             type="button"
                             class="inline-flex min-h-9 items-center gap-1.5 px-2 text-sm text-ink-soft hover:text-signal-deep"

@@ -8,6 +8,14 @@ use Tests\DuskTestCase;
 
 class ShopTest extends DuskTestCase
 {
+    private const CART_COUNT = '[dusk=cart-count]';
+
+    private const SITE_SEARCH = '#site-search';
+
+    private const MENU_TOGGLE = '[aria-controls=mobile-menu]';
+
+    private const MOBILE_MENU = '#mobile-menu';
+
     private function product(): Product
     {
         return Product::query()->orderBy('id')->first()
@@ -40,7 +48,7 @@ class ShopTest extends DuskTestCase
                 ->assertSee('Shop by aisle')
                 ->assertSee('Compare the range')
                 ->click('#hero-shelf li:first-child button')
-                ->waitForTextIn('[dusk=cart-count]', '1')
+                ->waitForTextIn(self::CART_COUNT, '1')
                 ->assertPresent('#hero-shelf li:first-child [dusk=in-cart]')
                 ->screenshot('home');
 
@@ -54,11 +62,11 @@ class ShopTest extends DuskTestCase
 
         $this->browse(function (Browser $browser) use ($product) {
             $browser->visit('/')
-                ->waitFor('#site-search')
-                ->type('#site-search', substr($product->name, 0, 6))
+                ->waitFor(self::SITE_SEARCH)
+                ->type(self::SITE_SEARCH, substr($product->name, 0, 6))
                 ->waitFor('#search-results [role=option]')
                 ->assertSeeIn('#search-results', $product->name)
-                ->keys('#site-search', '{arrow_down}', '{enter}')
+                ->keys(self::SITE_SEARCH, '{arrow_down}', '{enter}')
                 ->waitUntil("window.location.hash === '#/product/{$product->slug}'")
                 ->waitFor('#spec-heading');
 
@@ -71,13 +79,13 @@ class ShopTest extends DuskTestCase
         $this->browse(function (Browser $browser) {
             $browser->resize(390, 844)
                 ->visit('/')
-                ->waitFor('[aria-controls=mobile-menu]')
-                ->click('[aria-controls=mobile-menu]')
-                ->waitFor('#mobile-menu')
-                ->assertSeeIn('#mobile-menu', 'All laptops')
-                ->keys('#mobile-menu a', '{escape}')
-                ->waitUntilMissing('#mobile-menu')
-                ->assertFocused('[aria-controls=mobile-menu]');
+                ->waitFor(self::MENU_TOGGLE)
+                ->click(self::MENU_TOGGLE)
+                ->waitFor(self::MOBILE_MENU)
+                ->assertSeeIn(self::MOBILE_MENU, 'All laptops')
+                ->keys(self::MOBILE_MENU.' a', '{escape}')
+                ->waitUntilMissing(self::MOBILE_MENU)
+                ->assertFocused(self::MENU_TOGGLE);
 
             $browser->resize(1440, 900);
         });
@@ -111,7 +119,7 @@ class ShopTest extends DuskTestCase
                 ->assertSee($product->name)
                 ->press('Add To Cart')
                 ->press('Add To Cart')
-                ->waitForTextIn('[dusk=cart-count]', '2')
+                ->waitForTextIn(self::CART_COUNT, '2')
                 ->assertSee('2 in your cart')
                 ->screenshot('product')
                 ->click('[dusk=cart-link]');
@@ -135,7 +143,7 @@ class ShopTest extends DuskTestCase
                 ->screenshot('checkout')
                 ->press('Remove')
                 ->waitForText('Cart is currently empty')
-                ->assertSeeIn('[dusk=cart-count]', '0');
+                ->assertSeeIn(self::CART_COUNT, '0');
 
             $this->assertNoAppConsoleErrors($browser);
         });
