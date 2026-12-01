@@ -6,7 +6,7 @@
     <OrderCheckout />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import BasePageTitle from "../components/base/BasePageTitle.vue";
 import OrderCheckout from "../components/Checkout/OrderCheckout.vue";
 </script>

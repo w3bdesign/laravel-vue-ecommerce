@@ -67,19 +67,26 @@
     </Teleport>
 </template>
 
-<script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+<script setup lang="ts">
+import {
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    useTemplateRef,
+    watch,
+} from "vue";
 import { useRoute } from "vue-router";
 import { ArrowRight, Menu, X } from "@lucide/vue";
 import { navLinks } from "../../data/navigation";
 
 const open = ref(false);
-const toggle = ref(null);
-const panel = ref(null);
+const toggle = useTemplateRef<HTMLButtonElement>("toggle");
+const panel = useTemplateRef<HTMLDialogElement>("panel");
 const route = useRoute();
 
-const focusables = () => [
-    ...(panel.value?.querySelectorAll("a[href], button") ?? []),
+const focusables = (): HTMLElement[] => [
+    ...(panel.value?.querySelectorAll<HTMLElement>("a[href], button") ?? []),
 ];
 
 let returnFocus = false;
@@ -99,7 +106,7 @@ const restoreFocus = () => {
 };
 
 // Clicks on the ::backdrop are dispatched to the <dialog> element itself.
-const onDialogClick = (event) => {
+const onDialogClick = (event: MouseEvent) => {
     if (event.target === panel.value) {
         close();
     }
@@ -124,8 +131,8 @@ watch(
 
 // The dialog is hidden from lg up, but a modal dialog keeps the page inert
 // even while hidden, so close it if the viewport grows (e.g. tablet rotation).
-let desktop;
-const onViewportChange = (event) => {
+let desktop: MediaQueryList | undefined;
+const onViewportChange = (event: MediaQueryListEvent) => {
     if (event.matches) {
         open.value = false;
     }

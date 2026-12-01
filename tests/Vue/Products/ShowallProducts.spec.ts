@@ -1,20 +1,20 @@
-import { ref } from "vue";
 import { render, screen } from "@testing-library/vue";
 import { createPinia } from "pinia";
 import useSWRV from "swrv";
 import ShowAllProducts from "../../../resources/js/components/Products/ShowAllProducts.vue";
 import formatPrice from "../../../resources/js/utils/functions";
+import type { Product } from "../../../resources/js/types/api";
+import { RouterLink, swrvResponse } from "../helpers";
 
 vi.mock("swrv", () => ({ default: vi.fn() }));
 
-const RouterLink = { props: ["to"], template: "<a href='#'><slot /></a>" };
-
-const products = [
+const products: Product[] = [
     {
         id: 1,
         name: "Aurora Air 13",
         price: 12990,
         slug: "aurora-air-13",
+        description: "",
         imageUrl: "/images/products/aurora-air-13.jpg",
         specs: {
             processor: "8-core",
@@ -29,13 +29,14 @@ const products = [
         name: "Pebble Chromebook 14",
         price: 4990,
         slug: "pebble-chromebook-14",
+        description: "",
         imageUrl: "/images/products/pebble-chromebook-14.jpg",
         specs: {},
         categories: [{ id: 2, name: "Everyday", slug: "everyday" }],
     },
 ];
 
-const renderList = (props = {}) =>
+const renderList = (props: { category?: string; sort?: string } = {}) =>
     render(ShowAllProducts, {
         props,
         global: {
@@ -45,7 +46,9 @@ const renderList = (props = {}) =>
     });
 
 test("renders a shelf tag per product with name link, photo, specs and price", () => {
-    useSWRV.mockReturnValue({ data: ref(products), error: ref(null) });
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse(products),
+    );
 
     const { container } = renderList();
 
@@ -67,22 +70,22 @@ test("renders a shelf tag per product with name link, photo, specs and price", (
 });
 
 test("sorts by price when asked", () => {
-    useSWRV.mockReturnValue({ data: ref(products), error: ref(null) });
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse(products),
+    );
 
     renderList({ sort: "price-asc" });
 
     const names = screen
         .getAllByRole("heading")
-        .map((heading) => heading.textContent.trim());
+        .map((heading) => heading.textContent?.trim());
     expect(names).toEqual(["Pebble Chromebook 14", "Aurora Air 13"]);
 });
 
 test("shows an error with a retry button when loading fails", () => {
-    useSWRV.mockReturnValue({
-        data: ref(undefined),
-        error: ref(new Error("boom")),
-        mutate: vi.fn(),
-    });
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse<Product[]>(undefined, new Error("boom")),
+    );
 
     renderList();
 
@@ -93,7 +96,9 @@ test("shows an error with a retry button when loading fails", () => {
 });
 
 test("shows the empty state for an empty shelf", () => {
-    useSWRV.mockReturnValue({ data: ref([]), error: ref(null) });
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse<Product[]>([]),
+    );
 
     renderList({ category: "gaming" });
 

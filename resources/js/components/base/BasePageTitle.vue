@@ -14,12 +14,10 @@
     </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { usePageTitle } from "../../composables/usePageTitle";
 
-const props = defineProps({
-    title: { type: String, required: true },
-});
+const props = defineProps<{ title: string }>();
 
 usePageTitle(() => props.title);
 </script>

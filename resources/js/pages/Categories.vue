@@ -45,7 +45,7 @@
     </template>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import BasePageTitle from "../components/base/BasePageTitle.vue";
 import BaseLoadingSpinner from "../components/base/BaseLoadingSpinner.vue";
 import ShowAllProducts from "../components/Products/ShowAllProducts.vue";

@@ -33,20 +33,26 @@
     </nav>
 </template>
 
-<script setup>
+<script setup lang="ts">
+import type { LocationQuery, RouteLocationRaw } from "vue-router";
 import { lineColor } from "../../data/categories";
+import type { Category } from "../../types/api";
 
-const props = defineProps({
-    categories: { type: Array, default: () => [] },
-    active: { type: String, default: "" },
-    query: { type: Object, default: () => ({}) },
-});
+const {
+    categories = [],
+    active = "",
+    query = {},
+} = defineProps<{
+    categories?: Category[];
+    active?: string;
+    query?: LocationQuery;
+}>();
 
 const chip =
     "inline-flex min-h-10 items-center gap-2 rounded-tag border border-ink-faint bg-tag px-3 text-sm font-semibold no-underline hover:border-ink aria-[current=page]:border-ink aria-[current=page]:bg-ink aria-[current=page]:text-white";
 
-const linkTo = (slug) => ({
+const linkTo = (slug?: string): RouteLocationRaw => ({
     path: "/products",
-    query: { ...props.query, category: slug || undefined },
+    query: { ...query, category: slug || undefined },
 });
 </script>

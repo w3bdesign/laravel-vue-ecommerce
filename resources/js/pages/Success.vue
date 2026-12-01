@@ -27,7 +27,7 @@
                 <div class="mt-4 flex items-center justify-between">
                     <span class="font-semibold">Paid</span>
                     <span class="bg-price px-2.5 pt-2 pb-1.5"
-                        ><Price :value="order.total / 100"
+                        ><Price :value="(order.total ?? 0) / 100"
                     /></span>
                 </div>
                 <p class="mt-6 text-xs text-ink-faint">
@@ -54,7 +54,7 @@
     </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { onBeforeRouteLeave } from "vue-router";
 import { storeToRefs } from "pinia";
 import { CircleCheck } from "@lucide/vue";

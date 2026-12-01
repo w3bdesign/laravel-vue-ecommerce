@@ -51,7 +51,10 @@
             ref="shelf"
             class="mt-6 -mr-4 flex snap-x snap-mandatory overflow-x-auto pb-4 sm:-mr-6 [scrollbar-width:thin]"
         >
-            <li class="w-[86vw] shrink-0 snap-start sm:w-[40rem] lg:w-[46rem]">
+            <li
+                v-if="featured"
+                class="w-[86vw] shrink-0 snap-start sm:w-[40rem] lg:w-[46rem]"
+            >
                 <ShelfTag
                     :product="featured"
                     featured
@@ -165,8 +168,8 @@
     </section>
 </template>
 
-<script setup>
-import { computed, ref } from "vue";
+<script setup lang="ts">
+import { computed, useTemplateRef } from "vue";
 import { ArrowRight, ChevronLeft, ChevronRight } from "@lucide/vue";
 import BaseButton from "../components/base/BaseButton.vue";
 import BaseLoadingSpinner from "../components/base/BaseLoadingSpinner.vue";
@@ -193,8 +196,8 @@ const byPrice = computed(() =>
     [...(products.value ?? [])].sort((a, b) => a.price - b.price),
 );
 
-const shelf = ref(null);
-const scrollShelf = (step) => {
+const shelf = useTemplateRef<HTMLElement>("shelf");
+const scrollShelf = (step: number) => {
     shelf.value?.scrollBy({
         left: step * shelf.value.clientWidth * 0.8,
         behavior: "smooth",

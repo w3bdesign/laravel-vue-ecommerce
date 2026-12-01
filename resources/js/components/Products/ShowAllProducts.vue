@@ -28,24 +28,30 @@
     </ul>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from "vue";
 import BaseButton from "../base/BaseButton.vue";
 import BaseLoadingSpinner from "../base/BaseLoadingSpinner.vue";
 import ShelfTag from "./ShelfTag.vue";
 import { useProducts } from "../../composables/useApi";
+import type { Product } from "../../types/api";
 
-const props = defineProps({
-    category: { type: String, default: "" },
-    sort: { type: String, default: "featured" },
-    headingLevel: { type: Number, default: 2 },
-});
+const props = withDefaults(
+    defineProps<{
+        category?: string;
+        sort?: string;
+        headingLevel?: number;
+    }>(),
+    { category: "", sort: "featured", headingLevel: 2 },
+);
 
 const { data, error, mutate } = useProducts(() => ({
     category: props.category,
 }));
 
-const sorters = {
+type Sorter = (a: Product, b: Product) => number;
+
+const sorters: Record<string, Sorter> = {
     "price-asc": (a, b) => a.price - b.price,
     "price-desc": (a, b) => b.price - a.price,
     name: (a, b) => a.name.localeCompare(b.name),
@@ -53,6 +59,7 @@ const sorters = {
 
 const sorted = computed(() => {
     const products = [...(data.value ?? [])];
-    return sorters[props.sort] ? products.sort(sorters[props.sort]) : products;
+    const sorter = sorters[props.sort];
+    return sorter ? products.sort(sorter) : products;
 });
 </script>

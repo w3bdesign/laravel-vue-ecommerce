@@ -1,4 +1,9 @@
-export const navLinks = [
+export interface NavLink {
+    label: string;
+    to: string;
+}
+
+export const navLinks: NavLink[] = [
     { label: "Home", to: "/" },
     { label: "All laptops", to: "/products" },
     { label: "Aisles", to: "/categories" },

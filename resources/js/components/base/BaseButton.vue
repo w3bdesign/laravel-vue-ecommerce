@@ -9,22 +9,25 @@
     </component>
 </template>
 
-<script setup>
-import { buttonClass, buttonSizes, buttonVariants } from "./buttonClasses";
+<script setup lang="ts">
+import type { RouteLocationRaw } from "vue-router";
+import {
+    buttonClass,
+    type ButtonSize,
+    type ButtonVariant,
+} from "./buttonClasses";
 
-defineProps({
-    variant: {
-        type: String,
-        default: "primary",
-        validator: (value) => Object.keys(buttonVariants).includes(value),
-    },
-    size: {
-        type: String,
-        default: "md",
-        validator: (value) => Object.keys(buttonSizes).includes(value),
-    },
-    type: { type: String, default: "button" },
-    to: { type: [String, Object], default: null },
-    block: { type: Boolean, default: false },
-});
+const {
+    variant = "primary",
+    size = "md",
+    type = "button",
+    to = null,
+    block = false,
+} = defineProps<{
+    variant?: ButtonVariant;
+    size?: ButtonSize;
+    type?: "button" | "submit" | "reset";
+    to?: RouteLocationRaw | null;
+    block?: boolean;
+}>();
 </script>

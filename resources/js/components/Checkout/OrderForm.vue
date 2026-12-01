@@ -24,15 +24,27 @@
     </form-kit>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { useCart } from "../../store/useCart";
 import { buttonClass } from "../base/buttonClasses";
+import type { Customer } from "../../types/cart";
 
 const store = useCart();
 
 const initialValues = { ...store.getCustomerDetails };
 
-const fields = [
+interface Field {
+    name: keyof Customer;
+    label: string;
+    autocomplete: string;
+    validation: string;
+    type?: "text" | "email";
+    inputmode?: string;
+    help?: string;
+    wide?: boolean;
+}
+
+const fields: Field[] = [
     {
         name: "firstName",
         label: "First name",

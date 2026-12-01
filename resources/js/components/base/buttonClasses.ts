@@ -6,13 +6,18 @@ export const buttonVariants = {
     primary: "bg-signal text-white hover:bg-signal-deep",
     secondary: "bg-ink text-white hover:bg-rail-edge",
     outline: "border border-ink bg-tag text-ink hover:bg-shelf",
-};
+} as const;
 
 export const buttonSizes = {
     sm: "min-h-9 px-3 text-sm",
     md: "min-h-11 px-4 text-[0.95rem]",
     lg: "min-h-13 px-6 text-base",
-};
+} as const;
 
-export const buttonClass = (variant = "primary", size = "md") =>
-    [buttonBase, buttonVariants[variant], buttonSizes[size]].join(" ");
+export type ButtonVariant = keyof typeof buttonVariants;
+export type ButtonSize = keyof typeof buttonSizes;
+
+export const buttonClass = (
+    variant: ButtonVariant = "primary",
+    size: ButtonSize = "md",
+): string => [buttonBase, buttonVariants[variant], buttonSizes[size]].join(" ");
