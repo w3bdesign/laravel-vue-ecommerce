@@ -8,7 +8,7 @@
     "scripts": {
         "dev": "vite",
         "build": "vite build",
-        "test": "vitest run",
+        "test": "vitest run --coverage",
         "test:watch": "vitest",
         "format": "prettier --write \"resources/**/*.{ts,vue,css}\" \"tests/Vue/**/*.ts\" \"*.{ts,json}\"",
         "type-check": "vue-tsc --build"
@@ -35,6 +35,7 @@
         "@testing-library/vue": "8.1.0",
         "@types/node": "^26.6.11",
         "@vitejs/plugin-vue": "6.0.11",
+        "@vitest/coverage-v8": "5.1.2",
         "@vue/tsconfig": "^0.9.1",
         "jsdom": "31.0.1",
         "laravel-vite-plugin": "3.2.1",
