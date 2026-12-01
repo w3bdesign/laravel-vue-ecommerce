@@ -1,10 +1,6 @@
-<<<<<<< Updated upstream:tests/Vue/Products/ShowallProducts.spec.js
 import { ref } from "vue";
-import { render, screen } from "@testing-library/vue";
-=======
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen } from "@testing-library/vue";
->>>>>>> Stashed changes:tests/Vue/Products/ShowallProducts.spec.ts
 import { createPinia } from "pinia";
 import useSWRV from "swrv";
 import ShowAllProducts from "../../../resources/js/components/Products/ShowAllProducts.vue";

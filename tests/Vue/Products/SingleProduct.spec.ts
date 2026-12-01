@@ -8,13 +8,10 @@ import formatPrice from "../../../resources/js/utils/functions";
 
 vi.mock("swrv", () => ({ default: vi.fn() }));
 
-<<<<<<< Updated upstream:tests/Vue/Products/SingleProduct.spec.js
 vi.mock("@/store/useCart", () => ({ useCart: vi.fn() }));
-=======
 const route = vi.hoisted(() => ({
     params: { slug: "kestrel-pro-14" } as { slug: string | string[] },
 }));
->>>>>>> Stashed changes:tests/Vue/Products/SingleProduct.spec.ts
 
 vi.mock("vue-router", () => ({
     useRoute: vi.fn(() => route),
