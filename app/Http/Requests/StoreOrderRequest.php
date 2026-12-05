@@ -33,4 +33,27 @@ class StoreOrderRequest extends FormRequest
             'cart.*.quantity' => ['required', 'integer', 'min:1', 'max:10'],
         ];
     }
+
+    /**
+     * The validated order fields, typed for PlaceOrder::handle().
+     *
+     * @return array{firstName: string, lastName: string, email: string, address: string, city: string, state: string, zipcode: string, payment_method_id: string, cart: array<int, array{id: int, quantity: int}>}
+     */
+    public function orderData(): array
+    {
+        return [
+            'firstName' => $this->string('firstName')->toString(),
+            'lastName' => $this->string('lastName')->toString(),
+            'email' => $this->string('email')->toString(),
+            'address' => $this->string('address')->toString(),
+            'city' => $this->string('city')->toString(),
+            'state' => $this->string('state')->toString(),
+            'zipcode' => $this->string('zipcode')->toString(),
+            'payment_method_id' => $this->string('payment_method_id')->toString(),
+            'cart' => array_map(fn (int|string $line) => [
+                'id' => $this->integer("cart.{$line}.id"),
+                'quantity' => $this->integer("cart.{$line}.quantity"),
+            ], array_keys($this->array('cart'))),
+        ];
+    }
 }

@@ -25,7 +25,7 @@ class OrderFactory extends Factory
     /**
      * Attach the given products at their current price and set the total to match.
      *
-     * @param  iterable<Product>  $products
+     * @param  iterable<array-key, Product>  $products
      */
     public function withProducts(iterable $products, int $quantity = 1): static
     {
@@ -36,7 +36,7 @@ class OrderFactory extends Factory
                 $product->id => ['quantity' => $quantity, 'unit_price' => $product->price],
             ])->all());
 
-            $order->update(['total' => $products->sum('price') * $quantity * 100]);
+            $order->update(['total' => $products->sum(fn (Product $product) => $product->price) * $quantity * 100]);
         });
     }
 }

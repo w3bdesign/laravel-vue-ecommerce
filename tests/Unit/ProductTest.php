@@ -2,9 +2,9 @@
 
 namespace Tests\Unit;
 
+use App\Models\Product;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
-use App\Models\Product;
 
 class ProductTest extends TestCase
 {
@@ -18,7 +18,7 @@ class ProductTest extends TestCase
      *
      * @return void
      */
-    public function testApiProductsEndpoint()
+    public function test_api_products_endpoint()
     {
         // Create a sample product
         $product = Product::factory()->create();

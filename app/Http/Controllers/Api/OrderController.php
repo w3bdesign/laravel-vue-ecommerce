@@ -17,7 +17,7 @@ class OrderController extends Controller
     public function store(StoreOrderRequest $request, PlaceOrder $placeOrder): JsonResponse|OrderResource
     {
         try {
-            $order = $placeOrder->handle($request->validated());
+            $order = $placeOrder->handle($request->orderData());
         } catch (IncompletePayment|CardException|ApiErrorException $exception) {
             return $this->paymentFailed($exception);
         }

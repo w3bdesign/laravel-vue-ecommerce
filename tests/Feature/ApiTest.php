@@ -41,8 +41,9 @@ class ApiTest extends TestCase
         $this->postJson('/api/purchase', [])
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
-                'email', 'address', 'city', 'state', 'zipcode',
-                'amount', 'payment_method_id', 'cart',
-            ]);
+                'firstName', 'lastName', 'email', 'address', 'city', 'state', 'zipcode',
+                'payment_method_id', 'cart',
+            ])
+            ->assertJsonMissingValidationErrors(['amount']);
     }
 }

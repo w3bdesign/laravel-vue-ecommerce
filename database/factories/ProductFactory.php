@@ -13,7 +13,7 @@ class ProductFactory extends Factory
 {
     public function definition(): array
     {
-        $name = Str::title(fake()->unique()->words(3, true));
+        $name = Str::title(fake()->unique()->word().' '.fake()->word().' '.fake()->word());
         $slug = Str::slug($name);
 
         return [

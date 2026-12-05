@@ -47,7 +47,7 @@ class PlaceOrder
         try {
             return DB::transaction(function () use ($user, $payment, $amount, $products, $quantities) {
                 $order = $user->orders()->create([
-                    'transaction_id' => $payment->id,
+                    'transaction_id' => $payment->asStripePaymentIntent()->id,
                     'total' => $amount,
                 ]);
 
@@ -149,7 +149,7 @@ class PlaceOrder
     private function refundAfterFailedPersistence(User $user, Payment $payment): void
     {
         try {
-            $user->refund($payment->id);
+            $user->refund($payment->asStripePaymentIntent()->id);
         } catch (Throwable $refundException) {
             report($refundException);
         }

@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
 
 class DatabaseSeeder extends Seeder
 {
@@ -19,10 +20,8 @@ class DatabaseSeeder extends Seeder
     {
         $products = Product::all();
 
-        foreach (range(1, 3) as $_) {
-            Order::factory()
-                ->withProducts($products->random(2))
-                ->create();
-        }
+        Collection::times(3, fn () => Order::factory()
+            ->withProducts($products->random(2))
+            ->create());
     }
 }

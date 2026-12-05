@@ -13,6 +13,8 @@ class ProductResource extends JsonResource
 {
     /**
      * @return array<string, mixed>
+     *
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") The signature is fixed by JsonResource.
      */
     public function toArray(Request $request): array
     {
