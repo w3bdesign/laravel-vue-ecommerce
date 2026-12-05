@@ -16,6 +16,8 @@ class ShopTest extends DuskTestCase
 
     private const MOBILE_MENU = '#mobile-menu';
 
+    private const ADD_TO_CART = 'Add To Cart';
+
     private function product(): Product
     {
         return Product::query()->orderBy('id')->first()
@@ -115,10 +117,10 @@ class ShopTest extends DuskTestCase
 
             $browser->refresh()
                 ->visit('/#/product/'.$product->slug)
-                ->waitForText('Add To Cart')
+                ->waitForText(self::ADD_TO_CART)
                 ->assertSee($product->name)
-                ->press('Add To Cart')
-                ->press('Add To Cart')
+                ->press(self::ADD_TO_CART)
+                ->press(self::ADD_TO_CART)
                 ->waitForTextIn(self::CART_COUNT, '2')
                 ->assertSee('2 in your cart')
                 ->screenshot('product')
