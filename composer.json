@@ -9,7 +9,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
-        "guzzlehttp/guzzle": "^7.8",
+        "guzzlehttp/guzzle": "^8.0",
         "laravel/cashier": "^16.11",
         "laravel/framework": "^13.44",
         "laravel/sanctum": "^4.5",
