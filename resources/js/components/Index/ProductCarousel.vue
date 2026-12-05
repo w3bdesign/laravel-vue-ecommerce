@@ -15,10 +15,9 @@
             @keydown.left.prevent="step(-1)"
             @keydown.right.prevent="step(1)"
         >
-            <div
+            <article
                 v-for="(product, index) in products"
                 :key="product.id"
-                role="group"
                 aria-roledescription="slide"
                 :aria-label="`${index + 1} of ${products.length}`"
                 class="w-full shrink-0 snap-center"
@@ -61,7 +60,7 @@
                         </span>
                     </div>
                 </router-link>
-            </div>
+            </article>
         </div>
 
         <div

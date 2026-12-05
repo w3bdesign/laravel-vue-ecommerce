@@ -51,7 +51,7 @@ class ShopTest extends DuskTestCase
                 ->click('[aria-label="Next laptop"]')
                 ->waitFor('[aria-label^="Show slide 3:"][aria-current=true]')
                 ->screenshot('home')
-                ->click('#hero-carousel > div:nth-child(3) a')
+                ->click('#hero-carousel > article:nth-child(3) a')
                 ->waitUntil("window.location.hash.startsWith('#/product/')")
                 ->waitFor('#spec-heading')
                 ->assertSee(self::ADD_TO_CART);

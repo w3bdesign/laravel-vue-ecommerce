@@ -50,7 +50,7 @@ test("renders one equal slide per product with its name and price", async () => 
 
     const slides = within(
         screen.getByRole("region", { name: "Featured laptops" }),
-    ).getAllByRole("group");
+    ).getAllByRole("article");
     expect(slides).toHaveLength(3);
     expect(slides[0]).toHaveAttribute("aria-label", "1 of 3");
     expect(
@@ -228,4 +228,13 @@ test("clamps the active slide when the product list shrinks", async () => {
 
     expect(current()).toBe("Show slide 2: Pebble Chromebook 14");
     expect(screen.getByText("2 / 2")).toBeInTheDocument();
+});
+
+test("arrow keys on an empty track do nothing", async () => {
+    const { track, scrollTo } = await renderCarousel([]);
+
+    await fireEvent.keyDown(track, { key: "ArrowRight" });
+
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(within(track).queryAllByRole("article")).toHaveLength(0);
 });
