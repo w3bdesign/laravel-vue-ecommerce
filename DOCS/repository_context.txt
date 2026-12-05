@@ -91877,263 +91877,6 @@ const fields: Field[] = [
 </script>
 ``````
 
-## File: resources/js/components/Header/Search.vue
-``````vue
-<template>
-    <div ref="root" class="relative w-full">
-        <label for="site-search" class="sr-only">Search laptops</label>
-        <SearchIcon
-            :size="18"
-            class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-white/70"
-            aria-hidden="true"
-        />
-        <input
-            id="site-search"
-            ref="input"
-            v-model="term"
-            type="search"
-            role="combobox"
-            autocomplete="off"
-            aria-autocomplete="list"
-            aria-controls="search-results"
-            :aria-expanded="open"
-            :aria-activedescendant="
-                activeIndex >= 0 ? `search-option-${activeIndex}` : undefined
-            "
-            placeholder="Search laptops"
-            class="min-h-11 w-full rounded-tag border border-rail-edge bg-white/8 pr-10 pl-10 text-[0.95rem] text-white placeholder:text-white/65 focus:border-price focus:outline-none"
-            @focus="focused = true"
-            @keydown.down.prevent="move(1)"
-            @keydown.up.prevent="move(-1)"
-            @keydown.enter="choose(activeIndex)"
-            @keydown.esc="close"
-        />
-        <kbd
-            v-if="!term"
-            class="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded-tag border border-rail-edge px-1.5 text-xs text-white/70 md:block"
-            aria-hidden="true"
-            >/</kbd
-        >
-        <div
-            v-show="open"
-            class="absolute inset-x-0 top-full z-40 mt-2 max-h-[min(28rem,70vh)] overflow-y-auto border border-ink bg-tag text-ink shadow-[0_12px_32px_rgb(20_21_22/0.22)]"
-        >
-            <p v-if="results.length === 0" class="p-4 text-sm text-ink-soft">
-                No laptops match “{{ debounced }}”.
-            </p>
-            <ul id="search-results" role="listbox" aria-label="Search results">
-                <li
-                    v-for="(product, index) in results"
-                    :id="`search-option-${index}`"
-                    :key="product.id"
-                    role="option"
-                    :aria-selected="index === activeIndex"
-                    class="flex cursor-pointer items-center gap-3 border-b border-rule p-3 last:border-b-0"
-                    :class="
-                        index === activeIndex ? 'bg-price' : 'hover:bg-shelf'
-                    "
-                    @mousedown.prevent="choose(index)"
-                    @mousemove="activeIndex = index"
-                >
-                    <span class="h-12 w-16 shrink-0 overflow-hidden bg-shelf">
-                        <ProductImage :src="product.imageUrl" alt="" />
-                    </span>
-                    <span class="min-w-0 flex-1">
-                        <span class="block truncate font-semibold">{{
-                            product.name
-                        }}</span>
-                        <span class="block truncate text-xs text-ink-soft">{{
-                            product.categories?.[0]?.name
-                        }}</span>
-                    </span>
-                    <Price :value="product.price" size="sm" />
-                </li>
-            </ul>
-        </div>
-    </div>
-</template>
-<script setup lang="ts">
-import {
-    computed,
-    onBeforeUnmount,
-    onMounted,
-    ref,
-    useTemplateRef,
-    watch,
-} from "vue";
-import { useRouter } from "vue-router";
-import { Search as SearchIcon } from "@lucide/vue";
-import ProductImage from "../Products/ProductImage.vue";
-import Price from "../Products/Price.vue";
-import { useProducts } from "../../composables/useApi";
-const router = useRouter();
-const root = useTemplateRef<HTMLElement>("root");
-const input = useTemplateRef<HTMLInputElement>("input");
-const term = ref("");
-const debounced = ref("");
-const focused = ref(false);
-const activeIndex = ref(-1);
-let timer: ReturnType<typeof setTimeout> | undefined;
-watch(term, (value) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-        debounced.value = value.trim();
-        activeIndex.value = -1;
-    }, 180);
-});
-const { data } = useProducts(() =>
-    debounced.value ? { q: debounced.value } : null,
-);
-const results = computed(() => (debounced.value ? (data.value ?? []) : []));
-const open = computed(
-    () =>
-        focused.value && debounced.value.length > 0 && data.value !== undefined,
-);
-const move = (step: number) => {
-    if (!results.value.length) {
-        return;
-    }
-    const count = results.value.length;
-    activeIndex.value = (activeIndex.value + step + count) % count;
-};
-const close = () => {
-    focused.value = false;
-    activeIndex.value = -1;
-};
-const choose = (index: number) => {
-    const product = results.value[index];
-    if (!product) {
-        return;
-    }
-    router.push({ name: "single.product", params: { slug: product.slug } });
-    term.value = "";
-    debounced.value = "";
-    close();
-    input.value?.blur();
-};
-const onPointerDown = (event: PointerEvent) => {
-    const { target } = event;
-    if (!(target instanceof Node) || !root.value?.contains(target)) {
-        close();
-    }
-};
-const onSlash = (event: KeyboardEvent) => {
-    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(
-        document.activeElement?.tagName ?? "",
-    );
-    if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey) {
-        event.preventDefault();
-        input.value?.focus();
-    }
-};
-onMounted(() => {
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onSlash);
-});
-onBeforeUnmount(() => {
-    clearTimeout(timer);
-    document.removeEventListener("pointerdown", onPointerDown);
-    document.removeEventListener("keydown", onSlash);
-});
-</script>
-``````
-
-## File: resources/js/components/Index/RangeTable.vue
-``````vue
-<template>
-    <section
-        class="overflow-x-auto border border-ink bg-tag"
-        tabindex="0"
-        aria-labelledby="range-heading"
-    >
-        <table class="w-full min-w-[56rem] border-collapse text-left text-sm">
-            <caption class="sr-only">
-                Every laptop in the range with its key specs and price
-            </caption>
-            <thead class="bg-ink text-white">
-                <tr>
-                    <th
-                        scope="col"
-                        class="sticky left-0 bg-ink px-4 py-3 font-semibold"
-                    >
-                        Model
-                    </th>
-                    <th scope="col" class="px-4 py-3 font-semibold">Aisle</th>
-                    <th scope="col" class="px-4 py-3 font-semibold">
-                        Processor
-                    </th>
-                    <th scope="col" class="px-4 py-3 font-semibold">Memory</th>
-                    <th scope="col" class="px-4 py-3 font-semibold">Display</th>
-                    <th scope="col" class="px-4 py-3 font-semibold">Weight</th>
-                    <th scope="col" class="px-4 py-3 text-right font-semibold">
-                        Price
-                    </th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr
-                    v-for="product in products"
-                    :key="product.id"
-                    class="group border-t border-rule hover:bg-shelf"
-                >
-                    <th
-                        scope="row"
-                        class="sticky left-0 bg-tag px-4 py-3 font-semibold group-hover:bg-shelf"
-                    >
-                        <router-link
-                            :to="{
-                                name: 'single.product',
-                                params: { slug: product.slug },
-                            }"
-                            class="hover:underline"
-                        >
-                            {{ product.name }}
-                        </router-link>
-                    </th>
-                    <td class="px-4 py-3">
-                        <span class="inline-flex items-center gap-2">
-                            <span
-                                class="size-2.5"
-                                :style="{
-                                    background: lineColor(
-                                        primaryCategory(product)?.slug,
-                                    ),
-                                }"
-                                aria-hidden="true"
-                            />
-                            {{ primaryCategory(product)?.name }}
-                        </span>
-                    </td>
-                    <td class="px-4 py-3 text-ink-soft">
-                        {{ product.specs?.processor }}
-                    </td>
-                    <td class="px-4 py-3 text-ink-soft">
-                        {{ product.specs?.memory }}
-                    </td>
-                    <td class="px-4 py-3 text-ink-soft">
-                        {{ product.specs?.display }}
-                    </td>
-                    <td class="px-4 py-3 text-ink-soft">
-                        {{ product.specs?.weight }}
-                    </td>
-                    <td class="px-4 py-2 text-right">
-                        <span class="inline-block bg-price px-2 pt-1 pb-0.5"
-                            ><Price :value="product.price" size="sm"
-                        /></span>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
-    </section>
-</template>
-<script setup lang="ts">
-import Price from "../Products/Price.vue";
-import { lineColor, primaryCategory } from "../../data/categories";
-import type { Product } from "../../types/api";
-defineProps<{ products: Product[] }>();
-</script>
-``````
-
 ## File: resources/js/pages/Index.vue
 ``````vue
 <template>
@@ -92434,136 +92177,6 @@ const subtitle = computed(() =>
 </html>
 ``````
 
-## File: tests/Browser/ShopTest.php
-``````php
-<?php
-namespace Tests\Browser;
-use App\Models\Product;
-use Laravel\Dusk\Browser;
-use Tests\DuskTestCase;
-class ShopTest extends DuskTestCase
-{
-    private const CART_COUNT = '[dusk=cart-count]';
-    private const SITE_SEARCH = '#site-search';
-    private const MENU_TOGGLE = '[aria-controls=mobile-menu]';
-    private const MOBILE_MENU = '#mobile-menu';
-    private function product(): Product
-    {
-        return Product::query()->orderBy('id')->first()
-            ?? Product::factory()->create(['price' => 500]);
-    }
-    /**
-     * Fail on JavaScript errors originating from our own bundle.
-     */
-    private function assertNoAppConsoleErrors(Browser $browser): void
-    {
-        $errors = collect($browser->driver->manage()->getLog('browser'))
-            ->filter(fn ($entry) => $entry['level'] === 'SEVERE')
-            // External resources (faker image hosts, js.stripe.com) are outside the app's control.
-            ->reject(fn ($entry) => ! str_contains($entry['message'], parse_url(config('app.url'), PHP_URL_HOST)))
-            ->reject(fn ($entry) => str_contains($entry['message'], 'Failed to load resource'))
-            ->pluck('message');
-        $this->assertEmpty($errors->all(), "Console errors:\n".$errors->implode("\n"));
-    }
-    public function test_home_page_shelf_adds_to_cart(): void
-    {
-        $this->browse(function (Browser $browser) {
-            $browser->visit('/')
-                ->script('window.localStorage.clear();');
-            $browser->refresh()
-                ->waitFor('#hero-shelf')
-                ->assertSee('Shop by aisle')
-                ->assertSee('Compare the range')
-                ->click('#hero-shelf li:first-child button')
-                ->waitForTextIn(self::CART_COUNT, '1')
-                ->assertPresent('#hero-shelf li:first-child [dusk=in-cart]')
-                ->screenshot('home');
-            $this->assertNoAppConsoleErrors($browser);
-        });
-    }
-    public function test_search_opens_a_product(): void
-    {
-        $product = $this->product();
-        $this->browse(function (Browser $browser) use ($product) {
-            $browser->visit('/')
-                ->waitFor(self::SITE_SEARCH)
-                ->type(self::SITE_SEARCH, substr($product->name, 0, 6))
-                ->waitFor('#search-results [role=option]')
-                ->assertSeeIn('#search-results', $product->name)
-                ->keys(self::SITE_SEARCH, '{arrow_down}', '{enter}')
-                ->waitUntil("window.location.hash === '#/product/{$product->slug}'")
-                ->waitFor('#spec-heading');
-            $this->assertNoAppConsoleErrors($browser);
-        });
-    }
-    public function test_mobile_menu_opens_and_closes_with_escape(): void
-    {
-        $this->browse(function (Browser $browser) {
-            $browser->resize(390, 844)
-                ->visit('/')
-                ->waitFor(self::MENU_TOGGLE)
-                ->click(self::MENU_TOGGLE)
-                ->waitFor(self::MOBILE_MENU)
-                ->assertSeeIn(self::MOBILE_MENU, 'All laptops')
-                ->keys(self::MOBILE_MENU.' a', '{escape}')
-                ->waitUntilMissing(self::MOBILE_MENU)
-                ->assertFocused(self::MENU_TOGGLE);
-            $browser->resize(1440, 900);
-        });
-    }
-    public function test_products_page_lists_products(): void
-    {
-        $product = $this->product();
-        $this->browse(function (Browser $browser) use ($product) {
-            $browser->visit('/#/products')
-                ->waitForText($product->name)
-                ->assertPresent('a[href="#/product/'.$product->slug.'"]')
-                ->screenshot('products');
-            $this->assertNoAppConsoleErrors($browser);
-        });
-    }
-    public function test_product_can_be_added_to_cart_and_checked_out(): void
-    {
-        $product = $this->product();
-        $this->browse(function (Browser $browser) use ($product) {
-            $browser->visit('/')
-                ->script('window.localStorage.clear();');
-            $browser->refresh()
-                ->visit('/#/product/'.$product->slug)
-                ->waitForText('Add To Cart')
-                ->assertSee($product->name)
-                ->press('Add To Cart')
-                ->press('Add To Cart')
-                ->waitForTextIn(self::CART_COUNT, '2')
-                ->assertSee('2 in your cart')
-                ->screenshot('product')
-                ->click('[dusk=cart-link]');
-            $browser
-                ->waitForText('Cart summary')
-                ->assertSee($product->name)
-                ->type('input[name=firstName]', 'Ola')
-                ->type('input[name=lastName]', 'Nordmann')
-                ->type('input[name=address]', 'Karl Johans gate 1')
-                ->type('input[name=zipcode]', '0154')
-                ->type('input[name=city]', 'Oslo')
-                ->type('input[name=state]', 'Oslo')
-                ->type('input[name=email]', 'ola@example.com')
-                ->press('Save details')
-                ->waitForText('Ola Nordmann')
-                ->assertSee('Stripe payment')
-                ->assertSee('ola@example.com')
-                ->assertPresent('#card-element')
-                ->assertSee('Submit order')
-                ->screenshot('checkout')
-                ->press('Remove')
-                ->waitForText('Cart is currently empty')
-                ->assertSeeIn(self::CART_COUNT, '0');
-            $this->assertNoAppConsoleErrors($browser);
-        });
-    }
-}
-``````
-
 ## File: .circleci/config.yml
 ``````yaml
 version: 2.1
@@ -92790,6 +92403,267 @@ const { getCartContent: items, getCartTotal: total } = storeToRefs(store);
 </script>
 ``````
 
+## File: resources/js/components/Header/Search.vue
+``````vue
+<template>
+    <div ref="root" class="relative w-full">
+        <label for="site-search" class="sr-only">Search laptops</label>
+        <SearchIcon
+            :size="18"
+            class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-white/70"
+            aria-hidden="true"
+        />
+        <input
+            id="site-search"
+            ref="input"
+            v-model="term"
+            type="search"
+            role="combobox"
+            autocomplete="off"
+            aria-autocomplete="list"
+            aria-controls="search-results"
+            :aria-expanded="open"
+            :aria-activedescendant="
+                activeIndex >= 0 ? `search-option-${activeIndex}` : undefined
+            "
+            placeholder="Search laptops"
+            class="min-h-11 w-full rounded-tag border border-rail-edge bg-white/8 pr-10 pl-10 text-[0.95rem] text-white placeholder:text-white/65 focus:border-price focus:outline-none"
+            @focus="focused = true"
+            @keydown.down.prevent="move(1)"
+            @keydown.up.prevent="move(-1)"
+            @keydown.enter="choose(activeIndex)"
+            @keydown.esc="close"
+        />
+        <kbd
+            v-if="!term"
+            class="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded-tag border border-rail-edge px-1.5 text-xs text-white/70 md:block"
+            aria-hidden="true"
+            >/</kbd
+        >
+        <div
+            v-show="open"
+            class="absolute inset-x-0 top-full z-40 mt-2 max-h-[min(28rem,70vh)] overflow-y-auto border border-ink bg-tag text-ink shadow-[0_12px_32px_rgb(20_21_22/0.22)]"
+        >
+            <p v-if="results.length === 0" class="p-4 text-sm text-ink-soft">
+                No laptops match “{{ debounced }}”.
+            </p>
+            <!--
+                WAI-ARIA APG combobox pattern. A native <datalist>/<select>
+                cannot render product images, categories or prices, and
+                <datalist> styling/announcements vary across browsers.
+            -->
+            <ul id="search-results" role="listbox" aria-label="Search results">
+                <li
+                    v-for="(product, index) in results"
+                    :id="`search-option-${index}`"
+                    :key="product.id"
+                    role="option"
+                    :aria-selected="index === activeIndex"
+                    class="flex cursor-pointer items-center gap-3 border-b border-rule p-3 last:border-b-0"
+                    :class="
+                        index === activeIndex ? 'bg-price' : 'hover:bg-shelf'
+                    "
+                    @mousedown.prevent="choose(index)"
+                    @mousemove="activeIndex = index"
+                >
+                    <span class="h-12 w-16 shrink-0 overflow-hidden bg-shelf">
+                        <ProductImage :src="product.imageUrl" alt="" />
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block truncate font-semibold">{{
+                            product.name
+                        }}</span>
+                        <span class="block truncate text-xs text-ink-soft">{{
+                            product.categories?.[0]?.name
+                        }}</span>
+                    </span>
+                    <Price :value="product.price" size="sm" />
+                </li>
+            </ul>
+        </div>
+    </div>
+</template>
+<script setup lang="ts">
+import {
+    computed,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    useTemplateRef,
+    watch,
+} from "vue";
+import { useRouter } from "vue-router";
+import { Search as SearchIcon } from "@lucide/vue";
+import ProductImage from "../Products/ProductImage.vue";
+import Price from "../Products/Price.vue";
+import { useProducts } from "../../composables/useApi";
+const router = useRouter();
+const root = useTemplateRef<HTMLElement>("root");
+const input = useTemplateRef<HTMLInputElement>("input");
+const term = ref("");
+const debounced = ref("");
+const focused = ref(false);
+const activeIndex = ref(-1);
+let timer: ReturnType<typeof setTimeout> | undefined;
+watch(term, (value) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+        debounced.value = value.trim();
+        activeIndex.value = -1;
+    }, 180);
+});
+const { data } = useProducts(() =>
+    debounced.value ? { q: debounced.value } : null,
+);
+const results = computed(() => (debounced.value ? (data.value ?? []) : []));
+const open = computed(
+    () =>
+        focused.value && debounced.value.length > 0 && data.value !== undefined,
+);
+const move = (step: number) => {
+    if (!results.value.length) {
+        return;
+    }
+    const count = results.value.length;
+    activeIndex.value = (activeIndex.value + step + count) % count;
+};
+const close = () => {
+    focused.value = false;
+    activeIndex.value = -1;
+};
+const choose = (index: number) => {
+    const product = results.value[index];
+    if (!product) {
+        return;
+    }
+    router.push({ name: "single.product", params: { slug: product.slug } });
+    term.value = "";
+    debounced.value = "";
+    close();
+    input.value?.blur();
+};
+const onPointerDown = (event: PointerEvent) => {
+    const { target } = event;
+    if (!(target instanceof Node) || !root.value?.contains(target)) {
+        close();
+    }
+};
+const onSlash = (event: KeyboardEvent) => {
+    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(
+        document.activeElement?.tagName ?? "",
+    );
+    if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey) {
+        event.preventDefault();
+        input.value?.focus();
+    }
+};
+onMounted(() => {
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onSlash);
+});
+onBeforeUnmount(() => {
+    clearTimeout(timer);
+    document.removeEventListener("pointerdown", onPointerDown);
+    document.removeEventListener("keydown", onSlash);
+});
+</script>
+``````
+
+## File: resources/js/components/Index/RangeTable.vue
+``````vue
+<template>
+    <section
+        class="overflow-x-auto border border-ink bg-tag"
+        aria-labelledby="range-heading"
+    >
+        <table class="w-full min-w-[56rem] border-collapse text-left text-sm">
+            <caption class="sr-only">
+                Every laptop in the range with its key specs and price
+            </caption>
+            <thead class="bg-ink text-white">
+                <tr>
+                    <th
+                        scope="col"
+                        class="sticky left-0 bg-ink px-4 py-3 font-semibold"
+                    >
+                        Model
+                    </th>
+                    <th scope="col" class="px-4 py-3 font-semibold">Aisle</th>
+                    <th scope="col" class="px-4 py-3 font-semibold">
+                        Processor
+                    </th>
+                    <th scope="col" class="px-4 py-3 font-semibold">Memory</th>
+                    <th scope="col" class="px-4 py-3 font-semibold">Display</th>
+                    <th scope="col" class="px-4 py-3 font-semibold">Weight</th>
+                    <th scope="col" class="px-4 py-3 text-right font-semibold">
+                        Price
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr
+                    v-for="product in products"
+                    :key="product.id"
+                    class="group border-t border-rule hover:bg-shelf"
+                >
+                    <th
+                        scope="row"
+                        class="sticky left-0 bg-tag px-4 py-3 font-semibold group-hover:bg-shelf"
+                    >
+                        <router-link
+                            :to="{
+                                name: 'single.product',
+                                params: { slug: product.slug },
+                            }"
+                            class="hover:underline"
+                        >
+                            {{ product.name }}
+                        </router-link>
+                    </th>
+                    <td class="px-4 py-3">
+                        <span class="inline-flex items-center gap-2">
+                            <span
+                                class="size-2.5"
+                                :style="{
+                                    background: lineColor(
+                                        primaryCategory(product)?.slug,
+                                    ),
+                                }"
+                                aria-hidden="true"
+                            />
+                            {{ primaryCategory(product)?.name }}
+                        </span>
+                    </td>
+                    <td class="px-4 py-3 text-ink-soft">
+                        {{ product.specs?.processor }}
+                    </td>
+                    <td class="px-4 py-3 text-ink-soft">
+                        {{ product.specs?.memory }}
+                    </td>
+                    <td class="px-4 py-3 text-ink-soft">
+                        {{ product.specs?.display }}
+                    </td>
+                    <td class="px-4 py-3 text-ink-soft">
+                        {{ product.specs?.weight }}
+                    </td>
+                    <td class="px-4 py-2 text-right">
+                        <span class="inline-block bg-price px-2 pt-1 pb-0.5"
+                            ><Price :value="product.price" size="sm"
+                        /></span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </section>
+</template>
+<script setup lang="ts">
+import Price from "../Products/Price.vue";
+import { lineColor, primaryCategory } from "../../data/categories";
+import type { Product } from "../../types/api";
+defineProps<{ products: Product[] }>();
+</script>
+``````
+
 ## File: resources/js/components/Products/ShowAllProducts.vue
 ``````vue
 <template>
@@ -92996,6 +92870,137 @@ const category = computed(() => primaryCategory(data.value));
 const specs = computed(() => specSheet(data.value?.specs));
 usePageTitle(() => data.value?.name);
 </script>
+``````
+
+## File: tests/Browser/ShopTest.php
+``````php
+<?php
+namespace Tests\Browser;
+use App\Models\Product;
+use Laravel\Dusk\Browser;
+use Tests\DuskTestCase;
+class ShopTest extends DuskTestCase
+{
+    private const CART_COUNT = '[dusk=cart-count]';
+    private const SITE_SEARCH = '#site-search';
+    private const MENU_TOGGLE = '[aria-controls=mobile-menu]';
+    private const MOBILE_MENU = '#mobile-menu';
+    private const ADD_TO_CART = 'Add To Cart';
+    private function product(): Product
+    {
+        return Product::query()->orderBy('id')->first()
+            ?? Product::factory()->create(['price' => 500]);
+    }
+    /**
+     * Fail on JavaScript errors originating from our own bundle.
+     */
+    private function assertNoAppConsoleErrors(Browser $browser): void
+    {
+        $errors = collect($browser->driver->manage()->getLog('browser'))
+            ->filter(fn ($entry) => $entry['level'] === 'SEVERE')
+            // External resources (faker image hosts, js.stripe.com) are outside the app's control.
+            ->reject(fn ($entry) => ! str_contains($entry['message'], parse_url(config('app.url'), PHP_URL_HOST)))
+            ->reject(fn ($entry) => str_contains($entry['message'], 'Failed to load resource'))
+            ->pluck('message');
+        $this->assertEmpty($errors->all(), "Console errors:\n".$errors->implode("\n"));
+    }
+    public function test_home_page_shelf_adds_to_cart(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $browser->visit('/')
+                ->script('window.localStorage.clear();');
+            $browser->refresh()
+                ->waitFor('#hero-shelf')
+                ->assertSee('Shop by aisle')
+                ->assertSee('Compare the range')
+                ->click('#hero-shelf li:first-child button')
+                ->waitForTextIn(self::CART_COUNT, '1')
+                ->assertPresent('#hero-shelf li:first-child [dusk=in-cart]')
+                ->screenshot('home');
+            $this->assertNoAppConsoleErrors($browser);
+        });
+    }
+    public function test_search_opens_a_product(): void
+    {
+        $product = $this->product();
+        $this->browse(function (Browser $browser) use ($product) {
+            $browser->visit('/')
+                ->waitFor(self::SITE_SEARCH)
+                ->type(self::SITE_SEARCH, substr($product->name, 0, 6))
+                ->waitFor('#search-results [role=option]')
+                ->assertSeeIn('#search-results', $product->name)
+                ->keys(self::SITE_SEARCH, '{arrow_down}', '{enter}')
+                ->waitUntil("window.location.hash === '#/product/{$product->slug}'")
+                ->waitFor('#spec-heading');
+            $this->assertNoAppConsoleErrors($browser);
+        });
+    }
+    public function test_mobile_menu_opens_and_closes_with_escape(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $browser->resize(390, 844)
+                ->visit('/')
+                ->waitFor(self::MENU_TOGGLE)
+                ->click(self::MENU_TOGGLE)
+                ->waitFor(self::MOBILE_MENU)
+                ->assertSeeIn(self::MOBILE_MENU, 'All laptops')
+                ->keys(self::MOBILE_MENU.' a', '{escape}')
+                ->waitUntilMissing(self::MOBILE_MENU)
+                ->assertFocused(self::MENU_TOGGLE);
+            $browser->resize(1440, 900);
+        });
+    }
+    public function test_products_page_lists_products(): void
+    {
+        $product = $this->product();
+        $this->browse(function (Browser $browser) use ($product) {
+            $browser->visit('/#/products')
+                ->waitForText($product->name)
+                ->assertPresent('a[href="#/product/'.$product->slug.'"]')
+                ->screenshot('products');
+            $this->assertNoAppConsoleErrors($browser);
+        });
+    }
+    public function test_product_can_be_added_to_cart_and_checked_out(): void
+    {
+        $product = $this->product();
+        $this->browse(function (Browser $browser) use ($product) {
+            $browser->visit('/')
+                ->script('window.localStorage.clear();');
+            $browser->refresh()
+                ->visit('/#/product/'.$product->slug)
+                ->waitForText(self::ADD_TO_CART)
+                ->assertSee($product->name)
+                ->press(self::ADD_TO_CART)
+                ->press(self::ADD_TO_CART)
+                ->waitForTextIn(self::CART_COUNT, '2')
+                ->assertSee('2 in your cart')
+                ->screenshot('product')
+                ->click('[dusk=cart-link]');
+            $browser
+                ->waitForText('Cart summary')
+                ->assertSee($product->name)
+                ->type('input[name=firstName]', 'Ola')
+                ->type('input[name=lastName]', 'Nordmann')
+                ->type('input[name=address]', 'Karl Johans gate 1')
+                ->type('input[name=zipcode]', '0154')
+                ->type('input[name=city]', 'Oslo')
+                ->type('input[name=state]', 'Oslo')
+                ->type('input[name=email]', 'ola@example.com')
+                ->press('Save details')
+                ->waitForText('Ola Nordmann')
+                ->assertSee('Stripe payment')
+                ->assertSee('ola@example.com')
+                ->assertPresent('#card-element')
+                ->assertSee('Submit order')
+                ->screenshot('checkout')
+                ->press('Remove')
+                ->waitForText('Cart is currently empty')
+                ->assertSeeIn(self::CART_COUNT, '0');
+            $this->assertNoAppConsoleErrors($browser);
+        });
+    }
+}
 ``````
 
 ## File: tests/Vue/Products/ShowallProducts.spec.ts
