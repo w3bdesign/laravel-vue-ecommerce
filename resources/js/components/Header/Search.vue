@@ -41,6 +41,11 @@
             <p v-if="results.length === 0" class="p-4 text-sm text-ink-soft">
                 No laptops match “{{ debounced }}”.
             </p>
+            <!--
+                WAI-ARIA APG combobox pattern. A native <datalist>/<select>
+                cannot render product images, categories or prices, and
+                <datalist> styling/announcements vary across browsers.
+            -->
             <ul id="search-results" role="listbox" aria-label="Search results">
                 <li
                     v-for="(product, index) in results"
