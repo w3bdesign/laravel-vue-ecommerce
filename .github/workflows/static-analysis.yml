@@ -1,4 +1,4 @@
-name: Static Analysis
+name: PHPStan & PHPMD
 
 on:
   push:
