@@ -1,4 +1,4 @@
-name: PHPStan & PHPMD
+name: PHPMD
 
 on:
   push:
@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  phpstan-phpmd:
-    name: PHPStan & PHPMD
+  phpmd:
+    name: PHPMD
     runs-on: ubuntu-latest
 
     steps:
@@ -41,10 +41,5 @@ jobs:
       - name: Install dependencies
         run: composer install -n --prefer-dist --no-progress
 
-      # PHPStan switches to GitHub annotations automatically on Actions.
-      - name: PHPStan (Larastan, level max)
-        run: composer phpstan -- --no-progress
-
       - name: PHPMD
-        if: ${{ !cancelled() }}
         run: composer phpmd -- --format github --no-progress
