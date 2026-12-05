@@ -41,6 +41,8 @@ The content is organized as follows:
 .github/
   workflows/
     coverage.yml
+    phpmd.yml
+    phpstan.yml
     repomix.yml
 app/
   Actions/
@@ -55,7 +57,6 @@ app/
         CategoryController.php
         OrderController.php
         ProductController.php
-        UserController.php
       Controller.php
     Middleware/
       Authenticate.php
@@ -76,6 +77,7 @@ app/
   Models/
     Category.php
     Order.php
+    OrderProduct.php
     Product.php
     User.php
   Providers/
@@ -381,6 +383,8 @@ DESIGN.md
 LICENSE
 package.json
 phpcs.xml
+phpmd.xml
+phpstan.neon
 phpunit.xml
 Procfile
 PRODUCT.md
@@ -925,179 +929,6 @@ return [
         'secret' => env('AWS_SECRET_ACCESS_KEY'),
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
-];
-````
-
-## File: config/session.php
-````php
-<?php
-use Illuminate\Support\Str;
-return [
-    /*
-    |--------------------------------------------------------------------------
-    | Default Session Driver
-    |--------------------------------------------------------------------------
-    |
-    | This option controls the default session "driver" that will be used on
-    | requests. By default, we will use the lightweight native driver but
-    | you may specify any of the other wonderful drivers provided here.
-    |
-    | Supported: "file", "cookie", "database", "apc",
-    |            "memcached", "redis", "dynamodb", "array"
-    |
-    */
-    'driver' => env('SESSION_DRIVER', 'file'),
-    /*
-    |--------------------------------------------------------------------------
-    | Session Lifetime
-    |--------------------------------------------------------------------------
-    |
-    | Here you may specify the number of minutes that you wish the session
-    | to be allowed to remain idle before it expires. If you want them
-    | to immediately expire on the browser closing, set that option.
-    |
-    */
-    'lifetime' => env('SESSION_LIFETIME', 120),
-    'expire_on_close' => false,
-    /*
-    |--------------------------------------------------------------------------
-    | Session Encryption
-    |--------------------------------------------------------------------------
-    |
-    | This option allows you to easily specify that all of your session data
-    | should be encrypted before it is stored. All encryption will be run
-    | automatically by Laravel and you can use the Session like normal.
-    |
-    */
-    'encrypt' => false,
-    /*
-    |--------------------------------------------------------------------------
-    | Session File Location
-    |--------------------------------------------------------------------------
-    |
-    | When using the native session driver, we need a location where session
-    | files may be stored. A default has been set for you but a different
-    | location may be specified. This is only needed for file sessions.
-    |
-    */
-    'files' => storage_path('framework/sessions'),
-    /*
-    |--------------------------------------------------------------------------
-    | Session Database Connection
-    |--------------------------------------------------------------------------
-    |
-    | When using the "database" or "redis" session drivers, you may specify a
-    | connection that should be used to manage these sessions. This should
-    | correspond to a connection in your database configuration options.
-    |
-    */
-    'connection' => env('SESSION_CONNECTION'),
-    /*
-    |--------------------------------------------------------------------------
-    | Session Database Table
-    |--------------------------------------------------------------------------
-    |
-    | When using the "database" session driver, you may specify the table we
-    | should use to manage the sessions. Of course, a sensible default is
-    | provided for you; however, you are free to change this as needed.
-    |
-    */
-    'table' => 'sessions',
-    /*
-    |--------------------------------------------------------------------------
-    | Session Cache Store
-    |--------------------------------------------------------------------------
-    |
-    | While using one of the framework's cache driven session backends you may
-    | list a cache store that should be used for these sessions. This value
-    | must match with one of the application's configured cache "stores".
-    |
-    | Affects: "apc", "dynamodb", "memcached", "redis"
-    |
-    */
-    'store' => env('SESSION_STORE'),
-    /*
-    |--------------------------------------------------------------------------
-    | Session Sweeping Lottery
-    |--------------------------------------------------------------------------
-    |
-    | Some session drivers must manually sweep their storage location to get
-    | rid of old sessions from storage. Here are the chances that it will
-    | happen on a given request. By default, the odds are 2 out of 100.
-    |
-    */
-    'lottery' => [2, 100],
-    /*
-    |--------------------------------------------------------------------------
-    | Session Cookie Name
-    |--------------------------------------------------------------------------
-    |
-    | Here you may change the name of the cookie used to identify a session
-    | instance by ID. The name specified here will get used every time a
-    | new session cookie is created by the framework for every driver.
-    |
-    */
-    'cookie' => env(
-        'SESSION_COOKIE',
-        Str::slug(env('APP_NAME', 'laravel'), '_').'_session'
-    ),
-    /*
-    |--------------------------------------------------------------------------
-    | Session Cookie Path
-    |--------------------------------------------------------------------------
-    |
-    | The session cookie path determines the path for which the cookie will
-    | be regarded as available. Typically, this will be the root path of
-    | your application but you are free to change this when necessary.
-    |
-    */
-    'path' => '/',
-    /*
-    |--------------------------------------------------------------------------
-    | Session Cookie Domain
-    |--------------------------------------------------------------------------
-    |
-    | Here you may change the domain of the cookie used to identify a session
-    | in your application. This will determine which domains the cookie is
-    | available to in your application. A sensible default has been set.
-    |
-    */
-    'domain' => env('SESSION_DOMAIN'),
-    /*
-    |--------------------------------------------------------------------------
-    | HTTPS Only Cookies
-    |--------------------------------------------------------------------------
-    |
-    | By setting this option to true, session cookies will only be sent back
-    | to the server if the browser has a HTTPS connection. This will keep
-    | the cookie from being sent to you when it can't be done securely.
-    |
-    */
-    'secure' => env('SESSION_SECURE_COOKIE'),
-    /*
-    |--------------------------------------------------------------------------
-    | HTTP Access Only
-    |--------------------------------------------------------------------------
-    |
-    | Setting this value to true will prevent JavaScript from accessing the
-    | value of the cookie and the cookie will only be accessible through
-    | the HTTP protocol. You are free to modify this option if needed.
-    |
-    */
-    'http_only' => true,
-    /*
-    |--------------------------------------------------------------------------
-    | Same-Site Cookies
-    |--------------------------------------------------------------------------
-    |
-    | This option determines how your cookies behave when cross-site requests
-    | take place, and can be used to mitigate CSRF attacks. By default, we
-    | will set this value to "lax" since this is a secure default value.
-    |
-    | Supported: "lax", "strict", "none", null
-    |
-    */
-    'same_site' => 'lax',
 ];
 ````
 
@@ -3284,25 +3115,6 @@ User-agent: *
 Disallow:
 ````
 
-## File: routes/channels.php
-````php
-<?php
-use Illuminate\Support\Facades\Broadcast;
-/*
-|--------------------------------------------------------------------------
-| Broadcast Channels
-|--------------------------------------------------------------------------
-|
-| Here you may register all of the event broadcasting channels that your
-| application supports. The given channel authorization callbacks are
-| used to check if an authenticated user can listen to the channel.
-|
-*/
-Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
-    return (int) $user->id === (int) $id;
-});
-````
-
 ## File: routes/console.php
 ````php
 <?php
@@ -3462,42 +3274,6 @@ abstract class Page extends BasePage
 ````
 *
 !.gitignore
-````
-
-## File: tests/Unit/ProductTest.php
-````php
-<?php
-namespace Tests\Unit;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
-use App\Models\Product;
-class ProductTest extends TestCase
-{
-    use RefreshDatabase;
-    /**
-     * Test the /api/products endpoint.
-     *
-     * This test sends a GET request to the /api/products endpoint and checks if
-     * the response has a 200 status code and contains the correct product data.
-     *
-     * @return void
-     */
-    public function testApiProductsEndpoint()
-    {
-        // Create a sample product
-        $product = Product::factory()->create();
-        // Send a GET request to the /api/products endpoint
-        $response = $this->get('/api/products');
-        // Check that the response has a 200 status code
-        $response->assertStatus(200);
-        // Check that the response contains the sample product data
-        $response->assertJsonPath('0.id', $product->id);
-        $response->assertJsonPath('0.name', $product->name);
-        $response->assertJsonPath('0.imageUrl', $product->imageUrl);
-        $response->assertJsonPath('0.slug', $product->slug);
-        $response->assertJsonPath('0.price', $product->price);
-    }
-}
 ````
 
 ## File: tests/TestCase.php
@@ -5657,6 +5433,671 @@ $kernel->terminate($input, $status);
 exit($status);
 ````
 
+## File: LICENSE
+````
+GNU AFFERO GENERAL PUBLIC LICENSE
+   Version 3, 19 November 2007
+
+Copyright (C) 2007 Free Software Foundation, Inc. <http://fsf.org/>
+Everyone is permitted to copy and distribute verbatim copies
+of this license document, but changing it is not allowed.
+
+        Preamble
+
+The GNU Affero General Public License is a free, copyleft license for
+software and other kinds of works, specifically designed to ensure
+cooperation with the community in the case of network server software.
+
+The licenses for most software and other practical works are designed
+to take away your freedom to share and change the works.  By contrast,
+our General Public Licenses are intended to guarantee your freedom to
+share and change all versions of a program--to make sure it remains free
+software for all its users.
+
+When we speak of free software, we are referring to freedom, not
+price.  Our General Public Licenses are designed to make sure that you
+have the freedom to distribute copies of free software (and charge for
+them if you wish), that you receive source code or can get it if you
+want it, that you can change the software or use pieces of it in new
+free programs, and that you know you can do these things.
+
+Developers that use our General Public Licenses protect your rights
+with two steps: (1) assert copyright on the software, and (2) offer
+you this License which gives you legal permission to copy, distribute
+and/or modify the software.
+
+A secondary benefit of defending all users' freedom is that
+improvements made in alternate versions of the program, if they
+receive widespread use, become available for other developers to
+incorporate.  Many developers of free software are heartened and
+encouraged by the resulting cooperation.  However, in the case of
+software used on network servers, this result may fail to come about.
+The GNU General Public License permits making a modified version and
+letting the public access it on a server without ever releasing its
+source code to the public.
+
+The GNU Affero General Public License is designed specifically to
+ensure that, in such cases, the modified source code becomes available
+to the community.  It requires the operator of a network server to
+provide the source code of the modified version running there to the
+users of that server.  Therefore, public use of a modified version, on
+a publicly accessible server, gives the public access to the source
+code of the modified version.
+
+An older license, called the Affero General Public License and
+published by Affero, was designed to accomplish similar goals.  This is
+a different license, not a version of the Affero GPL, but Affero has
+released a new version of the Affero GPL which permits relicensing under
+this license.
+
+The precise terms and conditions for copying, distribution and
+modification follow.
+
+   TERMS AND CONDITIONS
+
+0. Definitions.
+
+"This License" refers to version 3 of the GNU Affero General Public License.
+
+"Copyright" also means copyright-like laws that apply to other kinds of
+works, such as semiconductor masks.
+
+"The Program" refers to any copyrightable work licensed under this
+License.  Each licensee is addressed as "you".  "Licensees" and
+"recipients" may be individuals or organizations.
+
+To "modify" a work means to copy from or adapt all or part of the work
+in a fashion requiring copyright permission, other than the making of an
+exact copy.  The resulting work is called a "modified version" of the
+earlier work or a work "based on" the earlier work.
+
+A "covered work" means either the unmodified Program or a work based
+on the Program.
+
+To "propagate" a work means to do anything with it that, without
+permission, would make you directly or secondarily liable for
+infringement under applicable copyright law, except executing it on a
+computer or modifying a private copy.  Propagation includes copying,
+distribution (with or without modification), making available to the
+public, and in some countries other activities as well.
+
+To "convey" a work means any kind of propagation that enables other
+parties to make or receive copies.  Mere interaction with a user through
+a computer network, with no transfer of a copy, is not conveying.
+
+An interactive user interface displays "Appropriate Legal Notices"
+to the extent that it includes a convenient and prominently visible
+feature that (1) displays an appropriate copyright notice, and (2)
+tells the user that there is no warranty for the work (except to the
+extent that warranties are provided), that licensees may convey the
+work under this License, and how to view a copy of this License.  If
+the interface presents a list of user commands or options, such as a
+menu, a prominent item in the list meets this criterion.
+
+1. Source Code.
+
+The "source code" for a work means the preferred form of the work
+for making modifications to it.  "Object code" means any non-source
+form of a work.
+
+A "Standard Interface" means an interface that either is an official
+standard defined by a recognized standards body, or, in the case of
+interfaces specified for a particular programming language, one that
+is widely used among developers working in that language.
+
+The "System Libraries" of an executable work include anything, other
+than the work as a whole, that (a) is included in the normal form of
+packaging a Major Component, but which is not part of that Major
+Component, and (b) serves only to enable use of the work with that
+Major Component, or to implement a Standard Interface for which an
+implementation is available to the public in source code form.  A
+"Major Component", in this context, means a major essential component
+(kernel, window system, and so on) of the specific operating system
+(if any) on which the executable work runs, or a compiler used to
+produce the work, or an object code interpreter used to run it.
+
+The "Corresponding Source" for a work in object code form means all
+the source code needed to generate, install, and (for an executable
+work) run the object code and to modify the work, including scripts to
+control those activities.  However, it does not include the work's
+System Libraries, or general-purpose tools or generally available free
+programs which are used unmodified in performing those activities but
+which are not part of the work.  For example, Corresponding Source
+includes interface definition files associated with source files for
+the work, and the source code for shared libraries and dynamically
+linked subprograms that the work is specifically designed to require,
+such as by intimate data communication or control flow between those
+subprograms and other parts of the work.
+
+The Corresponding Source need not include anything that users
+can regenerate automatically from other parts of the Corresponding
+Source.
+
+The Corresponding Source for a work in source code form is that
+same work.
+
+2. Basic Permissions.
+
+All rights granted under this License are granted for the term of
+copyright on the Program, and are irrevocable provided the stated
+conditions are met.  This License explicitly affirms your unlimited
+permission to run the unmodified Program.  The output from running a
+covered work is covered by this License only if the output, given its
+content, constitutes a covered work.  This License acknowledges your
+rights of fair use or other equivalent, as provided by copyright law.
+
+You may make, run and propagate covered works that you do not
+convey, without conditions so long as your license otherwise remains
+in force.  You may convey covered works to others for the sole purpose
+of having them make modifications exclusively for you, or provide you
+with facilities for running those works, provided that you comply with
+the terms of this License in conveying all material for which you do
+not control copyright.  Those thus making or running the covered works
+for you must do so exclusively on your behalf, under your direction
+and control, on terms that prohibit them from making any copies of
+your copyrighted material outside their relationship with you.
+
+Conveying under any other circumstances is permitted solely under
+the conditions stated below.  Sublicensing is not allowed; section 10
+makes it unnecessary.
+
+3. Protecting Users' Legal Rights From Anti-Circumvention Law.
+
+No covered work shall be deemed part of an effective technological
+measure under any applicable law fulfilling obligations under article
+11 of the WIPO copyright treaty adopted on 20 December 1996, or
+similar laws prohibiting or restricting circumvention of such
+measures.
+
+When you convey a covered work, you waive any legal power to forbid
+circumvention of technological measures to the extent such circumvention
+is effected by exercising rights under this License with respect to
+the covered work, and you disclaim any intention to limit operation or
+modification of the work as a means of enforcing, against the work's
+users, your or third parties' legal rights to forbid circumvention of
+technological measures.
+
+4. Conveying Verbatim Copies.
+
+You may convey verbatim copies of the Program's source code as you
+receive it, in any medium, provided that you conspicuously and
+appropriately publish on each copy an appropriate copyright notice;
+keep intact all notices stating that this License and any
+non-permissive terms added in accord with section 7 apply to the code;
+keep intact all notices of the absence of any warranty; and give all
+recipients a copy of this License along with the Program.
+
+You may charge any price or no price for each copy that you convey,
+and you may offer support or warranty protection for a fee.
+
+5. Conveying Modified Source Versions.
+
+You may convey a work based on the Program, or the modifications to
+produce it from the Program, in the form of source code under the
+terms of section 4, provided that you also meet all of these conditions:
+
+a) The work must carry prominent notices stating that you modified
+it, and giving a relevant date.
+
+b) The work must carry prominent notices stating that it is
+released under this License and any conditions added under section
+7.  This requirement modifies the requirement in section 4 to
+"keep intact all notices".
+
+c) You must license the entire work, as a whole, under this
+License to anyone who comes into possession of a copy.  This
+License will therefore apply, along with any applicable section 7
+additional terms, to the whole of the work, and all its parts,
+regardless of how they are packaged.  This License gives no
+permission to license the work in any other way, but it does not
+invalidate such permission if you have separately received it.
+
+d) If the work has interactive user interfaces, each must display
+Appropriate Legal Notices; however, if the Program has interactive
+interfaces that do not display Appropriate Legal Notices, your
+work need not make them do so.
+
+A compilation of a covered work with other separate and independent
+works, which are not by their nature extensions of the covered work,
+and which are not combined with it such as to form a larger program,
+in or on a volume of a storage or distribution medium, is called an
+"aggregate" if the compilation and its resulting copyright are not
+used to limit the access or legal rights of the compilation's users
+beyond what the individual works permit.  Inclusion of a covered work
+in an aggregate does not cause this License to apply to the other
+parts of the aggregate.
+
+6. Conveying Non-Source Forms.
+
+You may convey a covered work in object code form under the terms
+of sections 4 and 5, provided that you also convey the
+machine-readable Corresponding Source under the terms of this License,
+in one of these ways:
+
+a) Convey the object code in, or embodied in, a physical product
+(including a physical distribution medium), accompanied by the
+Corresponding Source fixed on a durable physical medium
+customarily used for software interchange.
+
+b) Convey the object code in, or embodied in, a physical product
+(including a physical distribution medium), accompanied by a
+written offer, valid for at least three years and valid for as
+long as you offer spare parts or customer support for that product
+model, to give anyone who possesses the object code either (1) a
+copy of the Corresponding Source for all the software in the
+product that is covered by this License, on a durable physical
+medium customarily used for software interchange, for a price no
+more than your reasonable cost of physically performing this
+conveying of source, or (2) access to copy the
+Corresponding Source from a network server at no charge.
+
+c) Convey individual copies of the object code with a copy of the
+written offer to provide the Corresponding Source.  This
+alternative is allowed only occasionally and noncommercially, and
+only if you received the object code with such an offer, in accord
+with subsection 6b.
+
+d) Convey the object code by offering access from a designated
+place (gratis or for a charge), and offer equivalent access to the
+Corresponding Source in the same way through the same place at no
+further charge.  You need not require recipients to copy the
+Corresponding Source along with the object code.  If the place to
+copy the object code is a network server, the Corresponding Source
+may be on a different server (operated by you or a third party)
+that supports equivalent copying facilities, provided you maintain
+clear directions next to the object code saying where to find the
+Corresponding Source.  Regardless of what server hosts the
+Corresponding Source, you remain obligated to ensure that it is
+available for as long as needed to satisfy these requirements.
+
+e) Convey the object code using peer-to-peer transmission, provided
+you inform other peers where the object code and Corresponding
+Source of the work are being offered to the general public at no
+charge under subsection 6d.
+
+A separable portion of the object code, whose source code is excluded
+from the Corresponding Source as a System Library, need not be
+included in conveying the object code work.
+
+A "User Product" is either (1) a "consumer product", which means any
+tangible personal property which is normally used for personal, family,
+or household purposes, or (2) anything designed or sold for incorporation
+into a dwelling.  In determining whether a product is a consumer product,
+doubtful cases shall be resolved in favor of coverage.  For a particular
+product received by a particular user, "normally used" refers to a
+typical or common use of that class of product, regardless of the status
+of the particular user or of the way in which the particular user
+actually uses, or expects or is expected to use, the product.  A product
+is a consumer product regardless of whether the product has substantial
+commercial, industrial or non-consumer uses, unless such uses represent
+the only significant mode of use of the product.
+
+"Installation Information" for a User Product means any methods,
+procedures, authorization keys, or other information required to install
+and execute modified versions of a covered work in that User Product from
+a modified version of its Corresponding Source.  The information must
+suffice to ensure that the continued functioning of the modified object
+code is in no case prevented or interfered with solely because
+modification has been made.
+
+If you convey an object code work under this section in, or with, or
+specifically for use in, a User Product, and the conveying occurs as
+part of a transaction in which the right of possession and use of the
+User Product is transferred to the recipient in perpetuity or for a
+fixed term (regardless of how the transaction is characterized), the
+Corresponding Source conveyed under this section must be accompanied
+by the Installation Information.  But this requirement does not apply
+if neither you nor any third party retains the ability to install
+modified object code on the User Product (for example, the work has
+been installed in ROM).
+
+The requirement to provide Installation Information does not include a
+requirement to continue to provide support service, warranty, or updates
+for a work that has been modified or installed by the recipient, or for
+the User Product in which it has been modified or installed.  Access to a
+network may be denied when the modification itself materially and
+adversely affects the operation of the network or violates the rules and
+protocols for communication across the network.
+
+Corresponding Source conveyed, and Installation Information provided,
+in accord with this section must be in a format that is publicly
+documented (and with an implementation available to the public in
+source code form), and must require no special password or key for
+unpacking, reading or copying.
+
+7. Additional Terms.
+
+"Additional permissions" are terms that supplement the terms of this
+License by making exceptions from one or more of its conditions.
+Additional permissions that are applicable to the entire Program shall
+be treated as though they were included in this License, to the extent
+that they are valid under applicable law.  If additional permissions
+apply only to part of the Program, that part may be used separately
+under those permissions, but the entire Program remains governed by
+this License without regard to the additional permissions.
+
+When you convey a copy of a covered work, you may at your option
+remove any additional permissions from that copy, or from any part of
+it.  (Additional permissions may be written to require their own
+removal in certain cases when you modify the work.)  You may place
+additional permissions on material, added by you to a covered work,
+for which you have or can give appropriate copyright permission.
+
+Notwithstanding any other provision of this License, for material you
+add to a covered work, you may (if authorized by the copyright holders of
+that material) supplement the terms of this License with terms:
+
+a) Disclaiming warranty or limiting liability differently from the
+terms of sections 15 and 16 of this License; or
+
+b) Requiring preservation of specified reasonable legal notices or
+author attributions in that material or in the Appropriate Legal
+Notices displayed by works containing it; or
+
+c) Prohibiting misrepresentation of the origin of that material, or
+requiring that modified versions of such material be marked in
+reasonable ways as different from the original version; or
+
+d) Limiting the use for publicity purposes of names of licensors or
+authors of the material; or
+
+e) Declining to grant rights under trademark law for use of some
+trade names, trademarks, or service marks; or
+
+f) Requiring indemnification of licensors and authors of that
+material by anyone who conveys the material (or modified versions of
+it) with contractual assumptions of liability to the recipient, for
+any liability that these contractual assumptions directly impose on
+those licensors and authors.
+
+All other non-permissive additional terms are considered "further
+restrictions" within the meaning of section 10.  If the Program as you
+received it, or any part of it, contains a notice stating that it is
+governed by this License along with a term that is a further
+restriction, you may remove that term.  If a license document contains
+a further restriction but permits relicensing or conveying under this
+License, you may add to a covered work material governed by the terms
+of that license document, provided that the further restriction does
+not survive such relicensing or conveying.
+
+If you add terms to a covered work in accord with this section, you
+must place, in the relevant source files, a statement of the
+additional terms that apply to those files, or a notice indicating
+where to find the applicable terms.
+
+Additional terms, permissive or non-permissive, may be stated in the
+form of a separately written license, or stated as exceptions;
+the above requirements apply either way.
+
+8. Termination.
+
+You may not propagate or modify a covered work except as expressly
+provided under this License.  Any attempt otherwise to propagate or
+modify it is void, and will automatically terminate your rights under
+this License (including any patent licenses granted under the third
+paragraph of section 11).
+
+However, if you cease all violation of this License, then your
+license from a particular copyright holder is reinstated (a)
+provisionally, unless and until the copyright holder explicitly and
+finally terminates your license, and (b) permanently, if the copyright
+holder fails to notify you of the violation by some reasonable means
+prior to 60 days after the cessation.
+
+Moreover, your license from a particular copyright holder is
+reinstated permanently if the copyright holder notifies you of the
+violation by some reasonable means, this is the first time you have
+received notice of violation of this License (for any work) from that
+copyright holder, and you cure the violation prior to 30 days after
+your receipt of the notice.
+
+Termination of your rights under this section does not terminate the
+licenses of parties who have received copies or rights from you under
+this License.  If your rights have been terminated and not permanently
+reinstated, you do not qualify to receive new licenses for the same
+material under section 10.
+
+9. Acceptance Not Required for Having Copies.
+
+You are not required to accept this License in order to receive or
+run a copy of the Program.  Ancillary propagation of a covered work
+occurring solely as a consequence of using peer-to-peer transmission
+to receive a copy likewise does not require acceptance.  However,
+nothing other than this License grants you permission to propagate or
+modify any covered work.  These actions infringe copyright if you do
+not accept this License.  Therefore, by modifying or propagating a
+covered work, you indicate your acceptance of this License to do so.
+
+10. Automatic Licensing of Downstream Recipients.
+
+Each time you convey a covered work, the recipient automatically
+receives a license from the original licensors, to run, modify and
+propagate that work, subject to this License.  You are not responsible
+for enforcing compliance by third parties with this License.
+
+An "entity transaction" is a transaction transferring control of an
+organization, or substantially all assets of one, or subdividing an
+organization, or merging organizations.  If propagation of a covered
+work results from an entity transaction, each party to that
+transaction who receives a copy of the work also receives whatever
+licenses to the work the party's predecessor in interest had or could
+give under the previous paragraph, plus a right to possession of the
+Corresponding Source of the work from the predecessor in interest, if
+the predecessor has it or can get it with reasonable efforts.
+
+You may not impose any further restrictions on the exercise of the
+rights granted or affirmed under this License.  For example, you may
+not impose a license fee, royalty, or other charge for exercise of
+rights granted under this License, and you may not initiate litigation
+(including a cross-claim or counterclaim in a lawsuit) alleging that
+any patent claim is infringed by making, using, selling, offering for
+sale, or importing the Program or any portion of it.
+
+11. Patents.
+
+A "contributor" is a copyright holder who authorizes use under this
+License of the Program or a work on which the Program is based.  The
+work thus licensed is called the contributor's "contributor version".
+
+A contributor's "essential patent claims" are all patent claims
+owned or controlled by the contributor, whether already acquired or
+hereafter acquired, that would be infringed by some manner, permitted
+by this License, of making, using, or selling its contributor version,
+but do not include claims that would be infringed only as a
+consequence of further modification of the contributor version.  For
+purposes of this definition, "control" includes the right to grant
+patent sublicenses in a manner consistent with the requirements of
+this License.
+
+Each contributor grants you a non-exclusive, worldwide, royalty-free
+patent license under the contributor's essential patent claims, to
+make, use, sell, offer for sale, import and otherwise run, modify and
+propagate the contents of its contributor version.
+
+In the following three paragraphs, a "patent license" is any express
+agreement or commitment, however denominated, not to enforce a patent
+(such as an express permission to practice a patent or covenant not to
+sue for patent infringement).  To "grant" such a patent license to a
+party means to make such an agreement or commitment not to enforce a
+patent against the party.
+
+If you convey a covered work, knowingly relying on a patent license,
+and the Corresponding Source of the work is not available for anyone
+to copy, free of charge and under the terms of this License, through a
+publicly available network server or other readily accessible means,
+then you must either (1) cause the Corresponding Source to be so
+available, or (2) arrange to deprive yourself of the benefit of the
+patent license for this particular work, or (3) arrange, in a manner
+consistent with the requirements of this License, to extend the patent
+license to downstream recipients.  "Knowingly relying" means you have
+actual knowledge that, but for the patent license, your conveying the
+covered work in a country, or your recipient's use of the covered work
+in a country, would infringe one or more identifiable patents in that
+country that you have reason to believe are valid.
+
+If, pursuant to or in connection with a single transaction or
+arrangement, you convey, or propagate by procuring conveyance of, a
+covered work, and grant a patent license to some of the parties
+receiving the covered work authorizing them to use, propagate, modify
+or convey a specific copy of the covered work, then the patent license
+you grant is automatically extended to all recipients of the covered
+work and works based on it.
+
+A patent license is "discriminatory" if it does not include within
+the scope of its coverage, prohibits the exercise of, or is
+conditioned on the non-exercise of one or more of the rights that are
+specifically granted under this License.  You may not convey a covered
+work if you are a party to an arrangement with a third party that is
+in the business of distributing software, under which you make payment
+to the third party based on the extent of your activity of conveying
+the work, and under which the third party grants, to any of the
+parties who would receive the covered work from you, a discriminatory
+patent license (a) in connection with copies of the covered work
+conveyed by you (or copies made from those copies), or (b) primarily
+for and in connection with specific products or compilations that
+contain the covered work, unless you entered into that arrangement,
+or that patent license was granted, prior to 28 March 2007.
+
+Nothing in this License shall be construed as excluding or limiting
+any implied license or other defenses to infringement that may
+otherwise be available to you under applicable patent law.
+
+12. No Surrender of Others' Freedom.
+
+If conditions are imposed on you (whether by court order, agreement or
+otherwise) that contradict the conditions of this License, they do not
+excuse you from the conditions of this License.  If you cannot convey a
+covered work so as to satisfy simultaneously your obligations under this
+License and any other pertinent obligations, then as a consequence you may
+not convey it at all.  For example, if you agree to terms that obligate you
+to collect a royalty for further conveying from those to whom you convey
+the Program, the only way you could satisfy both those terms and this
+License would be to refrain entirely from conveying the Program.
+
+13. Remote Network Interaction; Use with the GNU General Public License.
+
+Notwithstanding any other provision of this License, if you modify the
+Program, your modified version must prominently offer all users
+interacting with it remotely through a computer network (if your version
+supports such interaction) an opportunity to receive the Corresponding
+Source of your version by providing access to the Corresponding Source
+from a network server at no charge, through some standard or customary
+means of facilitating copying of software.  This Corresponding Source
+shall include the Corresponding Source for any work covered by version 3
+of the GNU General Public License that is incorporated pursuant to the
+following paragraph.
+
+Notwithstanding any other provision of this License, you have
+permission to link or combine any covered work with a work licensed
+under version 3 of the GNU General Public License into a single
+combined work, and to convey the resulting work.  The terms of this
+License will continue to apply to the part which is the covered work,
+but the work with which it is combined will remain governed by version
+3 of the GNU General Public License.
+
+14. Revised Versions of this License.
+
+The Free Software Foundation may publish revised and/or new versions of
+the GNU Affero General Public License from time to time.  Such new versions
+will be similar in spirit to the present version, but may differ in detail to
+address new problems or concerns.
+
+Each version is given a distinguishing version number.  If the
+Program specifies that a certain numbered version of the GNU Affero General
+Public License "or any later version" applies to it, you have the
+option of following the terms and conditions either of that numbered
+version or of any later version published by the Free Software
+Foundation.  If the Program does not specify a version number of the
+GNU Affero General Public License, you may choose any version ever published
+by the Free Software Foundation.
+
+If the Program specifies that a proxy can decide which future
+versions of the GNU Affero General Public License can be used, that proxy's
+public statement of acceptance of a version permanently authorizes you
+to choose that version for the Program.
+
+Later license versions may give you additional or different
+permissions.  However, no additional obligations are imposed on any
+author or copyright holder as a result of your choosing to follow a
+later version.
+
+15. Disclaimer of Warranty.
+
+THERE IS NO WARRANTY FOR THE PROGRAM, TO THE EXTENT PERMITTED BY
+APPLICABLE LAW.  EXCEPT WHEN OTHERWISE STATED IN WRITING THE COPYRIGHT
+HOLDERS AND/OR OTHER PARTIES PROVIDE THE PROGRAM "AS IS" WITHOUT WARRANTY
+OF ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE.  THE ENTIRE RISK AS TO THE QUALITY AND PERFORMANCE OF THE PROGRAM
+IS WITH YOU.  SHOULD THE PROGRAM PROVE DEFECTIVE, YOU ASSUME THE COST OF
+ALL NECESSARY SERVICING, REPAIR OR CORRECTION.
+
+16. Limitation of Liability.
+
+IN NO EVENT UNLESS REQUIRED BY APPLICABLE LAW OR AGREED TO IN WRITING
+WILL ANY COPYRIGHT HOLDER, OR ANY OTHER PARTY WHO MODIFIES AND/OR CONVEYS
+THE PROGRAM AS PERMITTED ABOVE, BE LIABLE TO YOU FOR DAMAGES, INCLUDING ANY
+GENERAL, SPECIAL, INCIDENTAL OR CONSEQUENTIAL DAMAGES ARISING OUT OF THE
+USE OR INABILITY TO USE THE PROGRAM (INCLUDING BUT NOT LIMITED TO LOSS OF
+DATA OR DATA BEING RENDERED INACCURATE OR LOSSES SUSTAINED BY YOU OR THIRD
+PARTIES OR A FAILURE OF THE PROGRAM TO OPERATE WITH ANY OTHER PROGRAMS),
+EVEN IF SUCH HOLDER OR OTHER PARTY HAS BEEN ADVISED OF THE POSSIBILITY OF
+SUCH DAMAGES.
+
+17. Interpretation of Sections 15 and 16.
+
+If the disclaimer of warranty and limitation of liability provided
+above cannot be given local legal effect according to their terms,
+reviewing courts shall apply local law that most closely approximates
+an absolute waiver of all civil liability in connection with the
+Program, unless a warranty or assumption of liability accompanies a
+copy of the Program in return for a fee.
+
+ END OF TERMS AND CONDITIONS
+
+How to Apply These Terms to Your New Programs
+
+If you develop a new program, and you want it to be of the greatest
+possible use to the public, the best way to achieve this is to make it
+free software which everyone can redistribute and change under these terms.
+
+To do so, attach the following notices to the program.  It is safest
+to attach them to the start of each source file to most effectively
+state the exclusion of warranty; and each file should have at least
+the "copyright" line and a pointer to where the full notice is found.
+
+<one line to give the program's name and a brief idea of what it does.>
+Copyright (C) <year>  <name of author>
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published
+by the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+Also add information on how to contact you by electronic and paper mail.
+
+If your software can interact with users remotely through a computer
+network, you should also make sure that it provides a way for users to
+get its source.  For example, if your program is a web application, its
+interface could display a "Source" link that leads users to an archive
+of the code.  There are many ways you could offer source, and different
+solutions will be better for different programs; see section 13 for the
+specific requirements.
+
+You should also get your employer (if you work as a programmer) or school,
+if any, to sign a "copyright disclaimer" for the program, if necessary.
+For more information on this, and how to apply and follow the GNU AGPL, see
+<http://www.gnu.org/licenses/>.
+````
+
 ## File: phpcs.xml
 ````xml
 <?xml version="1.0"?>
@@ -5686,204 +6127,85 @@ web: vendor/bin/heroku-php-apache2 public/
 }
 ````
 
-## File: app/Actions/PlaceOrder.php
-````php
-<?php
-namespace App\Actions;
-use App\Models\Order;
-use App\Models\Product;
-use App\Models\User;
-use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
-use Laravel\Cashier\Payment;
-use Throwable;
-class PlaceOrder
-{
-    /**
-     * Stripe's minimum charge for NOK, in øre.
-     */
-    public const MINIMUM_AMOUNT = 300;
-    public const MAX_QUANTITY_PER_PRODUCT = 10;
-    /**
-     * Price the cart server-side, charge the customer, then persist the order.
-     *
-     * @param  array{firstName: string, lastName: string, email: string, address: string, city: string, state: string, zipcode: string, payment_method_id: string, cart: array<int, array{id: int, quantity: int}>}  $data
-     *
-     * @throws ValidationException
-     * @throws Throwable
-     */
-    public function handle(array $data): Order
-    {
-        $quantities = $this->mergeCartLines($data['cart']);
-        $products = $this->loadProducts(array_keys($quantities));
-        $amount = $products->sum(fn (Product $product) => $product->price * $quantities[$product->id]) * 100;
-        if ($amount < self::MINIMUM_AMOUNT) {
-            throw ValidationException::withMessages([
-                'cart' => 'The order total must be at least '.(self::MINIMUM_AMOUNT / 100).' NOK.',
-            ]);
-        }
-        $user = $this->resolveCustomer($data);
-        $payment = $this->charge($user, $amount, $data['payment_method_id']);
-        try {
-            return DB::transaction(function () use ($user, $payment, $amount, $products, $quantities) {
-                $order = $user->orders()->create([
-                    'transaction_id' => $payment->id,
-                    'total' => $amount,
-                ]);
-                $order->products()->attach(
-                    $products->mapWithKeys(fn (Product $product) => [
-                        $product->id => [
-                            'quantity' => $quantities[$product->id],
-                            'unit_price' => $product->price,
-                        ],
-                    ])->all()
-                );
-                return $order->load('products');
-            });
-        } catch (Throwable $exception) {
-            $this->refundAfterFailedPersistence($user, $payment);
-            throw $exception;
-        }
-    }
-    public function charge(User $user, int $amountInMinorUnits, string $paymentMethodId): Payment
-    {
-        $user->createOrGetStripeCustomer();
-        return $user->charge($amountInMinorUnits, $paymentMethodId);
-    }
-    /**
-     * @param  array<int, array{id: int, quantity: int}>  $cart
-     * @return array<int, int> Quantity keyed by product id.
-     *
-     * @throws ValidationException
-     */
-    private function mergeCartLines(array $cart): array
-    {
-        $quantities = [];
-        foreach ($cart as $line) {
-            $id = (int) $line['id'];
-            $quantities[$id] = ($quantities[$id] ?? 0) + (int) $line['quantity'];
-        }
-        foreach ($quantities as $quantity) {
-            if ($quantity > self::MAX_QUANTITY_PER_PRODUCT) {
-                throw ValidationException::withMessages([
-                    'cart' => 'You can order at most '.self::MAX_QUANTITY_PER_PRODUCT.' of each product.',
-                ]);
-            }
-        }
-        return $quantities;
-    }
-    /**
-     * @param  array<int, int>  $ids
-     * @return Collection<int, Product>
-     *
-     * @throws ValidationException
-     */
-    private function loadProducts(array $ids): Collection
-    {
-        $products = Product::whereKey($ids)->get();
-        if ($products->count() !== count($ids)) {
-            throw ValidationException::withMessages([
-                'cart' => 'One or more products in your cart are no longer available.',
-            ]);
-        }
-        return $products;
-    }
-    /**
-     * @param  array{firstName: string, lastName: string, email: string, address: string, city: string, state: string, zipcode: string}  $data
-     */
-    private function resolveCustomer(array $data): User
-    {
-        $address = [
-            'address' => $data['address'],
-            'city' => $data['city'],
-            'state' => $data['state'],
-            'zipcode' => $data['zipcode'],
-        ];
-        $user = User::firstOrCreate(['email' => $data['email']], [
-            'name' => trim($data['firstName'].' '.$data['lastName']),
-            'password' => Str::password(),
-            ...$address,
-        ]);
-        if (! $user->wasRecentlyCreated) {
-            $user->update($address);
-        }
-        return $user;
-    }
-    private function refundAfterFailedPersistence(User $user, Payment $payment): void
-    {
-        try {
-            $user->refund($payment->id);
-        } catch (Throwable $refundException) {
-            report($refundException);
-        }
-    }
-}
+## File: .github/workflows/phpmd.yml
+````yaml
+name: PHPMD
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  phpmd:
+    name: PHPMD
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Setup PHP
+        uses: shivammathur/setup-php@4424c9aab975b57bd706ee5a39c6b4334d6e4f60 # 2.40.0
+        with:
+          php-version: "8.6"
+          extensions: mbstring, intl, bcmath, pdo_sqlite, pdo_mysql
+          coverage: none
+          tools: composer:v2
+      - name: Get Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - name: Cache Composer packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+      - name: Install dependencies
+        run: composer install -n --prefer-dist --no-progress
+      - name: PHPMD
+        run: composer phpmd -- --format github --no-progress
 ````
 
-## File: app/Console/Kernel.php
-````php
-<?php
-namespace App\Console;
-use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
-class Kernel extends ConsoleKernel
-{
-    protected function schedule(Schedule $schedule): void
-    {
-        // $schedule->command('inspire')->hourly();
-    }
-    protected function commands(): void
-    {
-        $this->load(__DIR__.'/Commands');
-        require base_path('routes/console.php');
-    }
-}
-````
-
-## File: app/Exceptions/Handler.php
-````php
-<?php
-namespace App\Exceptions;
-use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
-use Psr\Log\LogLevel;
-use Throwable;
-class Handler extends ExceptionHandler
-{
-    /**
-     * A list of exception types with their corresponding custom log levels.
-     *
-     * @var array<class-string<Throwable>, LogLevel::*>
-     */
-    protected $levels = [
-        //
-    ];
-    /**
-     * A list of the exception types that are not reported.
-     *
-     * @var array<int, class-string<Throwable>>
-     */
-    protected $dontReport = [
-        //
-    ];
-    /**
-     * A list of the inputs that are never flashed to the session on validation exceptions.
-     *
-     * @var array<int, string>
-     */
-    protected $dontFlash = [
-        'current_password',
-        'password',
-        'password_confirmation',
-    ];
-    public function register(): void
-    {
-        $this->reportable(function (Throwable $e) {
-            //
-        });
-    }
-}
+## File: .github/workflows/phpstan.yml
+````yaml
+name: PHPStan
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  phpstan:
+    name: PHPStan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Setup PHP
+        uses: shivammathur/setup-php@4424c9aab975b57bd706ee5a39c6b4334d6e4f60 # 2.40.0
+        with:
+          php-version: "8.6"
+          extensions: mbstring, intl, bcmath, pdo_sqlite, pdo_mysql
+          coverage: none
+          tools: composer:v2
+      - name: Get Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - name: Cache Composer packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+      - name: Install dependencies
+        run: composer install -n --prefer-dist --no-progress
+      # PHPStan switches to GitHub annotations automatically on Actions.
+      - name: PHPStan (Larastan, level max)
+        run: composer phpstan -- --no-progress
 ````
 
 ## File: app/Http/Controllers/Api/CategoryController.php
@@ -5906,103 +6228,6 @@ class CategoryController extends Controller
     {
         $category->load(['products' => fn ($query) => $query->with('categories')]);
         return new CategoryResource($category->loadCount('products'));
-    }
-}
-````
-
-## File: app/Http/Controllers/Api/ProductController.php
-````php
-<?php
-namespace App\Http\Controllers\Api;
-use App\Http\Controllers\Controller;
-use App\Http\Resources\ProductResource;
-use App\Models\Product;
-use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-class ProductController extends Controller
-{
-    public function index(Request $request): AnonymousResourceCollection
-    {
-        $filters = $request->validate([
-            'q' => ['nullable', 'string', 'max:100'],
-            'category' => ['nullable', 'string', 'max:100'],
-        ]);
-        $products = Product::query()
-            ->with('categories')
-            ->when(filled($filters['q'] ?? null), fn ($query) => $query->search($filters['q']))
-            ->when(filled($filters['category'] ?? null), fn ($query) => $query->inCategory($filters['category']))
-            ->get();
-        return ProductResource::collection($products);
-    }
-    public function show(Product $product): ProductResource
-    {
-        return new ProductResource($product->load('categories'));
-    }
-}
-````
-
-## File: app/Http/Controllers/Api/UserController.php
-````php
-<?php
-namespace App\Http\Controllers\Api;
-use App\Http\Controllers\Controller;
-use App\Models\User;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
-class UserController extends Controller
-{
-    public function purchase(Request $request)
-    {
-        $data = $request->validate([
-            'email' => ['required', 'email', 'max:255'],
-            'firstName' => ['nullable', 'string', 'max:255'],
-            'lastName' => ['nullable', 'string', 'max:255'],
-            'first_name' => ['nullable', 'string', 'max:255'],
-            'last_name' => ['nullable', 'string', 'max:255'],
-            'address' => ['required', 'string', 'max:255'],
-            'city' => ['required', 'string', 'max:255'],
-            'state' => ['required', 'string', 'max:255'],
-            'zipcode' => ['required', 'string', 'max:20'],
-            'amount' => ['required', 'integer', 'min:1'],
-            'payment_method_id' => ['required', 'string'],
-            'cart' => ['required', 'json'],
-        ]);
-        $firstName = $data['firstName'] ?? $data['first_name'] ?? '';
-        $lastName = $data['lastName'] ?? $data['last_name'] ?? '';
-        $user = User::firstOrCreate(
-            [
-                'email' => $data['email'],
-            ],
-            [
-                'password' => Hash::make(Str::random(12)),
-                'name' => trim($firstName.' '.$lastName),
-                'address' => $data['address'],
-                'city' => $data['city'],
-                'state' => $data['state'],
-                'zipcode' => $data['zipcode'],
-            ]
-        );
-        try {
-            $payment = $user->charge(
-                (int) $data['amount'],
-                (string) $data['payment_method_id']
-            );
-            $payment = $payment->asStripePaymentIntent();
-            $order = $user->orders()
-                ->create([
-                    'transaction_id' => $payment->id,
-                    'total' => $payment->amount,
-                ]);
-            foreach (json_decode($data['cart'], true) as $item) {
-                $order->products()
-                    ->attach($item['id'], ['quantity' => $item['quantity']]);
-            }
-            $order->load('products');
-            return $order;
-        } catch (\Exception $e) {
-            return response()->json(['message' => $e->getMessage()], 500);
-        }
     }
 }
 ````
@@ -6096,245 +6321,25 @@ class VerifyCsrfToken extends Middleware
 }
 ````
 
-## File: app/Http/Requests/StoreOrderRequest.php
-````php
-<?php
-namespace App\Http\Requests;
-use Illuminate\Foundation\Http\FormRequest;
-class StoreOrderRequest extends FormRequest
-{
-    public function authorize(): bool
-    {
-        return true;
-    }
-    /**
-     * Any client-supplied amount is intentionally not validated or used;
-     * the total is always computed server-side from the cart.
-     *
-     * @return array<string, array<int, string>>
-     */
-    public function rules(): array
-    {
-        return [
-            'firstName' => ['required', 'string', 'max:100'],
-            'lastName' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:255'],
-            'address' => ['required', 'string', 'max:255'],
-            'city' => ['required', 'string', 'max:255'],
-            'state' => ['required', 'string', 'max:255'],
-            'zipcode' => ['required', 'string', 'max:20'],
-            'payment_method_id' => ['required', 'string'],
-            'cart' => ['required', 'array', 'min:1', 'max:50'],
-            'cart.*.id' => ['required', 'integer', 'exists:products,id'],
-            'cart.*.quantity' => ['required', 'integer', 'min:1', 'max:10'],
-        ];
-    }
-}
-````
-
-## File: app/Http/Resources/CategoryResource.php
-````php
-<?php
-namespace App\Http\Resources;
-use App\Models\Category;
-use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
-/**
- * @mixin Category
- */
-class CategoryResource extends JsonResource
-{
-    /**
-     * @return array<string, mixed>
-     */
-    public function toArray(Request $request): array
-    {
-        return [
-            'id' => $this->id,
-            'name' => $this->name,
-            'slug' => $this->slug,
-            'products_count' => $this->whenCounted('products'),
-            'products' => ProductResource::collection($this->whenLoaded('products')),
-        ];
-    }
-}
-````
-
-## File: app/Http/Resources/OrderResource.php
-````php
-<?php
-namespace App\Http\Resources;
-use App\Models\Order;
-use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
-/**
- * @mixin Order
- */
-class OrderResource extends JsonResource
-{
-    /**
-     * @return array<string, mixed>
-     */
-    public function toArray(Request $request): array
-    {
-        return [
-            'id' => $this->id,
-            'transaction_id' => $this->transaction_id,
-            'total' => $this->total,
-            'products' => $this->whenLoaded('products', fn () => $this->products->map(fn ($product) => [
-                'id' => $product->id,
-                'name' => $product->name,
-                'slug' => $product->slug,
-                'imageUrl' => $product->imageUrl,
-                'quantity' => $product->pivot->quantity,
-                'unit_price' => $product->pivot->unit_price,
-            ])),
-        ];
-    }
-}
-````
-
-## File: app/Http/Resources/ProductResource.php
-````php
-<?php
-namespace App\Http\Resources;
-use App\Models\Product;
-use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
-/**
- * @mixin Product
- */
-class ProductResource extends JsonResource
-{
-    /**
-     * @return array<string, mixed>
-     */
-    public function toArray(Request $request): array
-    {
-        return [
-            'id' => $this->id,
-            'name' => $this->name,
-            'slug' => $this->slug,
-            'description' => $this->description,
-            'imageUrl' => $this->imageUrl,
-            'price' => $this->price,
-            'specs' => $this->specs ?? (object) [],
-            'categories' => CategoryResource::collection($this->whenLoaded('categories')),
-        ];
-    }
-}
-````
-
-## File: app/Models/Category.php
+## File: app/Models/OrderProduct.php
 ````php
 <?php
 namespace App\Models;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-class Category extends Model
+use Illuminate\Database\Eloquent\Relations\Pivot;
+/**
+ * A product line on an order, priced at the time of purchase.
+ *
+ * @property int $quantity
+ * @property int $unit_price Whole currency units.
+ */
+class OrderProduct extends Pivot
 {
-    use HasFactory;
-    protected $fillable = [
-        'name',
-        'slug',
-    ];
-    public function products(): BelongsToMany
-    {
-        return $this->belongsToMany(Product::class);
-    }
-}
-````
-
-## File: app/Models/Order.php
-````php
-<?php
-namespace App\Models;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-class Order extends Model
-{
-    use HasFactory;
-    protected $fillable = [
-        'transaction_id',
-        'total',
-    ];
     protected function casts(): array
     {
         return [
-            'total' => 'integer',
+            'quantity' => 'integer',
+            'unit_price' => 'integer',
         ];
-    }
-    public function user(): BelongsTo
-    {
-        return $this->belongsTo(User::class);
-    }
-    public function products(): BelongsToMany
-    {
-        return $this->belongsToMany(Product::class)
-            ->withPivot('quantity', 'unit_price');
-    }
-}
-````
-
-## File: app/Models/Product.php
-````php
-<?php
-namespace App\Models;
-use Illuminate\Database\Eloquent\Attributes\Scope;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-class Product extends Model
-{
-    use HasFactory;
-    protected $fillable = [
-        'name',
-        'slug',
-        'description',
-        'imageUrl',
-        'price',
-        'specs',
-    ];
-    protected function casts(): array
-    {
-        return [
-            'price' => 'integer',
-            'specs' => 'array',
-        ];
-    }
-    public function categories(): BelongsToMany
-    {
-        return $this->belongsToMany(Category::class);
-    }
-    public function orders(): BelongsToMany
-    {
-        return $this->belongsToMany(Order::class)
-            ->withPivot('quantity', 'unit_price');
-    }
-    /**
-     * Match the term against name or description, treating LIKE wildcards literally.
-     *
-     * "!" is used as the escape character because a backslash would need
-     * driver-specific quoting inside the ESCAPE clause.
-     */
-    #[Scope]
-    protected function search(Builder $query, string $term): void
-    {
-        $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%';
-        $query->where(function (Builder $query) use ($pattern) {
-            $grammar = $query->getQuery()->getGrammar();
-            $query->whereRaw($grammar->wrap('name')." like ? escape '!'", [$pattern])
-                ->orWhereRaw($grammar->wrap('description')." like ? escape '!'", [$pattern]);
-        });
-    }
-    #[Scope]
-    protected function inCategory(Builder $query, string $slug): void
-    {
-        $query->whereHas('categories', fn (Builder $query) => $query->where('slug', $slug));
     }
 }
 ````
@@ -6463,61 +6468,6 @@ class RouteServiceProvider extends ServiceProvider
         });
     }
 }
-````
-
-## File: bootstrap/app.php
-````php
-<?php
-use App\Exceptions\Handler;
-use App\Http\Kernel;
-use Illuminate\Contracts\Debug\ExceptionHandler;
-use Illuminate\Foundation\Application;
-/*
-|--------------------------------------------------------------------------
-| Create The Application
-|--------------------------------------------------------------------------
-|
-| The first thing we will do is create a new Laravel application instance
-| which serves as the "glue" for all the components of Laravel, and is
-| the IoC container for the system binding all of the various parts.
-|
-*/
-$app = new Application(
-    $_ENV['APP_BASE_PATH'] ?? dirname(__DIR__)
-);
-/*
-|--------------------------------------------------------------------------
-| Bind Important Interfaces
-|--------------------------------------------------------------------------
-|
-| Next, we need to bind some important interfaces into the container so
-| we will be able to resolve them when needed. The kernels serve the
-| incoming requests to this application from both the web and CLI.
-|
-*/
-$app->singleton(
-    Illuminate\Contracts\Http\Kernel::class,
-    Kernel::class
-);
-$app->singleton(
-    Illuminate\Contracts\Console\Kernel::class,
-    App\Console\Kernel::class
-);
-$app->singleton(
-    ExceptionHandler::class,
-    Handler::class
-);
-/*
-|--------------------------------------------------------------------------
-| Return The Application
-|--------------------------------------------------------------------------
-|
-| This script returns the application instance. The instance is given to
-| the calling script so we can separate the building of the instances
-| from the actual running of the application and sending responses.
-|
-*/
-return $app;
 ````
 
 ## File: config/auth.php
@@ -6682,112 +6632,6 @@ return [
 ];
 ````
 
-## File: config/cache.php
-````php
-<?php
-use Illuminate\Support\Str;
-return [
-    /*
-    |--------------------------------------------------------------------------
-    | Default Cache Store
-    |--------------------------------------------------------------------------
-    |
-    | This option controls the default cache connection that gets used while
-    | using this caching library. This connection is used when another is
-    | not explicitly specified when executing a given caching function.
-    |
-    */
-    'default' => env('CACHE_STORE', env('CACHE_DRIVER', 'file')),
-    /*
-    |--------------------------------------------------------------------------
-    | Cache Stores
-    |--------------------------------------------------------------------------
-    |
-    | Here you may define all of the cache "stores" for your application as
-    | well as their drivers. You may even define multiple stores for the
-    | same cache driver to group types of items stored in your caches.
-    |
-    | Supported drivers: "apc", "array", "database", "file",
-    |         "memcached", "redis", "dynamodb", "octane", "null"
-    |
-    */
-    'stores' => [
-        'apc' => [
-            'driver' => 'apc',
-        ],
-        'array' => [
-            'driver' => 'array',
-            'serialize' => false,
-        ],
-        'database' => [
-            'driver' => 'database',
-            'table' => 'cache',
-            'connection' => null,
-            'lock_connection' => null,
-        ],
-        'file' => [
-            'driver' => 'file',
-            'path' => storage_path('framework/cache/data'),
-        ],
-        'memcached' => [
-            'driver' => 'memcached',
-            'persistent_id' => env('MEMCACHED_PERSISTENT_ID'),
-            'sasl' => [
-                env('MEMCACHED_USERNAME'),
-                env('MEMCACHED_PASSWORD'),
-            ],
-            'options' => [
-                // Memcached::OPT_CONNECT_TIMEOUT => 2000,
-            ],
-            'servers' => [
-                [
-                    'host' => env('MEMCACHED_HOST', '127.0.0.1'),
-                    'port' => env('MEMCACHED_PORT', 11211),
-                    'weight' => 100,
-                ],
-            ],
-        ],
-        'redis' => [
-            'driver' => 'redis',
-            'connection' => 'cache',
-            'lock_connection' => 'default',
-        ],
-        'dynamodb' => [
-            'driver' => 'dynamodb',
-            'key' => env('AWS_ACCESS_KEY_ID'),
-            'secret' => env('AWS_SECRET_ACCESS_KEY'),
-            'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
-            'table' => env('DYNAMODB_CACHE_TABLE', 'cache'),
-            'endpoint' => env('DYNAMODB_ENDPOINT'),
-        ],
-        'octane' => [
-            'driver' => 'octane',
-        ],
-    ],
-    /*
-    |--------------------------------------------------------------------------
-    | Cache Key Prefix
-    |--------------------------------------------------------------------------
-    |
-    | When utilizing the APC, database, memcached, Redis, or DynamoDB cache
-    | stores there might be other applications using the same cache. For
-    | that reason, you may prefix every cache key to avoid collisions.
-    |
-    */
-    'prefix' => env('CACHE_PREFIX', Str::slug(env('APP_NAME', 'laravel'), '_').'_cache_'),
-    /*
-    |--------------------------------------------------------------------------
-    | Serializable Classes
-    |--------------------------------------------------------------------------
-    |
-    | Classes that may be unserialized from cached values. Set to false to
-    | disallow unserializing objects (Laravel 13 default hardening).
-    |
-    */
-    'serializable_classes' => false,
-];
-````
-
 ## File: config/cors.php
 ````php
 <?php
@@ -6818,129 +6662,177 @@ return [
 ];
 ````
 
-## File: database/factories/CategoryFactory.php
+## File: config/session.php
 ````php
 <?php
-namespace Database\Factories;
-use App\Models\Category;
-use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
-/**
- * @extends Factory<Category>
- */
-class CategoryFactory extends Factory
-{
-    public function definition(): array
-    {
-        $name = Str::title(fake()->unique()->words(2, true));
-        return [
-            'name' => $name,
-            'slug' => Str::slug($name),
-        ];
-    }
-}
-````
-
-## File: database/factories/OrderFactory.php
-````php
-<?php
-namespace Database\Factories;
-use App\Models\Order;
-use App\Models\Product;
-use App\Models\User;
-use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Str;
-/**
- * @extends Factory<Order>
- */
-class OrderFactory extends Factory
-{
-    public function definition(): array
-    {
-        return [
-            'user_id' => User::factory(),
-            'transaction_id' => 'pi_'.Str::random(24),
-            'total' => 0,
-        ];
-    }
-    /**
-     * Attach the given products at their current price and set the total to match.
-     *
-     * @param  iterable<Product>  $products
-     */
-    public function withProducts(iterable $products, int $quantity = 1): static
-    {
-        return $this->afterCreating(function (Order $order) use ($products, $quantity) {
-            $products = collect($products);
-            $order->products()->attach($products->mapWithKeys(fn (Product $product) => [
-                $product->id => ['quantity' => $quantity, 'unit_price' => $product->price],
-            ])->all());
-            $order->update(['total' => $products->sum('price') * $quantity * 100]);
-        });
-    }
-}
-````
-
-## File: database/factories/ProductFactory.php
-````php
-<?php
-namespace Database\Factories;
-use App\Models\Product;
-use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Str;
-/**
- * @extends Factory<Product>
- */
-class ProductFactory extends Factory
-{
-    public function definition(): array
-    {
-        $name = Str::title(fake()->unique()->words(3, true));
-        $slug = Str::slug($name);
-        return [
-            'name' => $name,
-            'slug' => $slug,
-            'description' => fake()->paragraph(),
-            'price' => fake()->numberBetween(3000, 40000),
-            'imageUrl' => "/images/products/{$slug}.jpg",
-            'specs' => [
-                'display' => fake()->randomElement(['13.3" 2560x1600', '14" 2880x1800', '16" 3200x2000']),
-                'memory' => fake()->randomElement(['8 GB', '16 GB', '32 GB']),
-                'storage' => fake()->randomElement(['256 GB SSD', '512 GB SSD', '1 TB SSD']),
-            ],
-        ];
-    }
-}
-````
-
-## File: database/factories/UserFactory.php
-````php
-<?php
-namespace Database\Factories;
-use App\Models\User;
-use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
-/**
- * @extends Factory<User>
- */
-class UserFactory extends Factory
-{
-    protected static ?string $password;
-    public function definition(): array
-    {
-        return [
-            'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
-            'password' => static::$password ??= Hash::make('password'),
-            'remember_token' => Str::random(10),
-            'address' => fake()->streetAddress(),
-            'city' => fake()->city(),
-            'state' => fake()->state(),
-            'zipcode' => fake()->postcode(),
-        ];
-    }
-}
+return [
+    /*
+    |--------------------------------------------------------------------------
+    | Default Session Driver
+    |--------------------------------------------------------------------------
+    |
+    | This option controls the default session "driver" that will be used on
+    | requests. By default, we will use the lightweight native driver but
+    | you may specify any of the other wonderful drivers provided here.
+    |
+    | Supported: "file", "cookie", "database", "apc",
+    |            "memcached", "redis", "dynamodb", "array"
+    |
+    */
+    'driver' => env('SESSION_DRIVER', 'file'),
+    /*
+    |--------------------------------------------------------------------------
+    | Session Lifetime
+    |--------------------------------------------------------------------------
+    |
+    | Here you may specify the number of minutes that you wish the session
+    | to be allowed to remain idle before it expires. If you want them
+    | to immediately expire on the browser closing, set that option.
+    |
+    */
+    'lifetime' => env('SESSION_LIFETIME', 120),
+    'expire_on_close' => false,
+    /*
+    |--------------------------------------------------------------------------
+    | Session Encryption
+    |--------------------------------------------------------------------------
+    |
+    | This option allows you to easily specify that all of your session data
+    | should be encrypted before it is stored. All encryption will be run
+    | automatically by Laravel and you can use the Session like normal.
+    |
+    */
+    'encrypt' => false,
+    /*
+    |--------------------------------------------------------------------------
+    | Session File Location
+    |--------------------------------------------------------------------------
+    |
+    | When using the native session driver, we need a location where session
+    | files may be stored. A default has been set for you but a different
+    | location may be specified. This is only needed for file sessions.
+    |
+    */
+    'files' => storage_path('framework/sessions'),
+    /*
+    |--------------------------------------------------------------------------
+    | Session Database Connection
+    |--------------------------------------------------------------------------
+    |
+    | When using the "database" or "redis" session drivers, you may specify a
+    | connection that should be used to manage these sessions. This should
+    | correspond to a connection in your database configuration options.
+    |
+    */
+    'connection' => env('SESSION_CONNECTION'),
+    /*
+    |--------------------------------------------------------------------------
+    | Session Database Table
+    |--------------------------------------------------------------------------
+    |
+    | When using the "database" session driver, you may specify the table we
+    | should use to manage the sessions. Of course, a sensible default is
+    | provided for you; however, you are free to change this as needed.
+    |
+    */
+    'table' => 'sessions',
+    /*
+    |--------------------------------------------------------------------------
+    | Session Cache Store
+    |--------------------------------------------------------------------------
+    |
+    | While using one of the framework's cache driven session backends you may
+    | list a cache store that should be used for these sessions. This value
+    | must match with one of the application's configured cache "stores".
+    |
+    | Affects: "apc", "dynamodb", "memcached", "redis"
+    |
+    */
+    'store' => env('SESSION_STORE'),
+    /*
+    |--------------------------------------------------------------------------
+    | Session Sweeping Lottery
+    |--------------------------------------------------------------------------
+    |
+    | Some session drivers must manually sweep their storage location to get
+    | rid of old sessions from storage. Here are the chances that it will
+    | happen on a given request. By default, the odds are 2 out of 100.
+    |
+    */
+    'lottery' => [2, 100],
+    /*
+    |--------------------------------------------------------------------------
+    | Session Cookie Name
+    |--------------------------------------------------------------------------
+    |
+    | Here you may change the name of the cookie used to identify a session
+    | instance by ID. The name specified here will get used every time a
+    | new session cookie is created by the framework for every driver.
+    |
+    */
+    'cookie' => env(
+        'SESSION_COOKIE',
+        Str::slug((string) env('APP_NAME', 'laravel'), '_').'_session'
+    ),
+    /*
+    |--------------------------------------------------------------------------
+    | Session Cookie Path
+    |--------------------------------------------------------------------------
+    |
+    | The session cookie path determines the path for which the cookie will
+    | be regarded as available. Typically, this will be the root path of
+    | your application but you are free to change this when necessary.
+    |
+    */
+    'path' => '/',
+    /*
+    |--------------------------------------------------------------------------
+    | Session Cookie Domain
+    |--------------------------------------------------------------------------
+    |
+    | Here you may change the domain of the cookie used to identify a session
+    | in your application. This will determine which domains the cookie is
+    | available to in your application. A sensible default has been set.
+    |
+    */
+    'domain' => env('SESSION_DOMAIN'),
+    /*
+    |--------------------------------------------------------------------------
+    | HTTPS Only Cookies
+    |--------------------------------------------------------------------------
+    |
+    | By setting this option to true, session cookies will only be sent back
+    | to the server if the browser has a HTTPS connection. This will keep
+    | the cookie from being sent to you when it can't be done securely.
+    |
+    */
+    'secure' => env('SESSION_SECURE_COOKIE'),
+    /*
+    |--------------------------------------------------------------------------
+    | HTTP Access Only
+    |--------------------------------------------------------------------------
+    |
+    | Setting this value to true will prevent JavaScript from accessing the
+    | value of the cookie and the cookie will only be accessible through
+    | the HTTP protocol. You are free to modify this option if needed.
+    |
+    */
+    'http_only' => true,
+    /*
+    |--------------------------------------------------------------------------
+    | Same-Site Cookies
+    |--------------------------------------------------------------------------
+    |
+    | This option determines how your cookies behave when cross-site requests
+    | take place, and can be used to mitigate CSRF attacks. By default, we
+    | will set this value to "lax" since this is a secure default value.
+    |
+    | Supported: "lax", "strict", "none", null
+    |
+    */
+    'same_site' => 'lax',
+];
 ````
 
 ## File: database/migrations/2025_06_06_000004_add_meter_id_to_subscription_items_table.php
@@ -7095,32 +6987,6 @@ return new class extends Migration
         });
     }
 };
-````
-
-## File: database/seeders/DatabaseSeeder.php
-````php
-<?php
-namespace Database\Seeders;
-use App\Models\Order;
-use App\Models\Product;
-use Illuminate\Database\Seeder;
-class DatabaseSeeder extends Seeder
-{
-    public function run(): void
-    {
-        $this->call(ProductSeeder::class);
-        $this->seedDemoOrders();
-    }
-    private function seedDemoOrders(): void
-    {
-        $products = Product::all();
-        foreach (range(1, 3) as $_) {
-            Order::factory()
-                ->withProducts($products->random(2))
-                ->create();
-        }
-    }
-}
 ````
 
 ## File: DOCS/image-credits.md
@@ -7688,6 +7554,26 @@ Route::post('/purchase', [OrderController::class, 'store'])->middleware('throttl
 Route::middleware('auth:sanctum')->get('/user', fn (Request $request) => $request->user());
 ````
 
+## File: routes/channels.php
+````php
+<?php
+use App\Models\User;
+use Illuminate\Support\Facades\Broadcast;
+/*
+|--------------------------------------------------------------------------
+| Broadcast Channels
+|--------------------------------------------------------------------------
+|
+| Here you may register all of the event broadcasting channels that your
+| application supports. The given channel authorization callbacks are
+| used to check if an authenticated user can listen to the channel.
+|
+*/
+Broadcast::channel('App.Models.User.{id}', function (User $user, string $id) {
+    return $user->id === (int) $id;
+});
+````
+
 ## File: routes/web.php
 ````php
 <?php
@@ -7712,49 +7598,6 @@ class ExampleTest extends DuskTestCase
             $browser->visit('/')
                 ->assertPathIs('/');
         });
-    }
-}
-````
-
-## File: tests/Feature/ApiTest.php
-````php
-<?php
-namespace Tests\Feature;
-use App\Models\Product;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
-class ApiTest extends TestCase
-{
-    use RefreshDatabase;
-    public function test_single_product_is_returned_by_slug(): void
-    {
-        $product = Product::factory()->create();
-        $this->getJson("/api/product/{$product->slug}")
-            ->assertOk()
-            ->assertJsonPath('id', $product->id)
-            ->assertJsonPath('slug', $product->slug);
-    }
-    public function test_unknown_product_returns_404(): void
-    {
-        $this->getJson('/api/product/does-not-exist')->assertNotFound();
-    }
-    public function test_products_can_be_searched(): void
-    {
-        $match = Product::factory()->create(['name' => 'Zebra Striped Mug']);
-        Product::factory()->create(['name' => 'Plain Cup', 'description' => 'Nothing special']);
-        $this->getJson('/api/products?q=Zebra')
-            ->assertOk()
-            ->assertJsonCount(1)
-            ->assertJsonPath('0.id', $match->id);
-    }
-    public function test_purchase_validates_input(): void
-    {
-        $this->postJson('/api/purchase', [])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors([
-                'email', 'address', 'city', 'state', 'zipcode',
-                'amount', 'payment_method_id', 'cart',
-            ]);
     }
 }
 ````
@@ -7903,6 +7746,42 @@ class ProductApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1)
             ->assertJsonPath('0.id', $match->id);
+    }
+}
+````
+
+## File: tests/Unit/ProductTest.php
+````php
+<?php
+namespace Tests\Unit;
+use App\Models\Product;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+class ProductTest extends TestCase
+{
+    use RefreshDatabase;
+    /**
+     * Test the /api/products endpoint.
+     *
+     * This test sends a GET request to the /api/products endpoint and checks if
+     * the response has a 200 status code and contains the correct product data.
+     *
+     * @return void
+     */
+    public function test_api_products_endpoint()
+    {
+        // Create a sample product
+        $product = Product::factory()->create();
+        // Send a GET request to the /api/products endpoint
+        $response = $this->get('/api/products');
+        // Check that the response has a 200 status code
+        $response->assertStatus(200);
+        // Check that the response contains the sample product data
+        $response->assertJsonPath('0.id', $product->id);
+        $response->assertJsonPath('0.name', $product->name);
+        $response->assertJsonPath('0.imageUrl', $product->imageUrl);
+        $response->assertJsonPath('0.slug', $product->slug);
+        $response->assertJsonPath('0.price', $product->price);
     }
 }
 ````
@@ -9850,669 +9729,58 @@ abstract class DuskTestCase extends BaseTestCase
 }
 ````
 
-## File: LICENSE
+## File: phpmd.xml
+````xml
+<?xml version="1.0"?>
+<ruleset name="Laravel Vue eCommerce"
+         xmlns="http://pmd.sf.net/ruleset/1.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sf.net/ruleset/1.0.0 http://pmd.sf.net/ruleset_xml_schema.xsd"
+         xsi:noNamespaceSchemaLocation="http://pmd.sf.net/ruleset_xml_schema.xsd">
+    <description>PHPMD rules for the Laravel backend, tuned for framework idioms.</description>
+    <rule ref="rulesets/cleancode.xml">
+        <!-- Facades, Eloquent statics (Model::query(), Model::factory()) and Resource::collection() are idiomatic Laravel. -->
+        <exclude name="StaticAccess"/>
+    </rule>
+    <rule ref="rulesets/codesize.xml"/>
+    <rule ref="rulesets/controversial.xml"/>
+    <rule ref="rulesets/design.xml"/>
+    <rule ref="rulesets/unusedcode.xml"/>
+    <rule ref="rulesets/naming.xml">
+        <exclude name="ShortVariable"/>
+        <exclude name="ShortMethodName"/>
+    </rule>
+    <rule ref="rulesets/naming.xml/ShortVariable">
+        <properties>
+            <property name="exceptions" value="id"/>
+        </properties>
+    </rule>
+    <rule ref="rulesets/naming.xml/ShortMethodName">
+        <properties>
+            <!-- Migration::up() is a framework method name. -->
+            <property name="exceptions" value="up"/>
+        </properties>
+    </rule>
+</ruleset>
 ````
-GNU AFFERO GENERAL PUBLIC LICENSE
-   Version 3, 19 November 2007
 
-Copyright (C) 2007 Free Software Foundation, Inc. <http://fsf.org/>
-Everyone is permitted to copy and distribute verbatim copies
-of this license document, but changing it is not allowed.
-
-        Preamble
-
-The GNU Affero General Public License is a free, copyleft license for
-software and other kinds of works, specifically designed to ensure
-cooperation with the community in the case of network server software.
-
-The licenses for most software and other practical works are designed
-to take away your freedom to share and change the works.  By contrast,
-our General Public Licenses are intended to guarantee your freedom to
-share and change all versions of a program--to make sure it remains free
-software for all its users.
-
-When we speak of free software, we are referring to freedom, not
-price.  Our General Public Licenses are designed to make sure that you
-have the freedom to distribute copies of free software (and charge for
-them if you wish), that you receive source code or can get it if you
-want it, that you can change the software or use pieces of it in new
-free programs, and that you know you can do these things.
-
-Developers that use our General Public Licenses protect your rights
-with two steps: (1) assert copyright on the software, and (2) offer
-you this License which gives you legal permission to copy, distribute
-and/or modify the software.
-
-A secondary benefit of defending all users' freedom is that
-improvements made in alternate versions of the program, if they
-receive widespread use, become available for other developers to
-incorporate.  Many developers of free software are heartened and
-encouraged by the resulting cooperation.  However, in the case of
-software used on network servers, this result may fail to come about.
-The GNU General Public License permits making a modified version and
-letting the public access it on a server without ever releasing its
-source code to the public.
-
-The GNU Affero General Public License is designed specifically to
-ensure that, in such cases, the modified source code becomes available
-to the community.  It requires the operator of a network server to
-provide the source code of the modified version running there to the
-users of that server.  Therefore, public use of a modified version, on
-a publicly accessible server, gives the public access to the source
-code of the modified version.
-
-An older license, called the Affero General Public License and
-published by Affero, was designed to accomplish similar goals.  This is
-a different license, not a version of the Affero GPL, but Affero has
-released a new version of the Affero GPL which permits relicensing under
-this license.
-
-The precise terms and conditions for copying, distribution and
-modification follow.
-
-   TERMS AND CONDITIONS
-
-0. Definitions.
-
-"This License" refers to version 3 of the GNU Affero General Public License.
-
-"Copyright" also means copyright-like laws that apply to other kinds of
-works, such as semiconductor masks.
-
-"The Program" refers to any copyrightable work licensed under this
-License.  Each licensee is addressed as "you".  "Licensees" and
-"recipients" may be individuals or organizations.
-
-To "modify" a work means to copy from or adapt all or part of the work
-in a fashion requiring copyright permission, other than the making of an
-exact copy.  The resulting work is called a "modified version" of the
-earlier work or a work "based on" the earlier work.
-
-A "covered work" means either the unmodified Program or a work based
-on the Program.
-
-To "propagate" a work means to do anything with it that, without
-permission, would make you directly or secondarily liable for
-infringement under applicable copyright law, except executing it on a
-computer or modifying a private copy.  Propagation includes copying,
-distribution (with or without modification), making available to the
-public, and in some countries other activities as well.
-
-To "convey" a work means any kind of propagation that enables other
-parties to make or receive copies.  Mere interaction with a user through
-a computer network, with no transfer of a copy, is not conveying.
-
-An interactive user interface displays "Appropriate Legal Notices"
-to the extent that it includes a convenient and prominently visible
-feature that (1) displays an appropriate copyright notice, and (2)
-tells the user that there is no warranty for the work (except to the
-extent that warranties are provided), that licensees may convey the
-work under this License, and how to view a copy of this License.  If
-the interface presents a list of user commands or options, such as a
-menu, a prominent item in the list meets this criterion.
-
-1. Source Code.
-
-The "source code" for a work means the preferred form of the work
-for making modifications to it.  "Object code" means any non-source
-form of a work.
-
-A "Standard Interface" means an interface that either is an official
-standard defined by a recognized standards body, or, in the case of
-interfaces specified for a particular programming language, one that
-is widely used among developers working in that language.
-
-The "System Libraries" of an executable work include anything, other
-than the work as a whole, that (a) is included in the normal form of
-packaging a Major Component, but which is not part of that Major
-Component, and (b) serves only to enable use of the work with that
-Major Component, or to implement a Standard Interface for which an
-implementation is available to the public in source code form.  A
-"Major Component", in this context, means a major essential component
-(kernel, window system, and so on) of the specific operating system
-(if any) on which the executable work runs, or a compiler used to
-produce the work, or an object code interpreter used to run it.
-
-The "Corresponding Source" for a work in object code form means all
-the source code needed to generate, install, and (for an executable
-work) run the object code and to modify the work, including scripts to
-control those activities.  However, it does not include the work's
-System Libraries, or general-purpose tools or generally available free
-programs which are used unmodified in performing those activities but
-which are not part of the work.  For example, Corresponding Source
-includes interface definition files associated with source files for
-the work, and the source code for shared libraries and dynamically
-linked subprograms that the work is specifically designed to require,
-such as by intimate data communication or control flow between those
-subprograms and other parts of the work.
-
-The Corresponding Source need not include anything that users
-can regenerate automatically from other parts of the Corresponding
-Source.
-
-The Corresponding Source for a work in source code form is that
-same work.
-
-2. Basic Permissions.
-
-All rights granted under this License are granted for the term of
-copyright on the Program, and are irrevocable provided the stated
-conditions are met.  This License explicitly affirms your unlimited
-permission to run the unmodified Program.  The output from running a
-covered work is covered by this License only if the output, given its
-content, constitutes a covered work.  This License acknowledges your
-rights of fair use or other equivalent, as provided by copyright law.
-
-You may make, run and propagate covered works that you do not
-convey, without conditions so long as your license otherwise remains
-in force.  You may convey covered works to others for the sole purpose
-of having them make modifications exclusively for you, or provide you
-with facilities for running those works, provided that you comply with
-the terms of this License in conveying all material for which you do
-not control copyright.  Those thus making or running the covered works
-for you must do so exclusively on your behalf, under your direction
-and control, on terms that prohibit them from making any copies of
-your copyrighted material outside their relationship with you.
-
-Conveying under any other circumstances is permitted solely under
-the conditions stated below.  Sublicensing is not allowed; section 10
-makes it unnecessary.
-
-3. Protecting Users' Legal Rights From Anti-Circumvention Law.
-
-No covered work shall be deemed part of an effective technological
-measure under any applicable law fulfilling obligations under article
-11 of the WIPO copyright treaty adopted on 20 December 1996, or
-similar laws prohibiting or restricting circumvention of such
-measures.
-
-When you convey a covered work, you waive any legal power to forbid
-circumvention of technological measures to the extent such circumvention
-is effected by exercising rights under this License with respect to
-the covered work, and you disclaim any intention to limit operation or
-modification of the work as a means of enforcing, against the work's
-users, your or third parties' legal rights to forbid circumvention of
-technological measures.
-
-4. Conveying Verbatim Copies.
-
-You may convey verbatim copies of the Program's source code as you
-receive it, in any medium, provided that you conspicuously and
-appropriately publish on each copy an appropriate copyright notice;
-keep intact all notices stating that this License and any
-non-permissive terms added in accord with section 7 apply to the code;
-keep intact all notices of the absence of any warranty; and give all
-recipients a copy of this License along with the Program.
-
-You may charge any price or no price for each copy that you convey,
-and you may offer support or warranty protection for a fee.
-
-5. Conveying Modified Source Versions.
-
-You may convey a work based on the Program, or the modifications to
-produce it from the Program, in the form of source code under the
-terms of section 4, provided that you also meet all of these conditions:
-
-a) The work must carry prominent notices stating that you modified
-it, and giving a relevant date.
-
-b) The work must carry prominent notices stating that it is
-released under this License and any conditions added under section
-7.  This requirement modifies the requirement in section 4 to
-"keep intact all notices".
-
-c) You must license the entire work, as a whole, under this
-License to anyone who comes into possession of a copy.  This
-License will therefore apply, along with any applicable section 7
-additional terms, to the whole of the work, and all its parts,
-regardless of how they are packaged.  This License gives no
-permission to license the work in any other way, but it does not
-invalidate such permission if you have separately received it.
-
-d) If the work has interactive user interfaces, each must display
-Appropriate Legal Notices; however, if the Program has interactive
-interfaces that do not display Appropriate Legal Notices, your
-work need not make them do so.
-
-A compilation of a covered work with other separate and independent
-works, which are not by their nature extensions of the covered work,
-and which are not combined with it such as to form a larger program,
-in or on a volume of a storage or distribution medium, is called an
-"aggregate" if the compilation and its resulting copyright are not
-used to limit the access or legal rights of the compilation's users
-beyond what the individual works permit.  Inclusion of a covered work
-in an aggregate does not cause this License to apply to the other
-parts of the aggregate.
-
-6. Conveying Non-Source Forms.
-
-You may convey a covered work in object code form under the terms
-of sections 4 and 5, provided that you also convey the
-machine-readable Corresponding Source under the terms of this License,
-in one of these ways:
-
-a) Convey the object code in, or embodied in, a physical product
-(including a physical distribution medium), accompanied by the
-Corresponding Source fixed on a durable physical medium
-customarily used for software interchange.
-
-b) Convey the object code in, or embodied in, a physical product
-(including a physical distribution medium), accompanied by a
-written offer, valid for at least three years and valid for as
-long as you offer spare parts or customer support for that product
-model, to give anyone who possesses the object code either (1) a
-copy of the Corresponding Source for all the software in the
-product that is covered by this License, on a durable physical
-medium customarily used for software interchange, for a price no
-more than your reasonable cost of physically performing this
-conveying of source, or (2) access to copy the
-Corresponding Source from a network server at no charge.
-
-c) Convey individual copies of the object code with a copy of the
-written offer to provide the Corresponding Source.  This
-alternative is allowed only occasionally and noncommercially, and
-only if you received the object code with such an offer, in accord
-with subsection 6b.
-
-d) Convey the object code by offering access from a designated
-place (gratis or for a charge), and offer equivalent access to the
-Corresponding Source in the same way through the same place at no
-further charge.  You need not require recipients to copy the
-Corresponding Source along with the object code.  If the place to
-copy the object code is a network server, the Corresponding Source
-may be on a different server (operated by you or a third party)
-that supports equivalent copying facilities, provided you maintain
-clear directions next to the object code saying where to find the
-Corresponding Source.  Regardless of what server hosts the
-Corresponding Source, you remain obligated to ensure that it is
-available for as long as needed to satisfy these requirements.
-
-e) Convey the object code using peer-to-peer transmission, provided
-you inform other peers where the object code and Corresponding
-Source of the work are being offered to the general public at no
-charge under subsection 6d.
-
-A separable portion of the object code, whose source code is excluded
-from the Corresponding Source as a System Library, need not be
-included in conveying the object code work.
-
-A "User Product" is either (1) a "consumer product", which means any
-tangible personal property which is normally used for personal, family,
-or household purposes, or (2) anything designed or sold for incorporation
-into a dwelling.  In determining whether a product is a consumer product,
-doubtful cases shall be resolved in favor of coverage.  For a particular
-product received by a particular user, "normally used" refers to a
-typical or common use of that class of product, regardless of the status
-of the particular user or of the way in which the particular user
-actually uses, or expects or is expected to use, the product.  A product
-is a consumer product regardless of whether the product has substantial
-commercial, industrial or non-consumer uses, unless such uses represent
-the only significant mode of use of the product.
-
-"Installation Information" for a User Product means any methods,
-procedures, authorization keys, or other information required to install
-and execute modified versions of a covered work in that User Product from
-a modified version of its Corresponding Source.  The information must
-suffice to ensure that the continued functioning of the modified object
-code is in no case prevented or interfered with solely because
-modification has been made.
-
-If you convey an object code work under this section in, or with, or
-specifically for use in, a User Product, and the conveying occurs as
-part of a transaction in which the right of possession and use of the
-User Product is transferred to the recipient in perpetuity or for a
-fixed term (regardless of how the transaction is characterized), the
-Corresponding Source conveyed under this section must be accompanied
-by the Installation Information.  But this requirement does not apply
-if neither you nor any third party retains the ability to install
-modified object code on the User Product (for example, the work has
-been installed in ROM).
-
-The requirement to provide Installation Information does not include a
-requirement to continue to provide support service, warranty, or updates
-for a work that has been modified or installed by the recipient, or for
-the User Product in which it has been modified or installed.  Access to a
-network may be denied when the modification itself materially and
-adversely affects the operation of the network or violates the rules and
-protocols for communication across the network.
-
-Corresponding Source conveyed, and Installation Information provided,
-in accord with this section must be in a format that is publicly
-documented (and with an implementation available to the public in
-source code form), and must require no special password or key for
-unpacking, reading or copying.
-
-7. Additional Terms.
-
-"Additional permissions" are terms that supplement the terms of this
-License by making exceptions from one or more of its conditions.
-Additional permissions that are applicable to the entire Program shall
-be treated as though they were included in this License, to the extent
-that they are valid under applicable law.  If additional permissions
-apply only to part of the Program, that part may be used separately
-under those permissions, but the entire Program remains governed by
-this License without regard to the additional permissions.
-
-When you convey a copy of a covered work, you may at your option
-remove any additional permissions from that copy, or from any part of
-it.  (Additional permissions may be written to require their own
-removal in certain cases when you modify the work.)  You may place
-additional permissions on material, added by you to a covered work,
-for which you have or can give appropriate copyright permission.
-
-Notwithstanding any other provision of this License, for material you
-add to a covered work, you may (if authorized by the copyright holders of
-that material) supplement the terms of this License with terms:
-
-a) Disclaiming warranty or limiting liability differently from the
-terms of sections 15 and 16 of this License; or
-
-b) Requiring preservation of specified reasonable legal notices or
-author attributions in that material or in the Appropriate Legal
-Notices displayed by works containing it; or
-
-c) Prohibiting misrepresentation of the origin of that material, or
-requiring that modified versions of such material be marked in
-reasonable ways as different from the original version; or
-
-d) Limiting the use for publicity purposes of names of licensors or
-authors of the material; or
-
-e) Declining to grant rights under trademark law for use of some
-trade names, trademarks, or service marks; or
-
-f) Requiring indemnification of licensors and authors of that
-material by anyone who conveys the material (or modified versions of
-it) with contractual assumptions of liability to the recipient, for
-any liability that these contractual assumptions directly impose on
-those licensors and authors.
-
-All other non-permissive additional terms are considered "further
-restrictions" within the meaning of section 10.  If the Program as you
-received it, or any part of it, contains a notice stating that it is
-governed by this License along with a term that is a further
-restriction, you may remove that term.  If a license document contains
-a further restriction but permits relicensing or conveying under this
-License, you may add to a covered work material governed by the terms
-of that license document, provided that the further restriction does
-not survive such relicensing or conveying.
-
-If you add terms to a covered work in accord with this section, you
-must place, in the relevant source files, a statement of the
-additional terms that apply to those files, or a notice indicating
-where to find the applicable terms.
-
-Additional terms, permissive or non-permissive, may be stated in the
-form of a separately written license, or stated as exceptions;
-the above requirements apply either way.
-
-8. Termination.
-
-You may not propagate or modify a covered work except as expressly
-provided under this License.  Any attempt otherwise to propagate or
-modify it is void, and will automatically terminate your rights under
-this License (including any patent licenses granted under the third
-paragraph of section 11).
-
-However, if you cease all violation of this License, then your
-license from a particular copyright holder is reinstated (a)
-provisionally, unless and until the copyright holder explicitly and
-finally terminates your license, and (b) permanently, if the copyright
-holder fails to notify you of the violation by some reasonable means
-prior to 60 days after the cessation.
-
-Moreover, your license from a particular copyright holder is
-reinstated permanently if the copyright holder notifies you of the
-violation by some reasonable means, this is the first time you have
-received notice of violation of this License (for any work) from that
-copyright holder, and you cure the violation prior to 30 days after
-your receipt of the notice.
-
-Termination of your rights under this section does not terminate the
-licenses of parties who have received copies or rights from you under
-this License.  If your rights have been terminated and not permanently
-reinstated, you do not qualify to receive new licenses for the same
-material under section 10.
-
-9. Acceptance Not Required for Having Copies.
-
-You are not required to accept this License in order to receive or
-run a copy of the Program.  Ancillary propagation of a covered work
-occurring solely as a consequence of using peer-to-peer transmission
-to receive a copy likewise does not require acceptance.  However,
-nothing other than this License grants you permission to propagate or
-modify any covered work.  These actions infringe copyright if you do
-not accept this License.  Therefore, by modifying or propagating a
-covered work, you indicate your acceptance of this License to do so.
-
-10. Automatic Licensing of Downstream Recipients.
-
-Each time you convey a covered work, the recipient automatically
-receives a license from the original licensors, to run, modify and
-propagate that work, subject to this License.  You are not responsible
-for enforcing compliance by third parties with this License.
-
-An "entity transaction" is a transaction transferring control of an
-organization, or substantially all assets of one, or subdividing an
-organization, or merging organizations.  If propagation of a covered
-work results from an entity transaction, each party to that
-transaction who receives a copy of the work also receives whatever
-licenses to the work the party's predecessor in interest had or could
-give under the previous paragraph, plus a right to possession of the
-Corresponding Source of the work from the predecessor in interest, if
-the predecessor has it or can get it with reasonable efforts.
-
-You may not impose any further restrictions on the exercise of the
-rights granted or affirmed under this License.  For example, you may
-not impose a license fee, royalty, or other charge for exercise of
-rights granted under this License, and you may not initiate litigation
-(including a cross-claim or counterclaim in a lawsuit) alleging that
-any patent claim is infringed by making, using, selling, offering for
-sale, or importing the Program or any portion of it.
-
-11. Patents.
-
-A "contributor" is a copyright holder who authorizes use under this
-License of the Program or a work on which the Program is based.  The
-work thus licensed is called the contributor's "contributor version".
-
-A contributor's "essential patent claims" are all patent claims
-owned or controlled by the contributor, whether already acquired or
-hereafter acquired, that would be infringed by some manner, permitted
-by this License, of making, using, or selling its contributor version,
-but do not include claims that would be infringed only as a
-consequence of further modification of the contributor version.  For
-purposes of this definition, "control" includes the right to grant
-patent sublicenses in a manner consistent with the requirements of
-this License.
-
-Each contributor grants you a non-exclusive, worldwide, royalty-free
-patent license under the contributor's essential patent claims, to
-make, use, sell, offer for sale, import and otherwise run, modify and
-propagate the contents of its contributor version.
-
-In the following three paragraphs, a "patent license" is any express
-agreement or commitment, however denominated, not to enforce a patent
-(such as an express permission to practice a patent or covenant not to
-sue for patent infringement).  To "grant" such a patent license to a
-party means to make such an agreement or commitment not to enforce a
-patent against the party.
-
-If you convey a covered work, knowingly relying on a patent license,
-and the Corresponding Source of the work is not available for anyone
-to copy, free of charge and under the terms of this License, through a
-publicly available network server or other readily accessible means,
-then you must either (1) cause the Corresponding Source to be so
-available, or (2) arrange to deprive yourself of the benefit of the
-patent license for this particular work, or (3) arrange, in a manner
-consistent with the requirements of this License, to extend the patent
-license to downstream recipients.  "Knowingly relying" means you have
-actual knowledge that, but for the patent license, your conveying the
-covered work in a country, or your recipient's use of the covered work
-in a country, would infringe one or more identifiable patents in that
-country that you have reason to believe are valid.
-
-If, pursuant to or in connection with a single transaction or
-arrangement, you convey, or propagate by procuring conveyance of, a
-covered work, and grant a patent license to some of the parties
-receiving the covered work authorizing them to use, propagate, modify
-or convey a specific copy of the covered work, then the patent license
-you grant is automatically extended to all recipients of the covered
-work and works based on it.
-
-A patent license is "discriminatory" if it does not include within
-the scope of its coverage, prohibits the exercise of, or is
-conditioned on the non-exercise of one or more of the rights that are
-specifically granted under this License.  You may not convey a covered
-work if you are a party to an arrangement with a third party that is
-in the business of distributing software, under which you make payment
-to the third party based on the extent of your activity of conveying
-the work, and under which the third party grants, to any of the
-parties who would receive the covered work from you, a discriminatory
-patent license (a) in connection with copies of the covered work
-conveyed by you (or copies made from those copies), or (b) primarily
-for and in connection with specific products or compilations that
-contain the covered work, unless you entered into that arrangement,
-or that patent license was granted, prior to 28 March 2007.
-
-Nothing in this License shall be construed as excluding or limiting
-any implied license or other defenses to infringement that may
-otherwise be available to you under applicable patent law.
-
-12. No Surrender of Others' Freedom.
-
-If conditions are imposed on you (whether by court order, agreement or
-otherwise) that contradict the conditions of this License, they do not
-excuse you from the conditions of this License.  If you cannot convey a
-covered work so as to satisfy simultaneously your obligations under this
-License and any other pertinent obligations, then as a consequence you may
-not convey it at all.  For example, if you agree to terms that obligate you
-to collect a royalty for further conveying from those to whom you convey
-the Program, the only way you could satisfy both those terms and this
-License would be to refrain entirely from conveying the Program.
-
-13. Remote Network Interaction; Use with the GNU General Public License.
-
-Notwithstanding any other provision of this License, if you modify the
-Program, your modified version must prominently offer all users
-interacting with it remotely through a computer network (if your version
-supports such interaction) an opportunity to receive the Corresponding
-Source of your version by providing access to the Corresponding Source
-from a network server at no charge, through some standard or customary
-means of facilitating copying of software.  This Corresponding Source
-shall include the Corresponding Source for any work covered by version 3
-of the GNU General Public License that is incorporated pursuant to the
-following paragraph.
-
-Notwithstanding any other provision of this License, you have
-permission to link or combine any covered work with a work licensed
-under version 3 of the GNU General Public License into a single
-combined work, and to convey the resulting work.  The terms of this
-License will continue to apply to the part which is the covered work,
-but the work with which it is combined will remain governed by version
-3 of the GNU General Public License.
-
-14. Revised Versions of this License.
-
-The Free Software Foundation may publish revised and/or new versions of
-the GNU Affero General Public License from time to time.  Such new versions
-will be similar in spirit to the present version, but may differ in detail to
-address new problems or concerns.
-
-Each version is given a distinguishing version number.  If the
-Program specifies that a certain numbered version of the GNU Affero General
-Public License "or any later version" applies to it, you have the
-option of following the terms and conditions either of that numbered
-version or of any later version published by the Free Software
-Foundation.  If the Program does not specify a version number of the
-GNU Affero General Public License, you may choose any version ever published
-by the Free Software Foundation.
-
-If the Program specifies that a proxy can decide which future
-versions of the GNU Affero General Public License can be used, that proxy's
-public statement of acceptance of a version permanently authorizes you
-to choose that version for the Program.
-
-Later license versions may give you additional or different
-permissions.  However, no additional obligations are imposed on any
-author or copyright holder as a result of your choosing to follow a
-later version.
-
-15. Disclaimer of Warranty.
-
-THERE IS NO WARRANTY FOR THE PROGRAM, TO THE EXTENT PERMITTED BY
-APPLICABLE LAW.  EXCEPT WHEN OTHERWISE STATED IN WRITING THE COPYRIGHT
-HOLDERS AND/OR OTHER PARTIES PROVIDE THE PROGRAM "AS IS" WITHOUT WARRANTY
-OF ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING, BUT NOT LIMITED TO,
-THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
-PURPOSE.  THE ENTIRE RISK AS TO THE QUALITY AND PERFORMANCE OF THE PROGRAM
-IS WITH YOU.  SHOULD THE PROGRAM PROVE DEFECTIVE, YOU ASSUME THE COST OF
-ALL NECESSARY SERVICING, REPAIR OR CORRECTION.
-
-16. Limitation of Liability.
-
-IN NO EVENT UNLESS REQUIRED BY APPLICABLE LAW OR AGREED TO IN WRITING
-WILL ANY COPYRIGHT HOLDER, OR ANY OTHER PARTY WHO MODIFIES AND/OR CONVEYS
-THE PROGRAM AS PERMITTED ABOVE, BE LIABLE TO YOU FOR DAMAGES, INCLUDING ANY
-GENERAL, SPECIAL, INCIDENTAL OR CONSEQUENTIAL DAMAGES ARISING OUT OF THE
-USE OR INABILITY TO USE THE PROGRAM (INCLUDING BUT NOT LIMITED TO LOSS OF
-DATA OR DATA BEING RENDERED INACCURATE OR LOSSES SUSTAINED BY YOU OR THIRD
-PARTIES OR A FAILURE OF THE PROGRAM TO OPERATE WITH ANY OTHER PROGRAMS),
-EVEN IF SUCH HOLDER OR OTHER PARTY HAS BEEN ADVISED OF THE POSSIBILITY OF
-SUCH DAMAGES.
-
-17. Interpretation of Sections 15 and 16.
-
-If the disclaimer of warranty and limitation of liability provided
-above cannot be given local legal effect according to their terms,
-reviewing courts shall apply local law that most closely approximates
-an absolute waiver of all civil liability in connection with the
-Program, unless a warranty or assumption of liability accompanies a
-copy of the Program in return for a fee.
-
- END OF TERMS AND CONDITIONS
-
-How to Apply These Terms to Your New Programs
-
-If you develop a new program, and you want it to be of the greatest
-possible use to the public, the best way to achieve this is to make it
-free software which everyone can redistribute and change under these terms.
-
-To do so, attach the following notices to the program.  It is safest
-to attach them to the start of each source file to most effectively
-state the exclusion of warranty; and each file should have at least
-the "copyright" line and a pointer to where the full notice is found.
-
-<one line to give the program's name and a brief idea of what it does.>
-Copyright (C) <year>  <name of author>
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as published
-by the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program.  If not, see <http://www.gnu.org/licenses/>.
-
-Also add information on how to contact you by electronic and paper mail.
-
-If your software can interact with users remotely through a computer
-network, you should also make sure that it provides a way for users to
-get its source.  For example, if your program is a web application, its
-interface could display a "Source" link that leads users to an archive
-of the code.  There are many ways you could offer source, and different
-solutions will be better for different programs; see section 13 for the
-specific requirements.
-
-You should also get your employer (if you work as a programmer) or school,
-if any, to sign a "copyright disclaimer" for the program, if necessary.
-For more information on this, and how to apply and follow the GNU AGPL, see
-<http://www.gnu.org/licenses/>.
+## File: phpstan.neon
+````
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: max
+    paths:
+        - app
+        - bootstrap/app.php
+        - config
+        - database
+        - routes
+
+    # Keep the pivot shape (object{pivot: OrderProduct}) on BelongsToMany results,
+    # so OrderResource can read typed pivot columns.
+    pivotTypesInCollections: true
 ````
 
 ## File: PRODUCT.md
@@ -10684,43 +9952,379 @@ jobs:
           fail_ci_if_error: true
 ````
 
-## File: app/Http/Controllers/Api/OrderController.php
+## File: app/Actions/PlaceOrder.php
+````php
+<?php
+namespace App\Actions;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Laravel\Cashier\Payment;
+use Throwable;
+class PlaceOrder
+{
+    /**
+     * Stripe's minimum charge for NOK, in øre.
+     */
+    public const MINIMUM_AMOUNT = 300;
+    public const MAX_QUANTITY_PER_PRODUCT = 10;
+    /**
+     * Price the cart server-side, charge the customer, then persist the order.
+     *
+     * @param  array{firstName: string, lastName: string, email: string, address: string, city: string, state: string, zipcode: string, payment_method_id: string, cart: array<int, array{id: int, quantity: int}>}  $data
+     *
+     * @throws ValidationException
+     * @throws Throwable
+     */
+    public function handle(array $data): Order
+    {
+        $quantities = $this->mergeCartLines($data['cart']);
+        $products = $this->loadProducts(array_keys($quantities));
+        $amount = $products->sum(fn (Product $product) => $product->price * $quantities[$product->id]) * 100;
+        if ($amount < self::MINIMUM_AMOUNT) {
+            throw ValidationException::withMessages([
+                'cart' => 'The order total must be at least '.(self::MINIMUM_AMOUNT / 100).' NOK.',
+            ]);
+        }
+        $user = $this->resolveCustomer($data);
+        $payment = $this->charge($user, $amount, $data['payment_method_id']);
+        try {
+            return DB::transaction(function () use ($user, $payment, $amount, $products, $quantities) {
+                $order = $user->orders()->create([
+                    'transaction_id' => $payment->asStripePaymentIntent()->id,
+                    'total' => $amount,
+                ]);
+                $order->products()->attach(
+                    $products->mapWithKeys(fn (Product $product) => [
+                        $product->id => [
+                            'quantity' => $quantities[$product->id],
+                            'unit_price' => $product->price,
+                        ],
+                    ])->all()
+                );
+                return $order->load('products');
+            });
+        } catch (Throwable $exception) {
+            $this->refundAfterFailedPersistence($user, $payment);
+            throw $exception;
+        }
+    }
+    public function charge(User $user, int $amountInMinorUnits, string $paymentMethodId): Payment
+    {
+        $user->createOrGetStripeCustomer();
+        return $user->charge($amountInMinorUnits, $paymentMethodId);
+    }
+    /**
+     * @param  array<int, array{id: int, quantity: int}>  $cart
+     * @return array<int, int> Quantity keyed by product id.
+     *
+     * @throws ValidationException
+     */
+    private function mergeCartLines(array $cart): array
+    {
+        $quantities = [];
+        foreach ($cart as $line) {
+            $id = (int) $line['id'];
+            $quantities[$id] = ($quantities[$id] ?? 0) + (int) $line['quantity'];
+        }
+        foreach ($quantities as $quantity) {
+            if ($quantity > self::MAX_QUANTITY_PER_PRODUCT) {
+                throw ValidationException::withMessages([
+                    'cart' => 'You can order at most '.self::MAX_QUANTITY_PER_PRODUCT.' of each product.',
+                ]);
+            }
+        }
+        return $quantities;
+    }
+    /**
+     * @param  array<int, int>  $ids
+     * @return Collection<int, Product>
+     *
+     * @throws ValidationException
+     */
+    private function loadProducts(array $ids): Collection
+    {
+        $products = Product::whereKey($ids)->get();
+        if ($products->count() !== count($ids)) {
+            throw ValidationException::withMessages([
+                'cart' => 'One or more products in your cart are no longer available.',
+            ]);
+        }
+        return $products;
+    }
+    /**
+     * @param  array{firstName: string, lastName: string, email: string, address: string, city: string, state: string, zipcode: string}  $data
+     */
+    private function resolveCustomer(array $data): User
+    {
+        $address = [
+            'address' => $data['address'],
+            'city' => $data['city'],
+            'state' => $data['state'],
+            'zipcode' => $data['zipcode'],
+        ];
+        $user = User::firstOrCreate(['email' => $data['email']], [
+            'name' => trim($data['firstName'].' '.$data['lastName']),
+            'password' => Str::password(),
+            ...$address,
+        ]);
+        if (! $user->wasRecentlyCreated) {
+            $user->update($address);
+        }
+        return $user;
+    }
+    private function refundAfterFailedPersistence(User $user, Payment $payment): void
+    {
+        try {
+            $user->refund($payment->asStripePaymentIntent()->id);
+        } catch (Throwable $refundException) {
+            report($refundException);
+        }
+    }
+}
+````
+
+## File: app/Console/Kernel.php
+````php
+<?php
+namespace App\Console;
+use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
+class Kernel extends ConsoleKernel
+{
+    protected function commands(): void
+    {
+        $this->load(__DIR__.'/Commands');
+        require base_path('routes/console.php');
+    }
+}
+````
+
+## File: app/Exceptions/Handler.php
+````php
+<?php
+namespace App\Exceptions;
+use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
+use Psr\Log\LogLevel;
+use Throwable;
+class Handler extends ExceptionHandler
+{
+    /**
+     * A list of exception types with their corresponding custom log levels.
+     *
+     * @var array<class-string<Throwable>, LogLevel::*>
+     */
+    protected $levels = [
+        //
+    ];
+    /**
+     * A list of the exception types that are not reported.
+     *
+     * @var array<int, class-string<Throwable>>
+     */
+    protected $dontReport = [
+        //
+    ];
+    /**
+     * A list of the inputs that are never flashed to the session on validation exceptions.
+     *
+     * @var array<int, string>
+     */
+    protected $dontFlash = [
+        'current_password',
+        'password',
+        'password_confirmation',
+    ];
+}
+````
+
+## File: app/Http/Controllers/Api/ProductController.php
 ````php
 <?php
 namespace App\Http\Controllers\Api;
-use App\Actions\PlaceOrder;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\StoreOrderRequest;
-use App\Http\Resources\OrderResource;
-use Illuminate\Http\JsonResponse;
-use Laravel\Cashier\Exceptions\IncompletePayment;
-use Stripe\Exception\ApiErrorException;
-use Stripe\Exception\CardException;
-use Throwable;
-class OrderController extends Controller
+use App\Http\Resources\ProductResource;
+use App\Models\Product;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+class ProductController extends Controller
 {
-    public function store(StoreOrderRequest $request, PlaceOrder $placeOrder): JsonResponse|OrderResource
+    public function index(Request $request): AnonymousResourceCollection
     {
-        try {
-            $order = $placeOrder->handle($request->validated());
-        } catch (IncompletePayment|CardException|ApiErrorException $exception) {
-            return $this->paymentFailed($exception);
-        }
-        return new OrderResource($order);
+        $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'category' => ['nullable', 'string', 'max:100'],
+        ]);
+        $products = Product::query()
+            ->with('categories')
+            ->when($request->filled('q'), fn ($query) => $query->search($request->string('q')->toString()))
+            ->when($request->filled('category'), fn ($query) => $query->inCategory($request->string('category')->toString()))
+            ->get();
+        return ProductResource::collection($products);
     }
-    private function paymentFailed(Throwable $exception): JsonResponse
+    public function show(Product $product): ProductResource
     {
-        // CardException extends ApiErrorException, so it must be matched first.
-        $message = match (true) {
-            $exception instanceof IncompletePayment => 'Your payment requires additional confirmation and could not be completed.',
-            $exception instanceof CardException => 'Your card was declined. Please try a different payment method.',
-            default => null,
-        };
-        if ($message === null) {
-            report($exception);
-            $message = 'We could not process your payment. Please try again.';
-        }
-        return response()->json(['message' => $message], 402);
+        return new ProductResource($product->load('categories'));
+    }
+}
+````
+
+## File: app/Http/Requests/StoreOrderRequest.php
+````php
+<?php
+namespace App\Http\Requests;
+use Illuminate\Foundation\Http\FormRequest;
+class StoreOrderRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+    /**
+     * Any client-supplied amount is intentionally not validated or used;
+     * the total is always computed server-side from the cart.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public function rules(): array
+    {
+        return [
+            'firstName' => ['required', 'string', 'max:100'],
+            'lastName' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'email', 'max:255'],
+            'address' => ['required', 'string', 'max:255'],
+            'city' => ['required', 'string', 'max:255'],
+            'state' => ['required', 'string', 'max:255'],
+            'zipcode' => ['required', 'string', 'max:20'],
+            'payment_method_id' => ['required', 'string'],
+            'cart' => ['required', 'array', 'min:1', 'max:50'],
+            'cart.*.id' => ['required', 'integer', 'exists:products,id'],
+            'cart.*.quantity' => ['required', 'integer', 'min:1', 'max:10'],
+        ];
+    }
+    /**
+     * The validated order fields, typed for PlaceOrder::handle().
+     *
+     * @return array{firstName: string, lastName: string, email: string, address: string, city: string, state: string, zipcode: string, payment_method_id: string, cart: array<int, array{id: int, quantity: int}>}
+     */
+    public function orderData(): array
+    {
+        return [
+            'firstName' => $this->string('firstName')->toString(),
+            'lastName' => $this->string('lastName')->toString(),
+            'email' => $this->string('email')->toString(),
+            'address' => $this->string('address')->toString(),
+            'city' => $this->string('city')->toString(),
+            'state' => $this->string('state')->toString(),
+            'zipcode' => $this->string('zipcode')->toString(),
+            'payment_method_id' => $this->string('payment_method_id')->toString(),
+            'cart' => array_map(fn (int|string $line) => [
+                'id' => $this->integer("cart.{$line}.id"),
+                'quantity' => $this->integer("cart.{$line}.quantity"),
+            ], array_keys($this->array('cart'))),
+        ];
+    }
+}
+````
+
+## File: app/Http/Resources/CategoryResource.php
+````php
+<?php
+namespace App\Http\Resources;
+use App\Models\Category;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+/**
+ * @mixin Category
+ */
+class CategoryResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     *
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") The signature is fixed by JsonResource.
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'slug' => $this->slug,
+            'products_count' => $this->whenCounted('products'),
+            'products' => ProductResource::collection($this->whenLoaded('products')),
+        ];
+    }
+}
+````
+
+## File: app/Http/Resources/OrderResource.php
+````php
+<?php
+namespace App\Http\Resources;
+use App\Models\Order;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+/**
+ * @mixin Order
+ */
+class OrderResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     *
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") The signature is fixed by JsonResource.
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'transaction_id' => $this->transaction_id,
+            'total' => $this->total,
+            'products' => $this->whenLoaded('products', fn () => $this->products->map(fn ($product) => [
+                'id' => $product->id,
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'imageUrl' => $product->imageUrl,
+                'quantity' => $product->pivot->quantity,
+                'unit_price' => $product->pivot->unit_price,
+            ])),
+        ];
+    }
+}
+````
+
+## File: app/Http/Resources/ProductResource.php
+````php
+<?php
+namespace App\Http\Resources;
+use App\Models\Product;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+/**
+ * @mixin Product
+ */
+class ProductResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     *
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") The signature is fixed by JsonResource.
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'slug' => $this->slug,
+            'description' => $this->description,
+            'imageUrl' => $this->imageUrl,
+            'price' => $this->price,
+            'specs' => $this->specs ?? (object) [],
+            'categories' => CategoryResource::collection($this->whenLoaded('categories')),
+        ];
     }
 }
 ````
@@ -10812,38 +10416,48 @@ class Kernel extends HttpKernel
 }
 ````
 
-## File: app/Models/User.php
+## File: app/Models/Category.php
 ````php
 <?php
 namespace App\Models;
+use Database\Factories\CategoryFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
-use Laravel\Cashier\Billable;
-class User extends Authenticatable
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+class Category extends Model
 {
-    use Billable, HasFactory, Notifiable;
-    /**
-     * Stripe columns are deliberately excluded; Cashier manages them.
-     *
-     * @var list<string>
-     */
+    /** @use HasFactory<CategoryFactory> */
+    use HasFactory;
     protected $fillable = [
         'name',
-        'email',
-        'password',
-        'address',
-        'city',
-        'state',
-        'zipcode',
+        'slug',
     ];
     /**
-     * @var list<string>
+     * @return BelongsToMany<Product, $this>
      */
-    protected $hidden = [
-        'password',
-        'remember_token',
+    public function products(): BelongsToMany
+    {
+        return $this->belongsToMany(Product::class);
+    }
+}
+````
+
+## File: app/Models/Order.php
+````php
+<?php
+namespace App\Models;
+use Database\Factories\OrderFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+class Order extends Model
+{
+    /** @use HasFactory<OrderFactory> */
+    use HasFactory;
+    protected $fillable = [
+        'transaction_id',
+        'total',
     ];
     /**
      * @return array<string, string>
@@ -10851,15 +10465,159 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
+            'total' => 'integer',
         ];
     }
-    public function orders(): HasMany
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
     {
-        return $this->hasMany(Order::class);
+        return $this->belongsTo(User::class);
+    }
+    /**
+     * @return BelongsToMany<Product, $this, OrderProduct>
+     */
+    public function products(): BelongsToMany
+    {
+        return $this->belongsToMany(Product::class)
+            ->using(OrderProduct::class)
+            ->withPivot('quantity', 'unit_price');
     }
 }
+````
+
+## File: app/Models/Product.php
+````php
+<?php
+namespace App\Models;
+use Database\Factories\ProductFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+class Product extends Model
+{
+    /** @use HasFactory<ProductFactory> */
+    use HasFactory;
+    protected $fillable = [
+        'name',
+        'slug',
+        'description',
+        'imageUrl',
+        'price',
+        'specs',
+    ];
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'price' => 'integer',
+            'specs' => 'array',
+        ];
+    }
+    /**
+     * @return BelongsToMany<Category, $this>
+     */
+    public function categories(): BelongsToMany
+    {
+        return $this->belongsToMany(Category::class);
+    }
+    /**
+     * @return BelongsToMany<Order, $this, OrderProduct>
+     */
+    public function orders(): BelongsToMany
+    {
+        return $this->belongsToMany(Order::class)
+            ->using(OrderProduct::class)
+            ->withPivot('quantity', 'unit_price');
+    }
+    /**
+     * Match the term against name or description, treating LIKE wildcards literally.
+     *
+     * "!" is used as the escape character because a backslash would need
+     * driver-specific quoting inside the ESCAPE clause. The column names are
+     * not reserved words, so they are left unquoted to keep the SQL literal.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function search(Builder $query, string $term): void
+    {
+        $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%';
+        $query->where(function (Builder $query) use ($pattern) {
+            $query->whereRaw("name like ? escape '!'", [$pattern])
+                ->orWhereRaw("description like ? escape '!'", [$pattern]);
+        });
+    }
+    /**
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function inCategory(Builder $query, string $slug): void
+    {
+        $query->whereHas('categories', fn (Builder $query) => $query->where('slug', $slug));
+    }
+}
+````
+
+## File: bootstrap/app.php
+````php
+<?php
+use App\Exceptions\Handler;
+use App\Http\Kernel;
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Foundation\Application;
+/*
+|--------------------------------------------------------------------------
+| Create The Application
+|--------------------------------------------------------------------------
+|
+| The first thing we will do is create a new Laravel application instance
+| which serves as the "glue" for all the components of Laravel, and is
+| the IoC container for the system binding all of the various parts.
+|
+*/
+$basePath = $_ENV['APP_BASE_PATH'] ?? null;
+$app = new Application(
+    is_string($basePath) ? $basePath : dirname(__DIR__)
+);
+/*
+|--------------------------------------------------------------------------
+| Bind Important Interfaces
+|--------------------------------------------------------------------------
+|
+| Next, we need to bind some important interfaces into the container so
+| we will be able to resolve them when needed. The kernels serve the
+| incoming requests to this application from both the web and CLI.
+|
+*/
+$app->singleton(
+    Illuminate\Contracts\Http\Kernel::class,
+    Kernel::class
+);
+$app->singleton(
+    Illuminate\Contracts\Console\Kernel::class,
+    App\Console\Kernel::class
+);
+$app->singleton(
+    ExceptionHandler::class,
+    Handler::class
+);
+/*
+|--------------------------------------------------------------------------
+| Return The Application
+|--------------------------------------------------------------------------
+|
+| This script returns the application instance. The instance is given to
+| the calling script so we can separate the building of the instances
+| from the actual running of the application and sending responses.
+|
+*/
+return $app;
 ````
 
 ## File: config/app.php
@@ -11028,68 +10786,261 @@ return [
 ];
 ````
 
-## File: config/sanctum.php
+## File: config/cache.php
 ````php
 <?php
-use App\Http\Middleware\EncryptCookies;
-use App\Http\Middleware\VerifyCsrfToken;
-use Laravel\Sanctum\Http\Middleware\AuthenticateSession;
-use Laravel\Sanctum\Sanctum;
+use Illuminate\Support\Str;
 return [
     /*
     |--------------------------------------------------------------------------
-    | Stateful Domains
+    | Default Cache Store
     |--------------------------------------------------------------------------
     |
-    | Requests from the following domains / hosts will receive stateful API
-    | authentication cookies. Typically, these should include your local
-    | and production domains which access your API via a frontend SPA.
+    | This option controls the default cache connection that gets used while
+    | using this caching library. This connection is used when another is
+    | not explicitly specified when executing a given caching function.
     |
     */
-    'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', sprintf(
-        '%s%s',
-        'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
-        Sanctum::currentApplicationUrlWithPort()
-    ))),
+    'default' => env('CACHE_STORE', env('CACHE_DRIVER', 'file')),
     /*
     |--------------------------------------------------------------------------
-    | Sanctum Guards
+    | Cache Stores
     |--------------------------------------------------------------------------
     |
-    | This array contains the authentication guards that will be checked when
-    | Sanctum is trying to authenticate a request. If none of these guards
-    | are able to authenticate the request, Sanctum will use the bearer
-    | token that's present on an incoming request for authentication.
+    | Here you may define all of the cache "stores" for your application as
+    | well as their drivers. You may even define multiple stores for the
+    | same cache driver to group types of items stored in your caches.
+    |
+    | Supported drivers: "apc", "array", "database", "file",
+    |         "memcached", "redis", "dynamodb", "octane", "null"
     |
     */
-    'guard' => ['web'],
-    /*
-    |--------------------------------------------------------------------------
-    | Expiration Minutes
-    |--------------------------------------------------------------------------
-    |
-    | This value controls the number of minutes until an issued token will be
-    | considered expired. If this value is null, personal access tokens do
-    | not expire. This won't tweak the lifetime of first-party sessions.
-    |
-    */
-    'expiration' => null,
-    /*
-    |--------------------------------------------------------------------------
-    | Sanctum Middleware
-    |--------------------------------------------------------------------------
-    |
-    | When authenticating your first-party SPA with Sanctum you may need to
-    | customize some of the middleware Sanctum uses while processing the
-    | request. You may change the middleware listed below as required.
-    |
-    */
-    'middleware' => [
-        'authenticate_session' => AuthenticateSession::class,
-        'encrypt_cookies' => EncryptCookies::class,
-        'validate_csrf_token' => VerifyCsrfToken::class,
+    'stores' => [
+        'apc' => [
+            'driver' => 'apc',
+        ],
+        'array' => [
+            'driver' => 'array',
+            'serialize' => false,
+        ],
+        'database' => [
+            'driver' => 'database',
+            'table' => 'cache',
+            'connection' => null,
+            'lock_connection' => null,
+        ],
+        'file' => [
+            'driver' => 'file',
+            'path' => storage_path('framework/cache/data'),
+        ],
+        'memcached' => [
+            'driver' => 'memcached',
+            'persistent_id' => env('MEMCACHED_PERSISTENT_ID'),
+            'sasl' => [
+                env('MEMCACHED_USERNAME'),
+                env('MEMCACHED_PASSWORD'),
+            ],
+            'options' => [
+                // Memcached::OPT_CONNECT_TIMEOUT => 2000,
+            ],
+            'servers' => [
+                [
+                    'host' => env('MEMCACHED_HOST', '127.0.0.1'),
+                    'port' => env('MEMCACHED_PORT', 11211),
+                    'weight' => 100,
+                ],
+            ],
+        ],
+        'redis' => [
+            'driver' => 'redis',
+            'connection' => 'cache',
+            'lock_connection' => 'default',
+        ],
+        'dynamodb' => [
+            'driver' => 'dynamodb',
+            'key' => env('AWS_ACCESS_KEY_ID'),
+            'secret' => env('AWS_SECRET_ACCESS_KEY'),
+            'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
+            'table' => env('DYNAMODB_CACHE_TABLE', 'cache'),
+            'endpoint' => env('DYNAMODB_ENDPOINT'),
+        ],
+        'octane' => [
+            'driver' => 'octane',
+        ],
     ],
+    /*
+    |--------------------------------------------------------------------------
+    | Cache Key Prefix
+    |--------------------------------------------------------------------------
+    |
+    | When utilizing the APC, database, memcached, Redis, or DynamoDB cache
+    | stores there might be other applications using the same cache. For
+    | that reason, you may prefix every cache key to avoid collisions.
+    |
+    */
+    'prefix' => env('CACHE_PREFIX', Str::slug((string) env('APP_NAME', 'laravel'), '_').'_cache_'),
+    /*
+    |--------------------------------------------------------------------------
+    | Serializable Classes
+    |--------------------------------------------------------------------------
+    |
+    | Classes that may be unserialized from cached values. Set to false to
+    | disallow unserializing objects (Laravel 13 default hardening).
+    |
+    */
+    'serializable_classes' => false,
 ];
+````
+
+## File: database/factories/CategoryFactory.php
+````php
+<?php
+namespace Database\Factories;
+use App\Models\Category;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
+/**
+ * @extends Factory<Category>
+ */
+class CategoryFactory extends Factory
+{
+    public function definition(): array
+    {
+        $name = Str::title(fake()->unique()->word().' '.fake()->word());
+        return [
+            'name' => $name,
+            'slug' => Str::slug($name),
+        ];
+    }
+}
+````
+
+## File: database/factories/OrderFactory.php
+````php
+<?php
+namespace Database\Factories;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
+/**
+ * @extends Factory<Order>
+ */
+class OrderFactory extends Factory
+{
+    public function definition(): array
+    {
+        return [
+            'user_id' => User::factory(),
+            'transaction_id' => 'pi_'.Str::random(24),
+            'total' => 0,
+        ];
+    }
+    /**
+     * Attach the given products at their current price and set the total to match.
+     *
+     * @param  iterable<array-key, Product>  $products
+     */
+    public function withProducts(iterable $products, int $quantity = 1): static
+    {
+        return $this->afterCreating(function (Order $order) use ($products, $quantity) {
+            $products = collect($products);
+            $order->products()->attach($products->mapWithKeys(fn (Product $product) => [
+                $product->id => ['quantity' => $quantity, 'unit_price' => $product->price],
+            ])->all());
+            $order->update(['total' => $products->sum(fn (Product $product) => $product->price) * $quantity * 100]);
+        });
+    }
+}
+````
+
+## File: database/factories/ProductFactory.php
+````php
+<?php
+namespace Database\Factories;
+use App\Models\Product;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
+/**
+ * @extends Factory<Product>
+ */
+class ProductFactory extends Factory
+{
+    public function definition(): array
+    {
+        $name = Str::title(fake()->unique()->word().' '.fake()->word().' '.fake()->word());
+        $slug = Str::slug($name);
+        return [
+            'name' => $name,
+            'slug' => $slug,
+            'description' => fake()->paragraph(),
+            'price' => fake()->numberBetween(3000, 40000),
+            'imageUrl' => "/images/products/{$slug}.jpg",
+            'specs' => [
+                'display' => fake()->randomElement(['13.3" 2560x1600', '14" 2880x1800', '16" 3200x2000']),
+                'memory' => fake()->randomElement(['8 GB', '16 GB', '32 GB']),
+                'storage' => fake()->randomElement(['256 GB SSD', '512 GB SSD', '1 TB SSD']),
+            ],
+        ];
+    }
+}
+````
+
+## File: database/factories/UserFactory.php
+````php
+<?php
+namespace Database\Factories;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+/**
+ * @extends Factory<User>
+ */
+class UserFactory extends Factory
+{
+    protected static ?string $password;
+    public function definition(): array
+    {
+        return [
+            'name' => fake()->name(),
+            'email' => fake()->unique()->safeEmail(),
+            'password' => static::$password ??= Hash::make('password'),
+            'remember_token' => Str::random(10),
+            'address' => fake()->streetAddress(),
+            'city' => fake()->city(),
+            // state() comes from the en_US Address provider, so Faker's Generator stubs don't declare it.
+            'state' => fake()->format('state'),
+            'zipcode' => fake()->postcode(),
+        ];
+    }
+}
+````
+
+## File: database/seeders/DatabaseSeeder.php
+````php
+<?php
+namespace Database\Seeders;
+use App\Models\Order;
+use App\Models\Product;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
+class DatabaseSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $this->call(ProductSeeder::class);
+        $this->seedDemoOrders();
+    }
+    private function seedDemoOrders(): void
+    {
+        $products = Product::all();
+        Collection::times(3, fn () => Order::factory()
+            ->withProducts($products->random(2))
+            ->create());
+    }
+}
 ````
 
 ## File: database/seeders/ProductSeeder.php
@@ -12419,6 +12370,50 @@ export const formatPriceParts = (amount: number | string): PriceParts => {
 export default formatPrice;
 ````
 
+## File: tests/Feature/ApiTest.php
+````php
+<?php
+namespace Tests\Feature;
+use App\Models\Product;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+class ApiTest extends TestCase
+{
+    use RefreshDatabase;
+    public function test_single_product_is_returned_by_slug(): void
+    {
+        $product = Product::factory()->create();
+        $this->getJson("/api/product/{$product->slug}")
+            ->assertOk()
+            ->assertJsonPath('id', $product->id)
+            ->assertJsonPath('slug', $product->slug);
+    }
+    public function test_unknown_product_returns_404(): void
+    {
+        $this->getJson('/api/product/does-not-exist')->assertNotFound();
+    }
+    public function test_products_can_be_searched(): void
+    {
+        $match = Product::factory()->create(['name' => 'Zebra Striped Mug']);
+        Product::factory()->create(['name' => 'Plain Cup', 'description' => 'Nothing special']);
+        $this->getJson('/api/products?q=Zebra')
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.id', $match->id);
+    }
+    public function test_purchase_validates_input(): void
+    {
+        $this->postJson('/api/purchase', [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'firstName', 'lastName', 'email', 'address', 'city', 'state', 'zipcode',
+                'payment_method_id', 'cart',
+            ])
+            ->assertJsonMissingValidationErrors(['amount']);
+    }
+}
+````
+
 ## File: tests/Feature/CheckoutTest.php
 ````php
 <?php
@@ -13414,79 +13409,6 @@ VITE_PLACEHOLDER_SMALL_IMAGE_URL="${PLACEHOLDER_SMALL_IMAGE_URL}"
 VITE_PLACEHOLDER_LARGE_IMAGE_URL="${PLACEHOLDER_LARGE_IMAGE_URL}"
 ````
 
-## File: CLAUDE.md
-````markdown
-# CLAUDE.md
-
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
-## Project
-
-"Hyllekant": a portfolio storefront for a fictional Norwegian laptop shop. It's built with Laravel 13 (PHP ≥ 8.3, 8.6 in CI), Vue 3.5 (`<script setup lang="ts">`, TypeScript strict), Vite 8, Tailwind CSS 4, Pinia and Stripe through Laravel Cashier. Product intent and constraints are in `PRODUCT.md`. The visual system is in `DESIGN.md`.
-
-## Commands
-
-```bash
-# Setup
-composer install && npm install
-cp .env.example .env && php artisan key:generate
-touch database/database.sqlite && php artisan migrate --seed   # 12 demo laptops, 5 categories
-
-# Dev (run both)
-npm run dev            # Vite
-php artisan serve      # http://localhost:8000
-
-# Tests
-php artisan test                                  # PHPUnit Feature suite (in-memory SQLite)
-php artisan test --filter=CheckoutTest            # single class
-php artisan test --filter=test_order_is_placed    # single method
-npm test                                          # Vitest, tests/Vue/**/*.spec.ts
-npx vitest run tests/Vue/Store/cart.spec.ts       # single spec
-php artisan dusk       # browser tests; needs Chrome, `npm run build` and a running `php artisan serve`
-
-# Lint / format
-vendor/bin/pint        # PHP (Laravel preset)
-npm run type-check     # vue-tsc --build (strict; checks .ts, SFC scripts and templates)
-npm run format         # Prettier for resources/ and tests/Vue
-npm run build          # production build (CI also runs this)
-```
-
-CI (`.circleci/config.yml`) runs `php artisan test` and `php artisan dusk` against a seeded SQLite database, plus `npm run type-check`, `npm test` and `npm run build`.
-
-## Architecture
-
-**Single-page app shell.** `routes/web.php` only serves the `welcome` Blade view. Everything else is the Vue SPA mounted from `resources/js/app.ts`, which uses **hash routing** (`createWebHashHistory`, routes in `resources/js/router/routes.ts`). Pages live in `resources/js/pages/`. The product detail route renders `components/Products/SingleProduct.vue` directly.
-
-**JSON API** (`routes/api.php`, `app/Http/Controllers/Api/`). Read endpoints return API Resources (`app/Http/Resources/`). Note that `ProductResource` exposes camelCase `imageUrl` and `specs`. Search and category filtering are Eloquent `#[Scope]` methods on `Product` (`search`, `inCategory`).
-
-**Checkout flow (the core business logic):**
-1. The frontend creates a Stripe PaymentMethod with Stripe Elements (`components/Checkout/OrderCheckout.vue`). It POSTs `/api/purchase` with customer fields, `payment_method_id` and `cart: [{id, quantity}]` (from the store getter `orderLines`). **Prices are never sent from the client.**
-2. `StoreOrderRequest` validates the request. `OrderController@store` calls `App\Actions\PlaceOrder::handle`.
-3. `PlaceOrder` merges duplicate cart lines, enforces a maximum of 10 per product, loads products, and computes the total server-side. Product `price` is an integer in whole currency units, and the charge is `price * 100` (minor units) with a 300 øre minimum. It then finds or creates a `User` by email (checkout is guest-style, with no login UI), charges through Cashier, and persists the `Order` with `order_product` pivots (`quantity`, `unit_price`) in a transaction. If persistence fails after the charge, it refunds.
-4. Responses: 201 with an `OrderResource`, 422 for validation errors (business-rule failures are thrown as `ValidationException`), or 402 with a user-safe message for Stripe/Cashier failures. The checkout route uses the `checkout` rate limiter (10/min per IP, in `RouteServiceProvider`).
-
-Tests never hit Stripe. `tests/Feature/CheckoutTest.php` partial-mocks `PlaceOrder::charge`, which is public for that reason. Follow the same pattern for new payment tests.
-
-**Frontend data and state:**
-- Server data goes through the SWRV composables in `resources/js/composables/useApi.ts` (`useProducts`, `useProduct`, `useCategories`). Pass getter functions for reactive params, or return `null` to skip a fetch. Don't fetch products through Pinia.
-- `resources/js/store/useCart.ts` is the single Pinia store (cart, customer details, last order). It's persisted to localStorage via `pinia-plugin-persistedstate`. Cart lines are keyed by `slug`, and `MAX_QUANTITY` (10) mirrors the backend limit.
-- Currency formatting (`utils/functions.ts` `formatPrice` / `formatPriceParts`) reads `VITE_CASHIER_CURRENCY` / `VITE_CASHIER_CURRENCY_LOCALE` (NOK / nb-NO, 0 decimals). `VITE_*` variables are baked in at build time, so rebuild after changing them.
-- TypeScript is strict (`tsconfig.app.json`, plus `noUncheckedIndexedAccess`). Don't use `any`, `@ts-ignore` or `as unknown as`. API shapes live in `resources/js/types/api.ts` and must mirror `app/Http/Resources/*`, so update both together. Use type-based `defineProps<...>()` and `useTemplateRef`. In specs, mock SWRV with `swrvResponse()` from `tests/Vue/helpers.ts` and spy on a real Pinia store rather than hand-rolling store mocks.
-- Forms use FormKit. The `@` alias maps to `resources/js` in both Vite and Vitest.
-
-## Design system rules
-
-Tokens are defined in `resources/css/app.css` (`@theme`). Follow `DESIGN.md` when changing the UI. Key rules:
-- Yellow `bg-price` is only for prices, the cart count and the order total.
-- Red `bg-signal` is only for the brand mark and the single primary action on a surface.
-- Category colours come from `resources/js/data/categories.ts` (`lineColor`). They're used as strips and squares, never as text colour.
-- Use `BaseButton` / `buttonClass(variant, size)` (`components/base/buttonClasses.ts`) instead of copying button styles.
-- Keep the WCAG 2.2 AA floor: visible focus, one h1 per page, `prefers-reduced-motion` support.
-- `PRODUCT.md` constraints: the catalog is synthetic and the store must stay labelled as a demo. Never invent reviews, stock, shipping or accounts UI, and every visible control must work.
-
-`.impeccable/` and `DOCS/repository_context.txt` are tool-generated. The latter is regenerated by the Repomix GitHub workflow, so don't hand-edit either.
-````
-
 ## File: DESIGN.md
 ````markdown
 # Design: Hyllekant
@@ -13553,39 +13475,6 @@ Numbers are tabular everywhere (set on `html`), so prices and specs line up in c
 - Labelled search and form fields; a real `<button>` for every action.
 - Images in tags are `aria-hidden` duplicates of the heading link (`tabindex=-1`).
 - Demo honesty is permanent: a yellow strip under the header and the footer copy both say "fictional laptops, test payments only".
-````
-
-## File: phpunit.xml
-````xml
-<?xml version="1.0" encoding="UTF-8"?>
-<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:noNamespaceSchemaLocation="./vendor/phpunit/phpunit/phpunit.xsd"
-         bootstrap="vendor/autoload.php"
-         colors="true"
->
-    <testsuites>
-        <testsuite name="Feature">
-            <directory suffix="Test.php">./tests/Feature</directory>
-        </testsuite>
-    </testsuites>
-    <source>
-        <include>
-            <directory>app</directory>
-        </include>
-    </source>
-    <php>
-        <env name="APP_ENV" value="testing"/>
-        <env name="BCRYPT_ROUNDS" value="4"/>
-        <env name="BROADCAST_CONNECTION" value="null"/>
-        <env name="CACHE_STORE" value="array"/>
-        <env name="DB_CONNECTION" value="sqlite"/>
-        <env name="DB_DATABASE" value=":memory:"/>
-        <env name="MAIL_MAILER" value="array"/>
-        <env name="QUEUE_CONNECTION" value="sync"/>
-        <env name="SESSION_DRIVER" value="array"/>
-        <env name="TELESCOPE_ENABLED" value="false"/>
-    </php>
-</phpunit>
 ````
 
 ## File: vitest.config.ts
@@ -13703,145 +13592,162 @@ workflows:
       - vue-tests
 ````
 
-## File: config/database.php
+## File: app/Http/Controllers/Api/OrderController.php
 ````php
 <?php
-use Illuminate\Support\Str;
-use Pdo\Mysql;
-$mysqlSslCaAttribute = PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA;
+namespace App\Http\Controllers\Api;
+use App\Actions\PlaceOrder;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreOrderRequest;
+use App\Http\Resources\OrderResource;
+use Illuminate\Http\JsonResponse;
+use Laravel\Cashier\Exceptions\IncompletePayment;
+use Stripe\Exception\ApiErrorException;
+use Stripe\Exception\CardException;
+use Throwable;
+class OrderController extends Controller
+{
+    public function store(StoreOrderRequest $request, PlaceOrder $placeOrder): JsonResponse|OrderResource
+    {
+        try {
+            $order = $placeOrder->handle($request->orderData());
+        } catch (IncompletePayment|CardException|ApiErrorException $exception) {
+            return $this->paymentFailed($exception);
+        }
+        return new OrderResource($order);
+    }
+    private function paymentFailed(Throwable $exception): JsonResponse
+    {
+        // CardException extends ApiErrorException, so it must be matched first.
+        $message = match (true) {
+            $exception instanceof IncompletePayment => 'Your payment requires additional confirmation and could not be completed.',
+            $exception instanceof CardException => 'Your card was declined. Please try a different payment method.',
+            default => null,
+        };
+        if ($message === null) {
+            report($exception);
+            $message = 'We could not process your payment. Please try again.';
+        }
+        return response()->json(['message' => $message], 402);
+    }
+}
+````
+
+## File: app/Models/User.php
+````php
+<?php
+namespace App\Models;
+use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Laravel\Cashier\Billable;
+class User extends Authenticatable
+{
+    /** @use HasFactory<UserFactory> */
+    use Billable, HasFactory, Notifiable;
+    /**
+     * Stripe columns are deliberately excluded; Cashier manages them.
+     *
+     * @var list<string>
+     */
+    protected $fillable = [
+        'name',
+        'email',
+        'password',
+        'address',
+        'city',
+        'state',
+        'zipcode',
+    ];
+    /**
+     * @var list<string>
+     */
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+        ];
+    }
+    /**
+     * @return HasMany<Order, $this>
+     */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+}
+````
+
+## File: config/sanctum.php
+````php
+<?php
+use App\Http\Middleware\EncryptCookies;
+use App\Http\Middleware\VerifyCsrfToken;
+use Laravel\Sanctum\Http\Middleware\AuthenticateSession;
+use Laravel\Sanctum\Sanctum;
 return [
     /*
     |--------------------------------------------------------------------------
-    | Default Database Connection Name
+    | Stateful Domains
     |--------------------------------------------------------------------------
     |
-    | Here you may specify which of the database connections below you wish
-    | to use as your default connection for all database work. Of course
-    | you may use many connections at once using the Database library.
+    | Requests from the following domains / hosts will receive stateful API
+    | authentication cookies. Typically, these should include your local
+    | and production domains which access your API via a frontend SPA.
     |
     */
-    'default' => env('DB_CONNECTION', 'sqlite'),
+    'stateful' => explode(',', (string) env('SANCTUM_STATEFUL_DOMAINS', sprintf(
+        '%s%s',
+        'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
+        Sanctum::currentApplicationUrlWithPort()
+    ))),
     /*
     |--------------------------------------------------------------------------
-    | Database Connections
+    | Sanctum Guards
     |--------------------------------------------------------------------------
     |
-    | Here are each of the database connections setup for your application.
-    | Of course, examples of configuring each database platform that is
-    | supported by Laravel is shown below to make development simple.
-    |
-    |
-    | All database work in Laravel is done through the PHP PDO facilities
-    | so make sure you have the driver for your particular database of
-    | choice installed on your machine before you begin development.
+    | This array contains the authentication guards that will be checked when
+    | Sanctum is trying to authenticate a request. If none of these guards
+    | are able to authenticate the request, Sanctum will use the bearer
+    | token that's present on an incoming request for authentication.
     |
     */
-    'connections' => [
-        'sqlite' => [
-            'driver' => 'sqlite',
-            'url' => env('DATABASE_URL'),
-            'database' => env('DB_DATABASE', database_path('database.sqlite')),
-            'prefix' => '',
-            'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-        ],
-        'sqlite_testing' => [
-            'driver' => 'sqlite',
-            'url' => env('DATABASE_URL'),
-            'database' => env('DB_DATABASE', database_path('testing.sqlite')),
-            'prefix' => '',
-            'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-        ],
-        'mysql' => [
-            'driver' => 'mysql',
-            'url' => env('DATABASE_URL'),
-            'host' => env('DB_HOST', '127.0.0.1'),
-            'port' => env('DB_PORT', '3306'),
-            'database' => env('DB_DATABASE', 'forge'),
-            'username' => env('DB_USERNAME', 'forge'),
-            'password' => env('DB_PASSWORD', ''),
-            'unix_socket' => env('DB_SOCKET', ''),
-            'charset' => 'utf8mb4',
-            'collation' => 'utf8mb4_unicode_ci',
-            'prefix' => '',
-            'prefix_indexes' => true,
-            'strict' => true,
-            'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? array_filter([
-                $mysqlSslCaAttribute => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
-        ],
-        'pgsql' => [
-            'driver' => 'pgsql',
-            'url' => env('DATABASE_URL'),
-            'host' => env('DB_HOST', '127.0.0.1'),
-            'port' => env('DB_PORT', '5432'),
-            'database' => env('DB_DATABASE', 'forge'),
-            'username' => env('DB_USERNAME', 'forge'),
-            'password' => env('DB_PASSWORD', ''),
-            'charset' => 'utf8',
-            'prefix' => '',
-            'prefix_indexes' => true,
-            'search_path' => 'public',
-            'sslmode' => 'prefer',
-        ],
-        'sqlsrv' => [
-            'driver' => 'sqlsrv',
-            'url' => env('DATABASE_URL'),
-            'host' => env('DB_HOST', 'localhost'),
-            'port' => env('DB_PORT', '1433'),
-            'database' => env('DB_DATABASE', 'forge'),
-            'username' => env('DB_USERNAME', 'forge'),
-            'password' => env('DB_PASSWORD', ''),
-            'charset' => 'utf8',
-            'prefix' => '',
-            'prefix_indexes' => true,
-            // 'encrypt' => env('DB_ENCRYPT', 'yes'),
-            // 'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'false'),
-        ],
-    ],
+    'guard' => ['web'],
     /*
     |--------------------------------------------------------------------------
-    | Migration Repository Table
+    | Expiration Minutes
     |--------------------------------------------------------------------------
     |
-    | This table keeps track of all the migrations that have already run for
-    | your application. Using this information, we can determine which of
-    | the migrations on disk haven't actually been run in the database.
+    | This value controls the number of minutes until an issued token will be
+    | considered expired. If this value is null, personal access tokens do
+    | not expire. This won't tweak the lifetime of first-party sessions.
     |
     */
-    'migrations' => 'migrations',
+    'expiration' => null,
     /*
     |--------------------------------------------------------------------------
-    | Redis Databases
+    | Sanctum Middleware
     |--------------------------------------------------------------------------
     |
-    | Redis is an open source, fast, and advanced key-value store that also
-    | provides a richer body of commands than a typical key-value system
-    | such as APC or Memcached. Laravel makes it easy to dig right in.
+    | When authenticating your first-party SPA with Sanctum you may need to
+    | customize some of the middleware Sanctum uses while processing the
+    | request. You may change the middleware listed below as required.
     |
     */
-    'redis' => [
-        'client' => env('REDIS_CLIENT', 'phpredis'),
-        'options' => [
-            'cluster' => env('REDIS_CLUSTER', 'redis'),
-            'prefix' => env('REDIS_PREFIX', Str::slug(env('APP_NAME', 'laravel'), '_').'_database_'),
-        ],
-        'default' => [
-            'url' => env('REDIS_URL'),
-            'host' => env('REDIS_HOST', '127.0.0.1'),
-            'username' => env('REDIS_USERNAME'),
-            'password' => env('REDIS_PASSWORD'),
-            'port' => env('REDIS_PORT', '6379'),
-            'database' => env('REDIS_DB', '0'),
-        ],
-        'cache' => [
-            'url' => env('REDIS_URL'),
-            'host' => env('REDIS_HOST', '127.0.0.1'),
-            'username' => env('REDIS_USERNAME'),
-            'password' => env('REDIS_PASSWORD'),
-            'port' => env('REDIS_PORT', '6379'),
-            'database' => env('REDIS_CACHE_DB', '1'),
-        ],
+    'middleware' => [
+        'authenticate_session' => AuthenticateSession::class,
+        'encrypt_cookies' => EncryptCookies::class,
+        'validate_csrf_token' => VerifyCsrfToken::class,
     ],
 ];
 ````
@@ -14345,6 +14251,117 @@ const subtitle = computed(() =>
 </html>
 ````
 
+## File: CLAUDE.md
+````markdown
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+"Hyllekant": a portfolio storefront for a fictional Norwegian laptop shop. It's built with Laravel 13 (PHP ≥ 8.3, 8.6 in CI), Vue 3.5 (`<script setup lang="ts">`, TypeScript strict), Vite 8, Tailwind CSS 4, Pinia and Stripe through Laravel Cashier. Product intent and constraints are in `PRODUCT.md`. The visual system is in `DESIGN.md`.
+
+## Commands
+
+```bash
+# Setup
+composer install && npm install
+cp .env.example .env && php artisan key:generate
+touch database/database.sqlite && php artisan migrate --seed   # 12 demo laptops, 5 categories
+
+# Dev (run both)
+npm run dev            # Vite
+php artisan serve      # http://localhost:8000
+
+# Tests
+php artisan test                                  # PHPUnit Unit + Feature suites (in-memory SQLite)
+php artisan test --filter=CheckoutTest            # single class
+php artisan test --filter=test_order_is_placed    # single method
+npm test                                          # Vitest, tests/Vue/**/*.spec.ts
+npx vitest run tests/Vue/Store/cart.spec.ts       # single spec
+php artisan dusk       # browser tests; needs Chrome, `npm run build` and a running `php artisan serve`
+
+# Lint / format
+vendor/bin/pint        # PHP (Laravel preset)
+composer phpstan       # PHPStan + Larastan at level max (phpstan.neon)
+composer phpmd         # PHPMD with phpmd.xml
+npm run type-check     # vue-tsc --build (strict; checks .ts, SFC scripts and templates)
+npm run format         # Prettier for resources/ and tests/Vue
+npm run build          # production build (CI also runs this)
+```
+
+CI (`.circleci/config.yml`) runs `php artisan test` and `php artisan dusk` against a seeded SQLite database, plus `npm run type-check`, `npm test` and `npm run build`. GitHub Actions (`.github/workflows/static-analysis.yml`) runs `composer phpstan` and `composer phpmd`.
+
+## Architecture
+
+**Single-page app shell.** `routes/web.php` only serves the `welcome` Blade view. Everything else is the Vue SPA mounted from `resources/js/app.ts`, which uses **hash routing** (`createWebHashHistory`, routes in `resources/js/router/routes.ts`). Pages live in `resources/js/pages/`. The product detail route renders `components/Products/SingleProduct.vue` directly.
+
+**JSON API** (`routes/api.php`, `app/Http/Controllers/Api/`). Read endpoints return API Resources (`app/Http/Resources/`). Note that `ProductResource` exposes camelCase `imageUrl` and `specs`. Search and category filtering are Eloquent `#[Scope]` methods on `Product` (`search`, `inCategory`).
+
+**Checkout flow (the core business logic):**
+1. The frontend creates a Stripe PaymentMethod with Stripe Elements (`components/Checkout/OrderCheckout.vue`). It POSTs `/api/purchase` with customer fields, `payment_method_id` and `cart: [{id, quantity}]` (from the store getter `orderLines`). **Prices are never sent from the client.**
+2. `StoreOrderRequest` validates the request. `OrderController@store` calls `App\Actions\PlaceOrder::handle`.
+3. `PlaceOrder` merges duplicate cart lines, enforces a maximum of 10 per product, loads products, and computes the total server-side. Product `price` is an integer in whole currency units, and the charge is `price * 100` (minor units) with a 300 øre minimum. It then finds or creates a `User` by email (checkout is guest-style, with no login UI), charges through Cashier, and persists the `Order` with `order_product` pivots (`quantity`, `unit_price`) in a transaction. If persistence fails after the charge, it refunds.
+4. Responses: 201 with an `OrderResource`, 422 for validation errors (business-rule failures are thrown as `ValidationException`), or 402 with a user-safe message for Stripe/Cashier failures. The checkout route uses the `checkout` rate limiter (10/min per IP, in `RouteServiceProvider`).
+
+Tests never hit Stripe. `tests/Feature/CheckoutTest.php` partial-mocks `PlaceOrder::charge`, which is public for that reason. Follow the same pattern for new payment tests.
+
+**Frontend data and state:**
+- Server data goes through the SWRV composables in `resources/js/composables/useApi.ts` (`useProducts`, `useProduct`, `useCategories`). Pass getter functions for reactive params, or return `null` to skip a fetch. Don't fetch products through Pinia.
+- `resources/js/store/useCart.ts` is the single Pinia store (cart, customer details, last order). It's persisted to localStorage via `pinia-plugin-persistedstate`. Cart lines are keyed by `slug`, and `MAX_QUANTITY` (10) mirrors the backend limit.
+- Currency formatting (`utils/functions.ts` `formatPrice` / `formatPriceParts`) reads `VITE_CASHIER_CURRENCY` / `VITE_CASHIER_CURRENCY_LOCALE` (NOK / nb-NO, 0 decimals). `VITE_*` variables are baked in at build time, so rebuild after changing them.
+- TypeScript is strict (`tsconfig.app.json`, plus `noUncheckedIndexedAccess`). Don't use `any`, `@ts-ignore` or `as unknown as`. API shapes live in `resources/js/types/api.ts` and must mirror `app/Http/Resources/*`, so update both together. Use type-based `defineProps<...>()` and `useTemplateRef`. In specs, mock SWRV with `swrvResponse()` from `tests/Vue/helpers.ts` and spy on a real Pinia store rather than hand-rolling store mocks.
+- Forms use FormKit. The `@` alias maps to `resources/js` in both Vite and Vitest.
+
+## Design system rules
+
+Tokens are defined in `resources/css/app.css` (`@theme`). Follow `DESIGN.md` when changing the UI. Key rules:
+- Yellow `bg-price` is only for prices, the cart count and the order total.
+- Red `bg-signal` is only for the brand mark and the single primary action on a surface.
+- Category colours come from `resources/js/data/categories.ts` (`lineColor`). They're used as strips and squares, never as text colour.
+- Use `BaseButton` / `buttonClass(variant, size)` (`components/base/buttonClasses.ts`) instead of copying button styles.
+- Keep the WCAG 2.2 AA floor: visible focus, one h1 per page, `prefers-reduced-motion` support.
+- `PRODUCT.md` constraints: the catalog is synthetic and the store must stay labelled as a demo. Never invent reviews, stock, shipping or accounts UI, and every visible control must work.
+
+`.impeccable/` and `DOCS/repository_context.txt` are tool-generated. The latter is regenerated by the Repomix GitHub workflow, so don't hand-edit either.
+````
+
+## File: phpunit.xml
+````xml
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="./vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+>
+    <testsuites>
+        <testsuite name="Unit">
+            <directory suffix="Test.php">./tests/Unit</directory>
+        </testsuite>
+        <testsuite name="Feature">
+            <directory suffix="Test.php">./tests/Feature</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>app</directory>
+        </include>
+    </source>
+    <php>
+        <env name="APP_ENV" value="testing"/>
+        <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="BROADCAST_CONNECTION" value="null"/>
+        <env name="CACHE_STORE" value="array"/>
+        <env name="DB_CONNECTION" value="sqlite"/>
+        <env name="DB_DATABASE" value=":memory:"/>
+        <env name="MAIL_MAILER" value="array"/>
+        <env name="QUEUE_CONNECTION" value="sync"/>
+        <env name="SESSION_DRIVER" value="array"/>
+        <env name="TELESCOPE_ENABLED" value="false"/>
+    </php>
+</phpunit>
+````
+
 ## File: .github/workflows/repomix.yml
 ````yaml
 name: Repository Documentation
@@ -14429,6 +14446,149 @@ jobs:
           else
             echo "No changes detected in repository_context.txt"
           fi
+````
+
+## File: config/database.php
+````php
+<?php
+use Illuminate\Support\Str;
+use Pdo\Mysql;
+$mysqlSslCaAttribute = PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA;
+return [
+    /*
+    |--------------------------------------------------------------------------
+    | Default Database Connection Name
+    |--------------------------------------------------------------------------
+    |
+    | Here you may specify which of the database connections below you wish
+    | to use as your default connection for all database work. Of course
+    | you may use many connections at once using the Database library.
+    |
+    */
+    'default' => env('DB_CONNECTION', 'sqlite'),
+    /*
+    |--------------------------------------------------------------------------
+    | Database Connections
+    |--------------------------------------------------------------------------
+    |
+    | Here are each of the database connections setup for your application.
+    | Of course, examples of configuring each database platform that is
+    | supported by Laravel is shown below to make development simple.
+    |
+    |
+    | All database work in Laravel is done through the PHP PDO facilities
+    | so make sure you have the driver for your particular database of
+    | choice installed on your machine before you begin development.
+    |
+    */
+    'connections' => [
+        'sqlite' => [
+            'driver' => 'sqlite',
+            'url' => env('DATABASE_URL'),
+            'database' => env('DB_DATABASE', database_path('database.sqlite')),
+            'prefix' => '',
+            'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
+        ],
+        'sqlite_testing' => [
+            'driver' => 'sqlite',
+            'url' => env('DATABASE_URL'),
+            'database' => env('DB_DATABASE', database_path('testing.sqlite')),
+            'prefix' => '',
+            'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
+        ],
+        'mysql' => [
+            'driver' => 'mysql',
+            'url' => env('DATABASE_URL'),
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '3306'),
+            'database' => env('DB_DATABASE', 'forge'),
+            'username' => env('DB_USERNAME', 'forge'),
+            'password' => env('DB_PASSWORD', ''),
+            'unix_socket' => env('DB_SOCKET', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+            'options' => extension_loaded('pdo_mysql') ? array_filter([
+                $mysqlSslCaAttribute => env('MYSQL_ATTR_SSL_CA'),
+            ]) : [],
+        ],
+        'pgsql' => [
+            'driver' => 'pgsql',
+            'url' => env('DATABASE_URL'),
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '5432'),
+            'database' => env('DB_DATABASE', 'forge'),
+            'username' => env('DB_USERNAME', 'forge'),
+            'password' => env('DB_PASSWORD', ''),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => 'prefer',
+        ],
+        'sqlsrv' => [
+            'driver' => 'sqlsrv',
+            'url' => env('DATABASE_URL'),
+            'host' => env('DB_HOST', 'localhost'),
+            'port' => env('DB_PORT', '1433'),
+            'database' => env('DB_DATABASE', 'forge'),
+            'username' => env('DB_USERNAME', 'forge'),
+            'password' => env('DB_PASSWORD', ''),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            // 'encrypt' => env('DB_ENCRYPT', 'yes'),
+            // 'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'false'),
+        ],
+    ],
+    /*
+    |--------------------------------------------------------------------------
+    | Migration Repository Table
+    |--------------------------------------------------------------------------
+    |
+    | This table keeps track of all the migrations that have already run for
+    | your application. Using this information, we can determine which of
+    | the migrations on disk haven't actually been run in the database.
+    |
+    */
+    'migrations' => 'migrations',
+    /*
+    |--------------------------------------------------------------------------
+    | Redis Databases
+    |--------------------------------------------------------------------------
+    |
+    | Redis is an open source, fast, and advanced key-value store that also
+    | provides a richer body of commands than a typical key-value system
+    | such as APC or Memcached. Laravel makes it easy to dig right in.
+    |
+    */
+    'redis' => [
+        'client' => env('REDIS_CLIENT', 'phpredis'),
+        'options' => [
+            'cluster' => env('REDIS_CLUSTER', 'redis'),
+            'prefix' => env('REDIS_PREFIX', Str::slug((string) env('APP_NAME', 'laravel'), '_').'_database_'),
+        ],
+        'default' => [
+            'url' => env('REDIS_URL'),
+            'host' => env('REDIS_HOST', '127.0.0.1'),
+            'username' => env('REDIS_USERNAME'),
+            'password' => env('REDIS_PASSWORD'),
+            'port' => env('REDIS_PORT', '6379'),
+            'database' => env('REDIS_DB', '0'),
+        ],
+        'cache' => [
+            'url' => env('REDIS_URL'),
+            'host' => env('REDIS_HOST', '127.0.0.1'),
+            'username' => env('REDIS_USERNAME'),
+            'password' => env('REDIS_PASSWORD'),
+            'port' => env('REDIS_PORT', '6379'),
+            'database' => env('REDIS_CACHE_DB', '1'),
+        ],
+    ],
+];
 ````
 
 ## File: resources/js/components/base/BaseLoadingSpinner.vue
@@ -15715,77 +15875,6 @@ yarn-error.log
 /coverage
 ````
 
-## File: composer.json
-````json
-{
-    "name": "laravel/laravel",
-    "type": "project",
-    "description": "The Laravel Framework.",
-    "keywords": [
-        "framework",
-        "laravel"
-    ],
-    "license": "MIT",
-    "require": {
-        "php": "^8.3",
-        "guzzlehttp/guzzle": "^7.8",
-        "laravel/cashier": "^16.11",
-        "laravel/framework": "^13.44",
-        "laravel/sanctum": "^4.5",
-        "laravel/tinker": "^3.2"
-    },
-    "require-dev": {
-        "fakerphp/faker": "^1.24",
-        "laravel/dusk": "^8.9",
-        "laravel/pint": "^1.32",
-        "laravel/sail": "^1.71",
-        "mockery/mockery": "^1.6",
-        "nunomaduro/collision": "^8.9",
-        "phpunit/phpunit": "^13.0",
-        "squizlabs/php_codesniffer": "^4.0.0"
-    },
-    "autoload": {
-        "psr-4": {
-            "App\\": "app/",
-            "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
-        }
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "Tests\\": "tests/"
-        }
-    },
-    "scripts": {
-        "post-autoload-dump": [
-            "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
-            "@php artisan package:discover --ansi"
-        ],
-        "post-update-cmd": [
-            "@php artisan vendor:publish --tag=laravel-assets --ansi --force"
-        ],
-        "post-root-package-install": [
-            "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
-        ],
-        "post-create-project-cmd": [
-            "@php artisan key:generate --ansi"
-        ]
-    },
-    "extra": {
-        "laravel": {
-            "dont-discover": []
-        }
-    },
-    "config": {
-        "optimize-autoloader": true,
-        "preferred-install": "dist",
-        "sort-packages": true
-    },
-    "minimum-stability": "stable",
-    "prefer-stable": true
-}
-````
-
 ## File: tests/Browser/ShopTest.php
 ````php
 <?php
@@ -15920,11 +16009,144 @@ class ShopTest extends DuskTestCase
 }
 ````
 
+## File: composer.json
+````json
+{
+    "name": "laravel/laravel",
+    "type": "project",
+    "description": "The Laravel Framework.",
+    "keywords": [
+        "framework",
+        "laravel"
+    ],
+    "license": "MIT",
+    "require": {
+        "php": "^8.3",
+        "guzzlehttp/guzzle": "^7.8",
+        "laravel/cashier": "^16.11",
+        "laravel/framework": "^13.44",
+        "laravel/sanctum": "^4.5",
+        "laravel/tinker": "^3.2"
+    },
+    "require-dev": {
+        "fakerphp/faker": "^1.24",
+        "larastan/larastan": "^3.16",
+        "laravel/dusk": "^8.9",
+        "laravel/pint": "^1.32",
+        "laravel/sail": "^1.71",
+        "mockery/mockery": "^1.6",
+        "nunomaduro/collision": "^8.9",
+        "phpmd/phpmd": "^3.0",
+        "phpunit/phpunit": "^13.0",
+        "squizlabs/php_codesniffer": "^4.0.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/",
+            "Database\\Factories\\": "database/factories/",
+            "Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "post-autoload-dump": [
+            "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
+            "@php artisan package:discover --ansi"
+        ],
+        "post-update-cmd": [
+            "@php artisan vendor:publish --tag=laravel-assets --ansi --force"
+        ],
+        "post-root-package-install": [
+            "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
+        ],
+        "post-create-project-cmd": [
+            "@php artisan key:generate --ansi"
+        ],
+        "phpstan": "phpstan analyse --memory-limit=1G",
+        "phpmd": "phpmd analyze app config database routes --ruleset phpmd.xml"
+    },
+    "extra": {
+        "laravel": {
+            "dont-discover": []
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "preferred-install": "dist",
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
+````
+
+## File: package.json
+````json
+{
+    "private": true,
+    "type": "module",
+    "version": "1.3.0",
+    "engines": {
+        "node": ">=22.22.2"
+    },
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "test": "vitest run --coverage",
+        "test:watch": "vitest",
+        "format": "prettier --write \"resources/**/*.{ts,vue,css}\" \"tests/Vue/**/*.ts\" \"*.{ts,json}\"",
+        "type-check": "vue-tsc --build"
+    },
+    "dependencies": {
+        "@fontsource-variable/archivo": "^5.3.0",
+        "@formkit/addons": "2.10.0",
+        "@formkit/themes": "2.10.0",
+        "@formkit/vue": "2.10.0",
+        "@lucide/vue": "^1.84.0",
+        "@stripe/stripe-js": "10.4.0",
+        "@vue/devtools-api": "8.2.1",
+        "axios": "1.21.1",
+        "pinia": "4.1.0",
+        "pinia-plugin-persistedstate": "4.7.1",
+        "swrv": "1.3.0",
+        "vue": "3.5.46",
+        "vue-router": "5.6.0"
+    },
+    "devDependencies": {
+        "@tailwindcss/vite": "4.3.5",
+        "@testing-library/dom": "10.4.2",
+        "@testing-library/jest-dom": "8.0.0",
+        "@testing-library/vue": "8.1.0",
+        "@types/node": "^26.6.11",
+        "@vitejs/plugin-vue": "6.0.11",
+        "@vitest/coverage-v8": "5.1.2",
+        "@vue/tsconfig": "^0.9.1",
+        "jsdom": "31.0.1",
+        "laravel-vite-plugin": "3.2.1",
+        "prettier": "3.10.1",
+        "tailwindcss": "4.3.5",
+        "typescript": "^6.0.3",
+        "vite": "8.4.0",
+        "vitest": "5.1.2",
+        "vue-tsc": "^3.3.14"
+    },
+    "overrides": {
+        "minimatch": "^11.0.10"
+    }
+}
+````
+
 ## File: README.md
 ````markdown
 [![CircleCI](https://dl.circleci.com/status-badge/img/gh/w3bdesign/laravel-vue-ecommerce/tree/main.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/gh/w3bdesign/laravel-vue-ecommerce/tree/main)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=w3bdesign_laravel-vue&metric=alert_status)](https://sonarcloud.io/dashboard?id=w3bdesign_laravel-vue)
 [![codecov](https://codecov.io/gh/w3bdesign/laravel-vue-ecommerce/graph/badge.svg)](https://codecov.io/gh/w3bdesign/laravel-vue-ecommerce)
+[![PHPStan](https://github.com/w3bdesign/laravel-vue-ecommerce/actions/workflows/phpstan.yml/badge.svg)](https://github.com/w3bdesign/laravel-vue-ecommerce/actions/workflows/phpstan.yml)
+[![PHPMD](https://github.com/w3bdesign/laravel-vue-ecommerce/actions/workflows/phpmd.yml/badge.svg)](https://github.com/w3bdesign/laravel-vue-ecommerce/actions/workflows/phpmd.yml)
 
 # Laravel eCommerce
 
@@ -16042,60 +16264,4 @@ Product photo credits are in [DOCS/image-credits.md](DOCS/image-credits.md).
 -   Consider adding an admin dashboard
 
 -   Look into performance optimization
-````
-
-## File: package.json
-````json
-{
-    "private": true,
-    "type": "module",
-    "version": "1.3.0",
-    "engines": {
-        "node": ">=22.22.2"
-    },
-    "scripts": {
-        "dev": "vite",
-        "build": "vite build",
-        "test": "vitest run --coverage",
-        "test:watch": "vitest",
-        "format": "prettier --write \"resources/**/*.{ts,vue,css}\" \"tests/Vue/**/*.ts\" \"*.{ts,json}\"",
-        "type-check": "vue-tsc --build"
-    },
-    "dependencies": {
-        "@fontsource-variable/archivo": "^5.3.0",
-        "@formkit/addons": "2.10.0",
-        "@formkit/themes": "2.10.0",
-        "@formkit/vue": "2.10.0",
-        "@lucide/vue": "^1.84.0",
-        "@stripe/stripe-js": "10.4.0",
-        "@vue/devtools-api": "8.2.1",
-        "axios": "1.21.1",
-        "pinia": "4.1.0",
-        "pinia-plugin-persistedstate": "4.7.1",
-        "swrv": "1.3.0",
-        "vue": "3.5.46",
-        "vue-router": "5.6.0"
-    },
-    "devDependencies": {
-        "@tailwindcss/vite": "4.3.5",
-        "@testing-library/dom": "10.4.2",
-        "@testing-library/jest-dom": "8.0.0",
-        "@testing-library/vue": "8.1.0",
-        "@types/node": "^26.6.11",
-        "@vitejs/plugin-vue": "6.0.11",
-        "@vitest/coverage-v8": "5.1.2",
-        "@vue/tsconfig": "^0.9.1",
-        "jsdom": "31.0.1",
-        "laravel-vite-plugin": "3.2.1",
-        "prettier": "3.10.1",
-        "tailwindcss": "4.3.5",
-        "typescript": "^6.0.3",
-        "vite": "8.4.0",
-        "vitest": "5.1.2",
-        "vue-tsc": "^3.3.14"
-    },
-    "overrides": {
-        "minimatch": "^11.0.10"
-    }
-}
 ````
