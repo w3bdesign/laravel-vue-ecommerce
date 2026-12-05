@@ -62,6 +62,14 @@ test("shows the product, its data sheet, and adds it to the cart", async () => {
     expect(screen.getByText(product.description)).toBeInTheDocument();
     expect(screen.getByText("14.5 inch OLED")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Creator" })).toBeInTheDocument();
+    expect(screen.getByText("Item no. 3")).toBeInTheDocument();
+    expect(screen.getByTestId("spec-summary")).toHaveTextContent(
+        "32 GB · 14.5 inch OLED",
+    );
+    expect(screen.getByRole("img", { name: product.name })).toHaveAttribute(
+        "src",
+        product.imageUrl,
+    );
 
     await fireEvent.click(screen.getByRole("button", { name: /add to cart/i }));
 
@@ -129,5 +137,7 @@ test("skips the aisle crumb and data sheet when the product has neither", () => 
 
     expect(screen.queryByRole("link", { name: "Creator" })).toBeNull();
     expect(screen.queryByText("Product data sheet")).toBeNull();
+    expect(screen.queryByTestId("spec-summary")).toBeNull();
+    expect(screen.getByText("About this laptop")).toBeInTheDocument();
     expect(screen.queryByText(/in your cart/)).toBeNull();
 });

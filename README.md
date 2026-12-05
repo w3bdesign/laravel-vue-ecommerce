@@ -10,11 +10,11 @@ Live storefront: **Hyllekant**, a fictional Norwegian laptop shop (demo catalog,
 
 ### Screenshots
 
-<img src="DOCS/screenshots/after/desktop-home.png" alt="Hyllekant home page: shelf of laptops with yellow price tags" />
+<img src="DOCS/screenshots/after/desktop-home.png" alt="Hyllekant home page: featured laptop image carousel with yellow price field and slide controls" />
 
 | Product page | Checkout (mobile) |
 | --- | --- |
-| <img src="DOCS/screenshots/after/desktop-product.png" alt="Product page with data sheet" /> | <img src="DOCS/screenshots/after/mobile-checkout.png" alt="Mobile checkout with Stripe card field" width="300" /> |
+| <img src="DOCS/screenshots/after/desktop-product.png" alt="Product page: photo, spec summary, yellow price field, demo store panel, Add To Cart and data sheet" /> | <img src="DOCS/screenshots/after/mobile-checkout.png" alt="Mobile checkout with Stripe card field" width="300" /> |
 
 More: [all redesign screenshots](DOCS/screenshots/after) · [previous design](DOCS/screenshots/before)
 
@@ -46,7 +46,11 @@ More: [all redesign screenshots](DOCS/screenshots/after) · [previous design](DO
 
 -   JSON API with Form Requests, API Resources, a `PlaceOrder` action and rate-limited checkout
 
--   Category browsing, sorting, keyboard-accessible search combobox and a product data sheet
+-   Category browsing, sorting and keyboard-accessible search combobox
+
+-   Accessible home page image carousel (scroll snap, prev/next and dot controls, arrow keys, no autoplay, reduced-motion aware)
+
+-   Product page with breadcrumb, uncropped photo stage, spec summary, demo store facts and a product data sheet
 
 -   Accessible responsive mobile menu (focus trap, Escape to close), skip link, visible focus and reduced-motion support (WCAG 2.2 AA target)
 

@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, within } from "@testing-library/vue";
+import { render, screen, within } from "@testing-library/vue";
 import { createPinia } from "pinia";
 import useSWRV from "swrv";
 
@@ -25,17 +25,17 @@ const renderIndex = async (
     return render(Index, { global: { plugins: [router, createPinia()] } });
 };
 
-const shelf = () => {
-    const list = document.getElementById("hero-shelf");
-    if (!list) throw new Error("hero shelf not rendered");
+const carousel = () => {
+    const list = document.getElementById("hero-carousel");
+    if (!list) throw new Error("hero carousel not rendered");
     return list;
 };
 
-test("features the flagship first, then the rest of the shelf", async () => {
+test("features the flagship first, then the rest of the carousel", async () => {
     const reordered = [products[1]!, products[0]!, products[2]!];
     await renderIndex(swrvResponse(reordered));
 
-    const names = within(shelf())
+    const names = within(carousel())
         .getAllByRole("heading", { level: 2 })
         .map((heading) => heading.textContent?.trim());
     expect(names).toEqual([
@@ -49,7 +49,7 @@ test("features the flagship first, then the rest of the shelf", async () => {
 test("features the first product when the flagship is missing", async () => {
     await renderIndex(swrvResponse(products.slice(1)));
 
-    const first = within(shelf()).getAllByRole("heading", { level: 2 })[0];
+    const first = within(carousel()).getAllByRole("heading", { level: 2 })[0];
     expect(first).toHaveTextContent("Pebble Chromebook 14");
 });
 
@@ -83,44 +83,29 @@ test("compares the range sorted by price", async () => {
     ]);
 });
 
-test("scroll buttons move the shelf by most of its width", async () => {
+test("links every slide to its product page", async () => {
     await renderIndex(swrvResponse(products));
-    const list = shelf();
-    Object.defineProperty(list, "clientWidth", { value: 1000 });
-    const scrollBy = vi.fn();
-    list.scrollBy = scrollBy;
 
-    await fireEvent.click(
-        screen.getByRole("button", { name: "Scroll shelf right" }),
-    );
-    await fireEvent.click(
-        screen.getByRole("button", { name: "Scroll shelf left" }),
-    );
-
-    expect(scrollBy).toHaveBeenNthCalledWith(1, {
-        left: 800,
-        behavior: "smooth",
-    });
-    expect(scrollBy).toHaveBeenNthCalledWith(2, {
-        left: -800,
-        behavior: "smooth",
-    });
+    const hrefs = within(carousel())
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href"));
+    expect(hrefs).toEqual([
+        "/product/aurora-air-13",
+        "/product/pebble-chromebook-14",
+        "/product/kestrel-pro-14",
+    ]);
 });
 
 test("shows a loading state and hides data sections while products load", async () => {
     await renderIndex(swrvResponse<Product[]>(undefined), null);
 
-    expect(document.getElementById("hero-shelf")).toBeNull();
+    expect(document.getElementById("hero-carousel")).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByText("Shop by aisle")).toBeNull();
     expect(
         screen.getByRole("heading", { name: "How this demo works" }),
     ).toBeInTheDocument();
-
-    // Scrolling before the shelf exists is a no-op.
-    await fireEvent.click(
-        screen.getByRole("button", { name: "Scroll shelf right" }),
-    );
+    expect(screen.queryByRole("button", { name: "Next laptop" })).toBeNull();
 });
 
 test("shows an error when products fail to load", async () => {
@@ -131,9 +116,10 @@ test("shows an error when products fail to load", async () => {
     );
 });
 
-test("renders an empty shelf without range table for no products", async () => {
+test("renders no carousel or range table for no products", async () => {
     await renderIndex(swrvResponse<Product[]>([]));
 
-    expect(within(shelf()).queryAllByRole("listitem")).toHaveLength(0);
+    expect(document.getElementById("hero-carousel")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
 });
