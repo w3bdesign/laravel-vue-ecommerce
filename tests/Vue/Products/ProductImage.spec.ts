@@ -14,6 +14,17 @@ test("lazy-loads the given image", () => {
     expect(img).not.toHaveAttribute("fetchpriority");
 });
 
+test("covers its box by default and can contain the whole photo", async () => {
+    const { rerender } = render(ProductImage, {
+        props: { src: "/a.jpg", alt: "A" },
+    });
+    expect(screen.getByRole("img")).toHaveClass("object-cover");
+
+    await rerender({ src: "/a.jpg", alt: "A", fit: "contain" });
+    expect(screen.getByRole("img")).toHaveClass("object-contain");
+    expect(screen.getByRole("img")).not.toHaveClass("object-cover");
+});
+
 test("loads eagerly with high priority when eager", () => {
     render(ProductImage, { props: { src: "/a.jpg", alt: "A", eager: true } });
 

@@ -5,7 +5,10 @@
         :loading="eager ? 'eager' : 'lazy'"
         :fetchpriority="eager ? 'high' : undefined"
         decoding="async"
-        class="h-full w-full object-cover"
+        :class="[
+            'h-full w-full',
+            fit === 'contain' ? 'object-contain' : 'object-cover',
+        ]"
         @error="useFallback"
     />
 </template>
@@ -19,8 +22,9 @@ const props = withDefaults(
         src?: string | null;
         alt?: string;
         eager?: boolean;
+        fit?: "cover" | "contain";
     }>(),
-    { src: "", alt: "", eager: false },
+    { src: "", alt: "", eager: false, fit: "cover" },
 );
 
 const currentSrc = ref<string>(props.src || fallbackImage);

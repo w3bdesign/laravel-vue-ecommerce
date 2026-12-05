@@ -33,7 +33,10 @@ Numbers are tabular everywhere (set on `html`), so prices and specs line up in c
 
 ## Components
 
-- `ShelfTag`: photo, then rail, then the hanging tag (heading link, spec summary, price, category, Add To Cart). `featured` switches to a horizontal layout on sm+.
+- `ShelfTag`: photo, then rail, then the hanging tag (heading link, spec summary, price, category, Add To Cart). Listing pages only (`ShowAllProducts`). `featured` switches to a horizontal layout on sm+.
+- `ProductCarousel`: the home hero. One slide at a time on a scroll-snap track (`#hero-carousel`); every slide is the same size: fixed-height `ProductStage`, rail, then a fixed-height caption (h2 name, md price field, category strip). The featured `aurora-air-13` comes first; slides link to the product page. Prev/next wrap around, dots on sm+, an "n / N" counter on mobile, Left/Right keys on the focused track.
+- `ProductStage`: a fixed-size photo frame. The whole photo (`ProductImage fit="contain"`) sits over a blurred, cover-cropped copy of itself, so portrait and landscape shots fill the same box uncropped. Used by the carousel and the product page.
+- Product page (`SingleProduct`): chevron breadcrumb (Home › All laptops › Category › Name). Left 7/12: "Item no." line and a 4:3 `ProductStage`. Right 5/12: category chip (colour square, not a link), condensed h1, one-line spec summary, xl price field, a dashed "ticket" "Demo store" panel with true facts only (test card, server-side price check, max 10 per order), full-width Add To Cart, in-cart line. Then a 2px ink rule, "About this laptop" and the "Product data sheet" as a bordered `dl`. No reviews, stock or shipping.
 - `Price`: screen readers get the formatted string; the visual is an aria-hidden split number and symbol. Sizes sm/md/lg/xl.
 - `BaseButton` / `buttonClass(variant, size)`: variants primary (signal), secondary (ink), outline. Sizes sm/md/lg. Renders a `router-link` when `to` is set. Use `buttonClass` for non-button elements such as the FormKit submit, so button styling isn't copied.
 - `BasePageTitle`: the condensed h1 with a rule below, and an actions slot. It also sets the document title.
@@ -46,7 +49,8 @@ Numbers are tabular everywhere (set on `html`), so prices and specs line up in c
 
 ## Motion
 
-- **Signature:** the "In cart ×n" stamp (`animate-stamp`, 260ms, `ease-out-expo`, settles at -4°) re-plays on every quantity change. Tags swing at most 0.8° on hover or focus.
+- **Signature:** the "In cart ×n" stamp (`animate-stamp`, 260ms, `ease-out-expo`, settles at -4°) re-plays on every quantity change. `ShelfTag`s on listing pages swing at most 0.8° on hover or focus.
+- `ProductCarousel` never autoplays. Button, dot and key navigation scroll smoothly, or instantly (`behavior: 'auto'`) under reduced motion.
 - Everything else is colour and border transitions of 150ms or less.
 - `prefers-reduced-motion: reduce` turns all animation and transition durations down to 1ms.
 

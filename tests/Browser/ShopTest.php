@@ -39,20 +39,22 @@ class ShopTest extends DuskTestCase
         $this->assertEmpty($errors->all(), "Console errors:\n".$errors->implode("\n"));
     }
 
-    public function test_home_page_shelf_adds_to_cart(): void
+    public function test_home_carousel_opens_a_product(): void
     {
         $this->browse(function (Browser $browser) {
             $browser->visit('/')
-                ->script('window.localStorage.clear();');
-
-            $browser->refresh()
-                ->waitFor('#hero-shelf')
+                ->waitFor('#hero-carousel')
                 ->assertSee('Shop by aisle')
                 ->assertSee('Compare the range')
-                ->click('#hero-shelf li:first-child button')
-                ->waitForTextIn(self::CART_COUNT, '1')
-                ->assertPresent('#hero-shelf li:first-child [dusk=in-cart]')
-                ->screenshot('home');
+                ->click('[aria-label^="Show slide 2:"]')
+                ->waitFor('[aria-label^="Show slide 2:"][aria-current=true]')
+                ->click('[aria-label="Next laptop"]')
+                ->waitFor('[aria-label^="Show slide 3:"][aria-current=true]')
+                ->screenshot('home')
+                ->click('#hero-carousel > article:nth-child(3) a')
+                ->waitUntil("window.location.hash.startsWith('#/product/')")
+                ->waitFor('#spec-heading')
+                ->assertSee(self::ADD_TO_CART);
 
             $this->assertNoAppConsoleErrors($browser);
         });

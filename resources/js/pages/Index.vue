@@ -8,24 +8,6 @@
                 Laptops, priced at the shelf edge.
             </h1>
             <div class="flex items-center gap-2">
-                <button
-                    v-for="step in [-1, 1]"
-                    :key="step"
-                    type="button"
-                    class="hidden size-11 items-center justify-center rounded-tag border border-ink bg-tag hover:bg-price sm:inline-flex"
-                    :aria-label="
-                        step < 0 ? 'Scroll shelf left' : 'Scroll shelf right'
-                    "
-                    aria-controls="hero-shelf"
-                    @click="scrollShelf(step)"
-                >
-                    <ChevronLeft
-                        v-if="step < 0"
-                        :size="20"
-                        aria-hidden="true"
-                    />
-                    <ChevronRight v-else :size="20" aria-hidden="true" />
-                </button>
                 <base-button
                     to="/products"
                     variant="secondary"
@@ -45,40 +27,16 @@
             Error loading products
         </p>
 
-        <ul
-            v-else
-            id="hero-shelf"
-            ref="shelf"
-            class="mt-6 -mr-4 flex snap-x snap-mandatory overflow-x-auto pb-4 sm:-mr-6 [scrollbar-width:thin]"
-        >
-            <li
-                v-if="featured"
-                class="w-[86vw] shrink-0 snap-start sm:w-[40rem] lg:w-[46rem]"
-            >
-                <ShelfTag
-                    :product="featured"
-                    featured
-                    :heading-level="2"
-                    photo-class="h-[22vh] sm:h-[min(40vh,22rem)]"
-                />
-            </li>
-            <li
-                v-for="product in rest"
-                :key="product.id"
-                class="w-[70vw] shrink-0 snap-start sm:w-72"
-            >
-                <ShelfTag
-                    :product="product"
-                    :heading-level="2"
-                    photo-class="h-[22vh] sm:h-[min(40vh,22rem)]"
-                />
-            </li>
-        </ul>
+        <ProductCarousel
+            v-else-if="slides.length"
+            :products="slides"
+            class="mt-6"
+        />
         <base-button
             to="/products"
             variant="secondary"
             block
-            class="mt-2 sm:hidden!"
+            class="mt-4 sm:hidden!"
         >
             Browse all laptops <ArrowRight :size="18" aria-hidden="true" />
         </base-button>
@@ -169,11 +127,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useTemplateRef } from "vue";
-import { ArrowRight, ChevronLeft, ChevronRight } from "@lucide/vue";
+import { computed } from "vue";
+import { ArrowRight } from "@lucide/vue";
 import BaseButton from "../components/base/BaseButton.vue";
 import BaseLoadingSpinner from "../components/base/BaseLoadingSpinner.vue";
-import ShelfTag from "../components/Products/ShelfTag.vue";
+import ProductCarousel from "../components/Index/ProductCarousel.vue";
 import RangeTable from "../components/Index/RangeTable.vue";
 import { useCategories, useProducts } from "../composables/useApi";
 import { usePageTitle } from "../composables/usePageTitle";
@@ -190,20 +148,17 @@ const featured = computed(
         list.value.find((product) => product.slug === FEATURED_SLUG) ??
         list.value[0],
 );
-const rest = computed(() =>
-    list.value.filter((product) => product !== featured.value),
+const slides = computed(() =>
+    featured.value
+        ? [
+              featured.value,
+              ...list.value.filter((product) => product !== featured.value),
+          ]
+        : [],
 );
 const byPrice = computed(() =>
     [...list.value].sort((a, b) => a.price - b.price),
 );
-
-const shelf = useTemplateRef<HTMLElement>("shelf");
-const scrollShelf = (step: number) => {
-    shelf.value?.scrollBy({
-        left: step * shelf.value.clientWidth * 0.8,
-        behavior: "smooth",
-    });
-};
 
 const facts = [
     {

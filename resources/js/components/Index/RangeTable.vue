@@ -1,6 +1,6 @@
 <template>
     <section
-        class="overflow-x-auto border border-ink bg-tag"
+        class="relative overflow-x-auto border border-ink bg-tag"
         aria-labelledby="range-heading"
     >
         <table class="w-full min-w-[56rem] border-collapse text-left text-sm">
