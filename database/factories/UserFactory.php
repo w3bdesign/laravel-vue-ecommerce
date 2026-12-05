@@ -23,7 +23,8 @@ class UserFactory extends Factory
             'remember_token' => Str::random(10),
             'address' => fake()->streetAddress(),
             'city' => fake()->city(),
-            'state' => fake()->state(),
+            // state() comes from the en_US Address provider, so Faker's Generator stubs don't declare it.
+            'state' => fake()->format('state'),
             'zipcode' => fake()->postcode(),
         ];
     }

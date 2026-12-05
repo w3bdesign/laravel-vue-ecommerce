@@ -19,7 +19,7 @@ npm run dev            # Vite
 php artisan serve      # http://localhost:8000
 
 # Tests
-php artisan test                                  # PHPUnit Feature suite (in-memory SQLite)
+php artisan test                                  # PHPUnit Unit + Feature suites (in-memory SQLite)
 php artisan test --filter=CheckoutTest            # single class
 php artisan test --filter=test_order_is_placed    # single method
 npm test                                          # Vitest, tests/Vue/**/*.spec.ts
@@ -28,12 +28,14 @@ php artisan dusk       # browser tests; needs Chrome, `npm run build` and a runn
 
 # Lint / format
 vendor/bin/pint        # PHP (Laravel preset)
+composer phpstan       # PHPStan + Larastan at level max (phpstan.neon)
+composer phpmd         # PHPMD with phpmd.xml
 npm run type-check     # vue-tsc --build (strict; checks .ts, SFC scripts and templates)
 npm run format         # Prettier for resources/ and tests/Vue
 npm run build          # production build (CI also runs this)
 ```
 
-CI (`.circleci/config.yml`) runs `php artisan test` and `php artisan dusk` against a seeded SQLite database, plus `npm run type-check`, `npm test` and `npm run build`.
+CI (`.circleci/config.yml`) runs `php artisan test` and `php artisan dusk` against a seeded SQLite database, plus `npm run type-check`, `npm test` and `npm run build`. GitHub Actions (`.github/workflows/static-analysis.yml`) runs `composer phpstan` and `composer phpmd`.
 
 ## Architecture
 

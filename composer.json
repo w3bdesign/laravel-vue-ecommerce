@@ -17,11 +17,13 @@
     },
     "require-dev": {
         "fakerphp/faker": "^1.24",
+        "larastan/larastan": "^3.16",
         "laravel/dusk": "^8.9",
         "laravel/pint": "^1.32",
         "laravel/sail": "^1.71",
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.9",
+        "phpmd/phpmd": "^3.0",
         "phpunit/phpunit": "^13.0",
         "squizlabs/php_codesniffer": "^4.0.0"
     },
@@ -50,7 +52,9 @@
         ],
         "post-create-project-cmd": [
             "@php artisan key:generate --ansi"
-        ]
+        ],
+        "phpstan": "phpstan analyse --memory-limit=1G",
+        "phpmd": "phpmd analyze app config database routes --ruleset phpmd.xml"
     },
     "extra": {
         "laravel": {

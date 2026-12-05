@@ -16,8 +16,10 @@ use Illuminate\Foundation\Application;
 |
 */
 
+$basePath = $_ENV['APP_BASE_PATH'] ?? null;
+
 $app = new Application(
-    $_ENV['APP_BASE_PATH'] ?? dirname(__DIR__)
+    is_string($basePath) ? $basePath : dirname(__DIR__)
 );
 
 /*

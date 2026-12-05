@@ -1,0 +1,15 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: max
+    paths:
+        - app
+        - bootstrap/app.php
+        - config
+        - database
+        - routes
+
+    # Keep the pivot shape (object{pivot: OrderProduct}) on BelongsToMany results,
+    # so OrderResource can read typed pivot columns.
+    pivotTypesInCollections: true

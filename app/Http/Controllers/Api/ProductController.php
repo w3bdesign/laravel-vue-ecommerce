@@ -12,15 +12,15 @@ class ProductController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
-        $filters = $request->validate([
+        $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'category' => ['nullable', 'string', 'max:100'],
         ]);
 
         $products = Product::query()
             ->with('categories')
-            ->when(filled($filters['q'] ?? null), fn ($query) => $query->search($filters['q']))
-            ->when(filled($filters['category'] ?? null), fn ($query) => $query->inCategory($filters['category']))
+            ->when($request->filled('q'), fn ($query) => $query->search($request->string('q')->toString()))
+            ->when($request->filled('category'), fn ($query) => $query->inCategory($request->string('category')->toString()))
             ->get();
 
         return ProductResource::collection($products);
