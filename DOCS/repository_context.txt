@@ -483,10 +483,87 @@ class TrustProxies extends Middleware
 }
 ````
 
+## File: app/Http/Middleware/VerifyCsrfToken.php
+````php
+<?php
+namespace App\Http\Middleware;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery as Middleware;
+class VerifyCsrfToken extends Middleware
+{
+    /**
+     * The URIs that should be excluded from CSRF verification.
+     *
+     * @var array<int, string>
+     */
+    protected $except = [
+        //
+    ];
+}
+````
+
 ## File: bootstrap/cache/.gitignore
 ````
 *
 !.gitignore
+````
+
+## File: config/broadcasting.php
+````php
+<?php
+return [
+    /*
+    |--------------------------------------------------------------------------
+    | Default Broadcaster
+    |--------------------------------------------------------------------------
+    |
+    | This option controls the default broadcaster that will be used by the
+    | framework when an event needs to be broadcast. You may set this to
+    | any of the connections defined in the "connections" array below.
+    |
+    | Supported: "pusher", "ably", "redis", "log", "null"
+    |
+    */
+    'default' => env('BROADCAST_CONNECTION', env('BROADCAST_DRIVER', 'null')),
+    /*
+    |--------------------------------------------------------------------------
+    | Broadcast Connections
+    |--------------------------------------------------------------------------
+    |
+    | Here you may define all of the broadcast connections that will be used
+    | to broadcast events to other systems or over websockets. Samples of
+    | each available type of connection are provided inside this array.
+    |
+    */
+    'connections' => [
+        'pusher' => [
+            'driver' => 'pusher',
+            'key' => env('PUSHER_APP_KEY'),
+            'secret' => env('PUSHER_APP_SECRET'),
+            'app_id' => env('PUSHER_APP_ID'),
+            'options' => [
+                'cluster' => env('PUSHER_APP_CLUSTER'),
+                'useTLS' => true,
+            ],
+            'client_options' => [
+                // Guzzle client options: https://docs.guzzlephp.org/en/stable/request-options.html
+            ],
+        ],
+        'ably' => [
+            'driver' => 'ably',
+            'key' => env('ABLY_KEY'),
+        ],
+        'redis' => [
+            'driver' => 'redis',
+            'connection' => 'default',
+        ],
+        'log' => [
+            'driver' => 'log',
+        ],
+        'null' => [
+            'driver' => 'null',
+        ],
+    ],
+];
 ````
 
 ## File: config/filesystems.php
@@ -1390,6 +1467,125 @@ class CreateOrderProductTable extends Migration
         Schema::dropIfExists('order_product');
     }
 }
+````
+
+## File: database/migrations/2025_06_06_000004_add_meter_id_to_subscription_items_table.php
+````php
+<?php
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::table('subscription_items', function (Blueprint $table) {
+            $table->string('meter_id')->nullable()->after('stripe_price');
+        });
+    }
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::table('subscription_items', function (Blueprint $table) {
+            $table->dropColumn('meter_id');
+        });
+    }
+};
+````
+
+## File: database/migrations/2025_06_06_000005_add_meter_event_name_to_subscription_items_table.php
+````php
+<?php
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::table('subscription_items', function (Blueprint $table) {
+            $table->string('meter_event_name')->nullable()->after('quantity');
+        });
+    }
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::table('subscription_items', function (Blueprint $table) {
+            $table->dropColumn('meter_event_name');
+        });
+    }
+};
+````
+
+## File: database/migrations/2026_12_01_000001_rename_subscriptions_name_to_type.php
+````php
+<?php
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+return new class extends Migration
+{
+    /**
+     * Cashier 15+ stores the subscription "name" in a "type" column.
+     */
+    public function up(): void
+    {
+        if (Schema::hasColumn('subscriptions', 'name')) {
+            Schema::table('subscriptions', function (Blueprint $table) {
+                $table->renameColumn('name', 'type');
+            });
+        }
+    }
+    public function down(): void
+    {
+        if (Schema::hasColumn('subscriptions', 'type')) {
+            Schema::table('subscriptions', function (Blueprint $table) {
+                $table->renameColumn('type', 'name');
+            });
+        }
+    }
+};
+````
+
+## File: database/migrations/2026_12_01_000002_add_expires_at_to_personal_access_tokens_table.php
+````php
+<?php
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+return new class extends Migration
+{
+    /**
+     * Sanctum 4 reads and writes token expiry in "expires_at".
+     */
+    public function up(): void
+    {
+        if (! Schema::hasColumn('personal_access_tokens', 'expires_at')) {
+            Schema::table('personal_access_tokens', function (Blueprint $table) {
+                $table->timestamp('expires_at')->nullable()->index();
+            });
+        }
+    }
+    public function down(): void
+    {
+        if (Schema::hasColumn('personal_access_tokens', 'expires_at')) {
+            Schema::table('personal_access_tokens', function (Blueprint $table) {
+                $table->dropIndex(['expires_at']);
+                $table->dropColumn('expires_at');
+            });
+        }
+    }
+};
 ````
 
 ## File: database/seeders/OrderSeeder.php
@@ -3274,6 +3470,76 @@ abstract class Page extends BasePage
 ````
 *
 !.gitignore
+````
+
+## File: tests/Browser/ExampleTest.php
+````php
+<?php
+namespace Tests\Browser;
+use Laravel\Dusk\Browser;
+use Tests\DuskTestCase;
+class ExampleTest extends DuskTestCase
+{
+    /**
+     * A basic browser test example.
+     */
+    public function test_basic_example(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $browser->visit('/')
+                ->assertPathIs('/');
+        });
+    }
+}
+````
+
+## File: tests/DuskTestCase.php
+````php
+<?php
+namespace Tests;
+use Facebook\WebDriver\Chrome\ChromeOptions;
+use Facebook\WebDriver\Remote\DesiredCapabilities;
+use Facebook\WebDriver\Remote\RemoteWebDriver;
+use Illuminate\Support\Collection;
+use Laravel\Dusk\TestCase as BaseTestCase;
+use PHPUnit\Framework\Attributes\BeforeClass;
+abstract class DuskTestCase extends BaseTestCase
+{
+    use CreatesApplication;
+    /**
+     * Prepare for Dusk test execution.
+     */
+    #[BeforeClass]
+    public static function prepare(): void
+    {
+        if (! static::runningInSail()) {
+            static::startChromeDriver(['--port=9515']);
+        }
+    }
+    /**
+     * Create the RemoteWebDriver instance.
+     */
+    protected function driver(): RemoteWebDriver
+    {
+        $options = (new ChromeOptions)->addArguments(collect([
+            $this->shouldStartMaximized() ? '--start-maximized' : '--window-size=1920,1080',
+            '--disable-search-engine-choice-screen',
+            '--disable-smooth-scrolling',
+        ])->unless($this->hasHeadlessDisabled(), function (Collection $items) {
+            return $items->merge([
+                '--disable-gpu',
+                '--headless=new',
+                '--no-sandbox',
+            ]);
+        })->all());
+        return RemoteWebDriver::create(
+            $_ENV['DUSK_DRIVER_URL'] ?? env('DUSK_DRIVER_URL') ?? 'http://localhost:9515',
+            DesiredCapabilities::chrome()->setCapability(
+                ChromeOptions::CAPABILITY, $options
+            )
+        );
+    }
+}
 ````
 
 ## File: tests/TestCase.php
@@ -6222,20 +6488,89 @@ class TrustHosts extends Middleware
 }
 ````
 
-## File: app/Http/Middleware/VerifyCsrfToken.php
+## File: app/Http/Kernel.php
 ````php
 <?php
-namespace App\Http\Middleware;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery as Middleware;
-class VerifyCsrfToken extends Middleware
+namespace App\Http;
+use App\Http\Middleware\Authenticate;
+use App\Http\Middleware\EncryptCookies;
+use App\Http\Middleware\PreventRequestsDuringMaintenance;
+use App\Http\Middleware\RedirectIfAuthenticated;
+use App\Http\Middleware\TrimStrings;
+use App\Http\Middleware\TrustProxies;
+use App\Http\Middleware\VerifyCsrfToken;
+use Illuminate\Auth\Middleware\AuthenticateWithBasicAuth;
+use Illuminate\Auth\Middleware\Authorize;
+use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
+use Illuminate\Auth\Middleware\RequirePassword;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Foundation\Http\Kernel as HttpKernel;
+use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
+use Illuminate\Foundation\Http\Middleware\ValidatePostSize;
+use Illuminate\Http\Middleware\HandleCors;
+use Illuminate\Http\Middleware\SetCacheHeaders;
+use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Routing\Middleware\ValidateSignature;
+use Illuminate\Session\Middleware\AuthenticateSession;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
+class Kernel extends HttpKernel
 {
     /**
-     * The URIs that should be excluded from CSRF verification.
+     * The application's global HTTP middleware stack.
      *
-     * @var array<int, string>
+     * These middleware are run during every request to your application.
+     *
+     * @var array<int, class-string|string>
      */
-    protected $except = [
-        //
+    protected $middleware = [
+        // \App\Http\Middleware\TrustHosts::class,
+        TrustProxies::class,
+        HandleCors::class,
+        PreventRequestsDuringMaintenance::class,
+        ValidatePostSize::class,
+        TrimStrings::class,
+        ConvertEmptyStringsToNull::class,
+    ];
+    /**
+     * The application's route middleware groups.
+     *
+     * @var array<string, array<int, class-string|string>>
+     */
+    protected $middlewareGroups = [
+        'web' => [
+            EncryptCookies::class,
+            AddQueuedCookiesToResponse::class,
+            StartSession::class,
+            ShareErrorsFromSession::class,
+            VerifyCsrfToken::class,
+            SubstituteBindings::class,
+        ],
+        'api' => [
+            // \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
+            'throttle:api',
+            SubstituteBindings::class,
+        ],
+    ];
+    /**
+     * The application's route middleware.
+     *
+     * These middleware may be assigned to groups or used individually.
+     *
+     * @var array<string, class-string|string>
+     */
+    protected $middlewareAliases = [
+        'auth' => Authenticate::class,
+        'auth.basic' => AuthenticateWithBasicAuth::class,
+        'auth.session' => AuthenticateSession::class,
+        'cache.headers' => SetCacheHeaders::class,
+        'can' => Authorize::class,
+        'guest' => RedirectIfAuthenticated::class,
+        'password.confirm' => RequirePassword::class,
+        'signed' => ValidateSignature::class,
+        'throttle' => ThrottleRequests::class,
+        'verified' => EnsureEmailIsVerified::class,
     ];
 }
 ````
@@ -6389,6 +6724,172 @@ class RouteServiceProvider extends ServiceProvider
 }
 ````
 
+## File: config/app.php
+````php
+<?php
+use App\Providers\AppServiceProvider;
+use App\Providers\AuthServiceProvider;
+use App\Providers\EventServiceProvider;
+use App\Providers\RouteServiceProvider;
+use Illuminate\Support\Facades\Facade;
+use Illuminate\Support\ServiceProvider;
+return [
+    /*
+    |--------------------------------------------------------------------------
+    | Application Name
+    |--------------------------------------------------------------------------
+    |
+    | This value is the name of your application. This value is used when the
+    | framework needs to place the application's name in a notification or
+    | any other location as required by the application or its packages.
+    |
+    */
+    'name' => env('APP_NAME', 'Laravel'),
+    /*
+    |--------------------------------------------------------------------------
+    | Application Environment
+    |--------------------------------------------------------------------------
+    |
+    | This value determines the "environment" your application is currently
+    | running in. This may determine how you prefer to configure various
+    | services the application utilizes. Set this in your ".env" file.
+    |
+    */
+    'env' => env('APP_ENV', 'production'),
+    /*
+    |--------------------------------------------------------------------------
+    | Application Debug Mode
+    |--------------------------------------------------------------------------
+    |
+    | When your application is in debug mode, detailed error messages with
+    | stack traces will be shown on every error that occurs within your
+    | application. If disabled, a simple generic error page is shown.
+    |
+    */
+    'debug' => (bool) env('APP_DEBUG', false),
+    /*
+    |--------------------------------------------------------------------------
+    | Application URL
+    |--------------------------------------------------------------------------
+    |
+    | This URL is used by the console to properly generate URLs when using
+    | the Artisan command line tool. You should set this to the root of
+    | your application so that it is used when running Artisan tasks.
+    |
+    */
+    'url' => env('APP_URL', 'http://localhost'),
+    'asset_url' => env('ASSET_URL'),
+    /*
+    |--------------------------------------------------------------------------
+    | Application Timezone
+    |--------------------------------------------------------------------------
+    |
+    | Here you may specify the default timezone for your application, which
+    | will be used by the PHP date and date-time functions. We have gone
+    | ahead and set this to a sensible default for you out of the box.
+    |
+    */
+    'timezone' => 'UTC',
+    /*
+    |--------------------------------------------------------------------------
+    | Application Locale Configuration
+    |--------------------------------------------------------------------------
+    |
+    | The application locale determines the default locale that will be used
+    | by the translation service provider. You are free to set this value
+    | to any of the locales which will be supported by the application.
+    |
+    */
+    'locale' => 'en',
+    /*
+    |--------------------------------------------------------------------------
+    | Application Fallback Locale
+    |--------------------------------------------------------------------------
+    |
+    | The fallback locale determines the locale to use when the current one
+    | is not available. You may change the value to correspond to any of
+    | the language folders that are provided through your application.
+    |
+    */
+    'fallback_locale' => 'en',
+    /*
+    |--------------------------------------------------------------------------
+    | Faker Locale
+    |--------------------------------------------------------------------------
+    |
+    | This locale will be used by the Faker PHP library when generating fake
+    | data for your database seeds. For example, this will be used to get
+    | localized telephone numbers, street address information and more.
+    |
+    */
+    'faker_locale' => 'en_US',
+    /*
+    |--------------------------------------------------------------------------
+    | Encryption Key
+    |--------------------------------------------------------------------------
+    |
+    | This key is used by the Illuminate encrypter service and should be set
+    | to a random, 32 character string, otherwise these encrypted strings
+    | will not be safe. Please do this before deploying an application!
+    |
+    */
+    'key' => env('APP_KEY'),
+    'cipher' => 'AES-256-CBC',
+    /*
+    |--------------------------------------------------------------------------
+    | Maintenance Mode Driver
+    |--------------------------------------------------------------------------
+    |
+    | These configuration options determine the driver used to determine and
+    | manage Laravel's "maintenance mode" status. The "cache" driver will
+    | allow maintenance mode to be controlled across multiple machines.
+    |
+    | Supported drivers: "file", "cache"
+    |
+    */
+    'maintenance' => [
+        'driver' => 'file',
+        // 'store'  => 'redis',
+    ],
+    /*
+    |--------------------------------------------------------------------------
+    | Autoloaded Service Providers
+    |--------------------------------------------------------------------------
+    |
+    | The service providers listed here will be automatically loaded on the
+    | request to your application. Feel free to add your own services to
+    | this array to grant expanded functionality to your applications.
+    |
+    */
+    'providers' => ServiceProvider::defaultProviders()->merge([
+        /*
+         * Package Service Providers...
+         */
+        /*
+         * Application Service Providers...
+         */
+        AppServiceProvider::class,
+        AuthServiceProvider::class,
+        // App\Providers\BroadcastServiceProvider::class,
+        EventServiceProvider::class,
+        RouteServiceProvider::class,
+    ])->toArray(),
+    /*
+    |--------------------------------------------------------------------------
+    | Class Aliases
+    |--------------------------------------------------------------------------
+    |
+    | This array of class aliases will be registered when this application
+    | is started. However, feel free to register as many as you wish as
+    | the aliases are "lazy" loaded so they don't hinder performance.
+    |
+    */
+    'aliases' => Facade::defaultAliases()->merge([
+        // 'ExampleClass' => App\Example\ExampleClass::class,
+    ])->toArray(),
+];
+````
+
 ## File: config/auth.php
 ````php
 <?php
@@ -6492,62 +6993,109 @@ return [
 ];
 ````
 
-## File: config/broadcasting.php
+## File: config/cache.php
 ````php
 <?php
+use Illuminate\Support\Str;
 return [
     /*
     |--------------------------------------------------------------------------
-    | Default Broadcaster
+    | Default Cache Store
     |--------------------------------------------------------------------------
     |
-    | This option controls the default broadcaster that will be used by the
-    | framework when an event needs to be broadcast. You may set this to
-    | any of the connections defined in the "connections" array below.
-    |
-    | Supported: "pusher", "ably", "redis", "log", "null"
+    | This option controls the default cache connection that gets used while
+    | using this caching library. This connection is used when another is
+    | not explicitly specified when executing a given caching function.
     |
     */
-    'default' => env('BROADCAST_CONNECTION', env('BROADCAST_DRIVER', 'null')),
+    'default' => env('CACHE_STORE', env('CACHE_DRIVER', 'file')),
     /*
     |--------------------------------------------------------------------------
-    | Broadcast Connections
+    | Cache Stores
     |--------------------------------------------------------------------------
     |
-    | Here you may define all of the broadcast connections that will be used
-    | to broadcast events to other systems or over websockets. Samples of
-    | each available type of connection are provided inside this array.
+    | Here you may define all of the cache "stores" for your application as
+    | well as their drivers. You may even define multiple stores for the
+    | same cache driver to group types of items stored in your caches.
+    |
+    | Supported drivers: "apc", "array", "database", "file",
+    |         "memcached", "redis", "dynamodb", "octane", "null"
     |
     */
-    'connections' => [
-        'pusher' => [
-            'driver' => 'pusher',
-            'key' => env('PUSHER_APP_KEY'),
-            'secret' => env('PUSHER_APP_SECRET'),
-            'app_id' => env('PUSHER_APP_ID'),
-            'options' => [
-                'cluster' => env('PUSHER_APP_CLUSTER'),
-                'useTLS' => true,
-            ],
-            'client_options' => [
-                // Guzzle client options: https://docs.guzzlephp.org/en/stable/request-options.html
-            ],
+    'stores' => [
+        'apc' => [
+            'driver' => 'apc',
         ],
-        'ably' => [
-            'driver' => 'ably',
-            'key' => env('ABLY_KEY'),
+        'array' => [
+            'driver' => 'array',
+            'serialize' => false,
+        ],
+        'database' => [
+            'driver' => 'database',
+            'table' => 'cache',
+            'connection' => null,
+            'lock_connection' => null,
+        ],
+        'file' => [
+            'driver' => 'file',
+            'path' => storage_path('framework/cache/data'),
+        ],
+        'memcached' => [
+            'driver' => 'memcached',
+            'persistent_id' => env('MEMCACHED_PERSISTENT_ID'),
+            'sasl' => [
+                env('MEMCACHED_USERNAME'),
+                env('MEMCACHED_PASSWORD'),
+            ],
+            'options' => [
+                // Memcached::OPT_CONNECT_TIMEOUT => 2000,
+            ],
+            'servers' => [
+                [
+                    'host' => env('MEMCACHED_HOST', '127.0.0.1'),
+                    'port' => env('MEMCACHED_PORT', 11211),
+                    'weight' => 100,
+                ],
+            ],
         ],
         'redis' => [
             'driver' => 'redis',
-            'connection' => 'default',
+            'connection' => 'cache',
+            'lock_connection' => 'default',
         ],
-        'log' => [
-            'driver' => 'log',
+        'dynamodb' => [
+            'driver' => 'dynamodb',
+            'key' => env('AWS_ACCESS_KEY_ID'),
+            'secret' => env('AWS_SECRET_ACCESS_KEY'),
+            'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
+            'table' => env('DYNAMODB_CACHE_TABLE', 'cache'),
+            'endpoint' => env('DYNAMODB_ENDPOINT'),
         ],
-        'null' => [
-            'driver' => 'null',
+        'octane' => [
+            'driver' => 'octane',
         ],
     ],
+    /*
+    |--------------------------------------------------------------------------
+    | Cache Key Prefix
+    |--------------------------------------------------------------------------
+    |
+    | When utilizing the APC, database, memcached, Redis, or DynamoDB cache
+    | stores there might be other applications using the same cache. For
+    | that reason, you may prefix every cache key to avoid collisions.
+    |
+    */
+    'prefix' => env('CACHE_PREFIX', Str::slug((string) env('APP_NAME', 'laravel'), '_').'_cache_'),
+    /*
+    |--------------------------------------------------------------------------
+    | Serializable Classes
+    |--------------------------------------------------------------------------
+    |
+    | Classes that may be unserialized from cached values. Set to false to
+    | disallow unserializing objects (Laravel 13 default hardening).
+    |
+    */
+    'serializable_classes' => false,
 ];
 ````
 
@@ -6754,125 +7302,6 @@ return [
 ];
 ````
 
-## File: database/migrations/2025_06_06_000004_add_meter_id_to_subscription_items_table.php
-````php
-<?php
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
-return new class extends Migration
-{
-    /**
-     * Run the migrations.
-     */
-    public function up(): void
-    {
-        Schema::table('subscription_items', function (Blueprint $table) {
-            $table->string('meter_id')->nullable()->after('stripe_price');
-        });
-    }
-    /**
-     * Reverse the migrations.
-     */
-    public function down(): void
-    {
-        Schema::table('subscription_items', function (Blueprint $table) {
-            $table->dropColumn('meter_id');
-        });
-    }
-};
-````
-
-## File: database/migrations/2025_06_06_000005_add_meter_event_name_to_subscription_items_table.php
-````php
-<?php
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
-return new class extends Migration
-{
-    /**
-     * Run the migrations.
-     */
-    public function up(): void
-    {
-        Schema::table('subscription_items', function (Blueprint $table) {
-            $table->string('meter_event_name')->nullable()->after('quantity');
-        });
-    }
-    /**
-     * Reverse the migrations.
-     */
-    public function down(): void
-    {
-        Schema::table('subscription_items', function (Blueprint $table) {
-            $table->dropColumn('meter_event_name');
-        });
-    }
-};
-````
-
-## File: database/migrations/2026_12_01_000001_rename_subscriptions_name_to_type.php
-````php
-<?php
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
-return new class extends Migration
-{
-    /**
-     * Cashier 15+ stores the subscription "name" in a "type" column.
-     */
-    public function up(): void
-    {
-        if (Schema::hasColumn('subscriptions', 'name')) {
-            Schema::table('subscriptions', function (Blueprint $table) {
-                $table->renameColumn('name', 'type');
-            });
-        }
-    }
-    public function down(): void
-    {
-        if (Schema::hasColumn('subscriptions', 'type')) {
-            Schema::table('subscriptions', function (Blueprint $table) {
-                $table->renameColumn('type', 'name');
-            });
-        }
-    }
-};
-````
-
-## File: database/migrations/2026_12_01_000002_add_expires_at_to_personal_access_tokens_table.php
-````php
-<?php
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
-return new class extends Migration
-{
-    /**
-     * Sanctum 4 reads and writes token expiry in "expires_at".
-     */
-    public function up(): void
-    {
-        if (! Schema::hasColumn('personal_access_tokens', 'expires_at')) {
-            Schema::table('personal_access_tokens', function (Blueprint $table) {
-                $table->timestamp('expires_at')->nullable()->index();
-            });
-        }
-    }
-    public function down(): void
-    {
-        if (Schema::hasColumn('personal_access_tokens', 'expires_at')) {
-            Schema::table('personal_access_tokens', function (Blueprint $table) {
-                $table->dropIndex(['expires_at']);
-                $table->dropColumn('expires_at');
-            });
-        }
-    }
-};
-````
-
 ## File: database/migrations/2026_12_01_000003_add_specs_unit_price_and_transaction_index.php
 ````php
 <?php
@@ -6933,6 +7362,178 @@ Demo product photos in `public/images/products/`. All images are from Pexels, us
 ## File: public/favicon.svg
 ````xml
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 40"><path d="M3 4h26v28l-13 6-13-6z" fill="#e2231a"/><circle cx="16" cy="11" r="3" fill="#1d1f21"/><path d="M8 21h16M8 26h10" stroke="#fff" stroke-width="2.5" stroke-linecap="square"/></svg>
+````
+
+## File: resources/css/app.css
+````css
+@import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+@source not "../../DOCS";
+@source not "../../public";
+/*
+ * Hyllekant: the shelf edge of a Nordic electronics store.
+ * Shelf-white ground, white tags, anthracite price rails, yellow price fields,
+ * signal red reserved for the mark and the primary action.
+ */
+@theme {
+    --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+    --color-shelf: #f3f4f2;
+    --color-shelf-deep: #e6e8e4;
+    --color-tag: #ffffff;
+    --color-ink: #141516;
+    --color-ink-soft: #4a4d50;
+    --color-ink-faint: #6b6f73;
+    --color-rule: #d5d8d3;
+    --color-rail: #1d1f21;
+    --color-rail-edge: #3a3d40;
+    --color-price: #ffe600;
+    --color-price-deep: #f2d500;
+    --color-signal: #e2231a;
+    --color-signal-deep: #b8170f;
+    --color-ok: #1d7a46;
+    --color-line-ultrabooks: #2f7dd1;
+    --color-line-creator: #8a4fd8;
+    --color-line-gaming: #1f9d55;
+    --color-line-business: #0f6f78;
+    --color-line-everyday: #e8780c;
+    --radius-tag: 2px;
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --animate-stamp: stamp 260ms var(--ease-out-expo);
+    @keyframes stamp {
+        from {
+            transform: scale(1.35) rotate(-8deg);
+            opacity: 0;
+        }
+        to {
+            transform: scale(1) rotate(-4deg);
+            opacity: 1;
+        }
+    }
+}
+@layer base {
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: var(--color-rule);
+    }
+    html {
+        background: var(--color-shelf);
+        color: var(--color-ink);
+        font-family: var(--font-sans);
+        font-variant-numeric: tabular-nums;
+        -webkit-tap-highlight-color: transparent;
+        scrollbar-color: var(--color-rail-edge) var(--color-shelf-deep);
+        text-rendering: optimizeLegibility;
+    }
+    ::selection {
+        background: var(--color-price);
+        color: var(--color-ink);
+    }
+    :focus-visible {
+        outline: 3px solid var(--color-ink);
+        outline-offset: 3px;
+        border-radius: var(--radius-tag);
+    }
+    .on-rail :focus-visible,
+    .on-rail:focus-visible {
+        outline-color: var(--color-price);
+    }
+    input,
+    textarea {
+        caret-color: var(--color-signal);
+    }
+    a {
+        text-underline-offset: 0.2em;
+        text-decoration-thickness: 1px;
+    }
+    h1,
+    h2,
+    h3 {
+        text-wrap: balance;
+    }
+    button:not(:disabled),
+    [role="button"]:not(:disabled) {
+        cursor: pointer;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after {
+            animation-duration: 1ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 1ms !important;
+            scroll-behavior: auto !important;
+        }
+    }
+}
+/* Condensed and expanded voices of the one Archivo family. */
+@utility font-condensed {
+    font-stretch: 78%;
+    word-spacing: 0.06em;
+}
+@utility font-expanded {
+    font-stretch: 118%;
+}
+/* The anthracite price rail tags hang from. */
+@utility rail {
+    background: var(--color-rail);
+    box-shadow:
+        inset 0 1px 0 var(--color-rail-edge),
+        0 2px 3px rgb(20 21 22 / 0.18);
+}
+/* FormKit, styled from the shelf palette instead of a stock theme. */
+@layer components {
+    .formkit-outer {
+        margin-bottom: 1.25rem;
+    }
+    .formkit-label {
+        display: block;
+        margin-bottom: 0.375rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--color-ink);
+    }
+    .formkit-input:not([type="submit"]) {
+        width: 100%;
+        border: 1px solid var(--color-ink-faint);
+        border-radius: var(--radius-tag);
+        background: var(--color-tag);
+        padding: 0.7rem 0.85rem;
+        font-size: 1rem;
+        color: var(--color-ink);
+        transition:
+            border-color 150ms ease,
+            box-shadow 150ms ease;
+    }
+    .formkit-input:not([type="submit"])::placeholder {
+        color: var(--color-ink-faint);
+    }
+    .formkit-input:not([type="submit"]):focus {
+        outline: none;
+        border-color: var(--color-ink);
+        box-shadow: 0 0 0 2px var(--color-ink);
+    }
+    [data-invalid] .formkit-input:not([type="submit"]) {
+        border-color: var(--color-signal);
+    }
+    .formkit-messages {
+        margin-top: 0.375rem;
+        list-style: none;
+        padding: 0;
+    }
+    .formkit-message {
+        font-size: 0.8125rem;
+        font-weight: 500;
+        color: var(--color-signal-deep);
+    }
+    .formkit-help {
+        margin-top: 0.25rem;
+        font-size: 0.8125rem;
+        color: var(--color-ink-soft);
+    }
+}
 ````
 
 ## File: resources/js/components/base/buttonClasses.ts
@@ -7500,23 +8101,46 @@ use Illuminate\Support\Facades\Route;
 Route::view('/', 'welcome');
 ````
 
-## File: tests/Browser/ExampleTest.php
+## File: tests/Feature/ApiTest.php
 ````php
 <?php
-namespace Tests\Browser;
-use Laravel\Dusk\Browser;
-use Tests\DuskTestCase;
-class ExampleTest extends DuskTestCase
+namespace Tests\Feature;
+use App\Models\Product;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+class ApiTest extends TestCase
 {
-    /**
-     * A basic browser test example.
-     */
-    public function test_basic_example(): void
+    use RefreshDatabase;
+    public function test_single_product_is_returned_by_slug(): void
     {
-        $this->browse(function (Browser $browser) {
-            $browser->visit('/')
-                ->assertPathIs('/');
-        });
+        $product = Product::factory()->create();
+        $this->getJson("/api/product/{$product->slug}")
+            ->assertOk()
+            ->assertJsonPath('id', $product->id)
+            ->assertJsonPath('slug', $product->slug);
+    }
+    public function test_unknown_product_returns_404(): void
+    {
+        $this->getJson('/api/product/does-not-exist')->assertNotFound();
+    }
+    public function test_products_can_be_searched(): void
+    {
+        $match = Product::factory()->create(['name' => 'Zebra Striped Mug']);
+        Product::factory()->create(['name' => 'Plain Cup', 'description' => 'Nothing special']);
+        $this->getJson('/api/products?q=Zebra')
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.id', $match->id);
+    }
+    public function test_purchase_validates_input(): void
+    {
+        $this->postJson('/api/purchase', [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'firstName', 'lastName', 'email', 'address', 'city', 'state', 'zipcode',
+                'payment_method_id', 'cart',
+            ])
+            ->assertJsonMissingValidationErrors(['amount']);
     }
 }
 ````
@@ -7561,6 +8185,21 @@ class CategoryApiTest extends TestCase
     public function test_unknown_category_returns_404(): void
     {
         $this->getJson('/api/categories/does-not-exist')->assertNotFound();
+    }
+}
+````
+
+## File: tests/Feature/ExampleTest.php
+````php
+<?php
+namespace Tests\Feature;
+use Tests\TestCase;
+class ExampleTest extends TestCase
+{
+    public function test_the_home_page_renders(): void
+    {
+        $this->withoutVite();
+        $this->get('/')->assertOk();
     }
 }
 ````
@@ -9599,53 +10238,80 @@ trait CreatesApplication
 }
 ````
 
-## File: tests/DuskTestCase.php
-````php
-<?php
-namespace Tests;
-use Facebook\WebDriver\Chrome\ChromeOptions;
-use Facebook\WebDriver\Remote\DesiredCapabilities;
-use Facebook\WebDriver\Remote\RemoteWebDriver;
-use Illuminate\Support\Collection;
-use Laravel\Dusk\TestCase as BaseTestCase;
-use PHPUnit\Framework\Attributes\BeforeClass;
-abstract class DuskTestCase extends BaseTestCase
-{
-    use CreatesApplication;
-    /**
-     * Prepare for Dusk test execution.
-     */
-    #[BeforeClass]
-    public static function prepare(): void
-    {
-        if (! static::runningInSail()) {
-            static::startChromeDriver(['--port=9515']);
-        }
-    }
-    /**
-     * Create the RemoteWebDriver instance.
-     */
-    protected function driver(): RemoteWebDriver
-    {
-        $options = (new ChromeOptions)->addArguments(collect([
-            $this->shouldStartMaximized() ? '--start-maximized' : '--window-size=1920,1080',
-            '--disable-search-engine-choice-screen',
-            '--disable-smooth-scrolling',
-        ])->unless($this->hasHeadlessDisabled(), function (Collection $items) {
-            return $items->merge([
-                '--disable-gpu',
-                '--headless=new',
-                '--no-sandbox',
-            ]);
-        })->all());
-        return RemoteWebDriver::create(
-            $_ENV['DUSK_DRIVER_URL'] ?? env('DUSK_DRIVER_URL') ?? 'http://localhost:9515',
-            DesiredCapabilities::chrome()->setCapability(
-                ChromeOptions::CAPABILITY, $options
-            )
-        );
-    }
-}
+## File: .env.example
+````
+APP_NAME=Laravel
+APP_ENV=local
+APP_KEY=
+APP_DEBUG=true
+APP_URL=http://127.0.0.1:8000
+# Comma-separated list of origins allowed to call /api (defaults to APP_URL)
+# CORS_ALLOWED_ORIGINS=http://127.0.0.1:8000,http://localhost:5173
+
+LOG_CHANNEL=stack
+LOG_DEPRECATIONS_CHANNEL=null
+LOG_LEVEL=debug
+
+DB_CONNECTION=sqlite
+# DB_HOST=127.0.0.1
+# DB_PORT=3306
+# DB_DATABASE=laravel
+# DB_USERNAME=root
+# DB_PASSWORD=
+
+BROADCAST_CONNECTION=log
+CACHE_STORE=file
+FILESYSTEM_DISK=local
+QUEUE_CONNECTION=sync
+SESSION_DRIVER=file
+SESSION_LIFETIME=120
+
+MEMCACHED_HOST=127.0.0.1
+
+REDIS_HOST=127.0.0.1
+REDIS_PASSWORD=null
+REDIS_PORT=6379
+
+MAIL_MAILER=smtp
+MAIL_HOST=mailhog
+MAIL_PORT=1025
+MAIL_USERNAME=null
+MAIL_PASSWORD=null
+MAIL_ENCRYPTION=null
+MAIL_FROM_ADDRESS="hello@example.com"
+MAIL_FROM_NAME="${APP_NAME}"
+
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+AWS_DEFAULT_REGION=us-east-1
+AWS_BUCKET=
+AWS_USE_PATH_STYLE_ENDPOINT=false
+
+PUSHER_APP_ID=
+PUSHER_APP_KEY=
+PUSHER_APP_SECRET=
+PUSHER_APP_CLUSTER=mt1
+
+VITE_PUSHER_APP_KEY="${PUSHER_APP_KEY}"
+VITE_PUSHER_APP_CLUSTER="${PUSHER_APP_CLUSTER}"
+
+STRIPE_KEY="changeme"
+STRIPE_SECRET="changeme"
+STRIPE_WEBHOOK_SECRET="changeme"
+
+VITE_STRIPE_KEY="${STRIPE_KEY}"
+
+CASHIER_CURRENCY=NOK
+CASHIER_CURRENCY_LOCALE=nb-NO
+
+VITE_CASHIER_CURRENCY_LOCALE="${CASHIER_CURRENCY_LOCALE}"
+VITE_CASHIER_CURRENCY="${CASHIER_CURRENCY}"
+
+PLACEHOLDER_SMALL_IMAGE_URL="changeme"
+PLACEHOLDER_LARGE_IMAGE_URL="changeme"
+
+VITE_PLACEHOLDER_SMALL_IMAGE_URL="${PLACEHOLDER_SMALL_IMAGE_URL}"
+VITE_PLACEHOLDER_LARGE_IMAGE_URL="${PLACEHOLDER_LARGE_IMAGE_URL}"
 ````
 
 ## File: phpmd.xml
@@ -10329,93 +10995,6 @@ class ProductResource extends JsonResource
 }
 ````
 
-## File: app/Http/Kernel.php
-````php
-<?php
-namespace App\Http;
-use App\Http\Middleware\Authenticate;
-use App\Http\Middleware\EncryptCookies;
-use App\Http\Middleware\PreventRequestsDuringMaintenance;
-use App\Http\Middleware\RedirectIfAuthenticated;
-use App\Http\Middleware\TrimStrings;
-use App\Http\Middleware\TrustProxies;
-use App\Http\Middleware\VerifyCsrfToken;
-use Illuminate\Auth\Middleware\AuthenticateWithBasicAuth;
-use Illuminate\Auth\Middleware\Authorize;
-use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
-use Illuminate\Auth\Middleware\RequirePassword;
-use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
-use Illuminate\Foundation\Http\Kernel as HttpKernel;
-use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
-use Illuminate\Foundation\Http\Middleware\ValidatePostSize;
-use Illuminate\Http\Middleware\HandleCors;
-use Illuminate\Http\Middleware\SetCacheHeaders;
-use Illuminate\Routing\Middleware\SubstituteBindings;
-use Illuminate\Routing\Middleware\ThrottleRequests;
-use Illuminate\Routing\Middleware\ValidateSignature;
-use Illuminate\Session\Middleware\AuthenticateSession;
-use Illuminate\Session\Middleware\StartSession;
-use Illuminate\View\Middleware\ShareErrorsFromSession;
-class Kernel extends HttpKernel
-{
-    /**
-     * The application's global HTTP middleware stack.
-     *
-     * These middleware are run during every request to your application.
-     *
-     * @var array<int, class-string|string>
-     */
-    protected $middleware = [
-        // \App\Http\Middleware\TrustHosts::class,
-        TrustProxies::class,
-        HandleCors::class,
-        PreventRequestsDuringMaintenance::class,
-        ValidatePostSize::class,
-        TrimStrings::class,
-        ConvertEmptyStringsToNull::class,
-    ];
-    /**
-     * The application's route middleware groups.
-     *
-     * @var array<string, array<int, class-string|string>>
-     */
-    protected $middlewareGroups = [
-        'web' => [
-            EncryptCookies::class,
-            AddQueuedCookiesToResponse::class,
-            StartSession::class,
-            ShareErrorsFromSession::class,
-            VerifyCsrfToken::class,
-            SubstituteBindings::class,
-        ],
-        'api' => [
-            // \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
-            'throttle:api',
-            SubstituteBindings::class,
-        ],
-    ];
-    /**
-     * The application's route middleware.
-     *
-     * These middleware may be assigned to groups or used individually.
-     *
-     * @var array<string, class-string|string>
-     */
-    protected $middlewareAliases = [
-        'auth' => Authenticate::class,
-        'auth.basic' => AuthenticateWithBasicAuth::class,
-        'auth.session' => AuthenticateSession::class,
-        'cache.headers' => SetCacheHeaders::class,
-        'can' => Authorize::class,
-        'guest' => RedirectIfAuthenticated::class,
-        'password.confirm' => RequirePassword::class,
-        'signed' => ValidateSignature::class,
-        'throttle' => ThrottleRequests::class,
-        'verified' => EnsureEmailIsVerified::class,
-    ];
-}
-````
-
 ## File: app/Models/Category.php
 ````php
 <?php
@@ -10564,6 +11143,61 @@ class Product extends Model
 }
 ````
 
+## File: app/Models/User.php
+````php
+<?php
+namespace App\Models;
+use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Laravel\Cashier\Billable;
+class User extends Authenticatable
+{
+    /** @use HasFactory<UserFactory> */
+    use Billable, HasFactory, Notifiable;
+    /**
+     * Stripe columns are deliberately excluded; Cashier manages them.
+     *
+     * @var list<string>
+     */
+    protected $fillable = [
+        'name',
+        'email',
+        'password',
+        'address',
+        'city',
+        'state',
+        'zipcode',
+    ];
+    /**
+     * @var list<string>
+     */
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+        ];
+    }
+    /**
+     * @return HasMany<Order, $this>
+     */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+}
+````
+
 ## File: bootstrap/app.php
 ````php
 <?php
@@ -10620,275 +11254,67 @@ $app->singleton(
 return $app;
 ````
 
-## File: config/app.php
+## File: config/sanctum.php
 ````php
 <?php
-use App\Providers\AppServiceProvider;
-use App\Providers\AuthServiceProvider;
-use App\Providers\EventServiceProvider;
-use App\Providers\RouteServiceProvider;
-use Illuminate\Support\Facades\Facade;
-use Illuminate\Support\ServiceProvider;
+use App\Http\Middleware\EncryptCookies;
+use App\Http\Middleware\VerifyCsrfToken;
+use Laravel\Sanctum\Http\Middleware\AuthenticateSession;
+use Laravel\Sanctum\Sanctum;
 return [
     /*
     |--------------------------------------------------------------------------
-    | Application Name
+    | Stateful Domains
     |--------------------------------------------------------------------------
     |
-    | This value is the name of your application. This value is used when the
-    | framework needs to place the application's name in a notification or
-    | any other location as required by the application or its packages.
+    | Requests from the following domains / hosts will receive stateful API
+    | authentication cookies. Typically, these should include your local
+    | and production domains which access your API via a frontend SPA.
     |
     */
-    'name' => env('APP_NAME', 'Laravel'),
+    'stateful' => explode(',', (string) env('SANCTUM_STATEFUL_DOMAINS', sprintf(
+        '%s%s',
+        'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
+        Sanctum::currentApplicationUrlWithPort()
+    ))),
     /*
     |--------------------------------------------------------------------------
-    | Application Environment
+    | Sanctum Guards
     |--------------------------------------------------------------------------
     |
-    | This value determines the "environment" your application is currently
-    | running in. This may determine how you prefer to configure various
-    | services the application utilizes. Set this in your ".env" file.
+    | This array contains the authentication guards that will be checked when
+    | Sanctum is trying to authenticate a request. If none of these guards
+    | are able to authenticate the request, Sanctum will use the bearer
+    | token that's present on an incoming request for authentication.
     |
     */
-    'env' => env('APP_ENV', 'production'),
+    'guard' => ['web'],
     /*
     |--------------------------------------------------------------------------
-    | Application Debug Mode
+    | Expiration Minutes
     |--------------------------------------------------------------------------
     |
-    | When your application is in debug mode, detailed error messages with
-    | stack traces will be shown on every error that occurs within your
-    | application. If disabled, a simple generic error page is shown.
+    | This value controls the number of minutes until an issued token will be
+    | considered expired. If this value is null, personal access tokens do
+    | not expire. This won't tweak the lifetime of first-party sessions.
     |
     */
-    'debug' => (bool) env('APP_DEBUG', false),
+    'expiration' => null,
     /*
     |--------------------------------------------------------------------------
-    | Application URL
+    | Sanctum Middleware
     |--------------------------------------------------------------------------
     |
-    | This URL is used by the console to properly generate URLs when using
-    | the Artisan command line tool. You should set this to the root of
-    | your application so that it is used when running Artisan tasks.
+    | When authenticating your first-party SPA with Sanctum you may need to
+    | customize some of the middleware Sanctum uses while processing the
+    | request. You may change the middleware listed below as required.
     |
     */
-    'url' => env('APP_URL', 'http://localhost'),
-    'asset_url' => env('ASSET_URL'),
-    /*
-    |--------------------------------------------------------------------------
-    | Application Timezone
-    |--------------------------------------------------------------------------
-    |
-    | Here you may specify the default timezone for your application, which
-    | will be used by the PHP date and date-time functions. We have gone
-    | ahead and set this to a sensible default for you out of the box.
-    |
-    */
-    'timezone' => 'UTC',
-    /*
-    |--------------------------------------------------------------------------
-    | Application Locale Configuration
-    |--------------------------------------------------------------------------
-    |
-    | The application locale determines the default locale that will be used
-    | by the translation service provider. You are free to set this value
-    | to any of the locales which will be supported by the application.
-    |
-    */
-    'locale' => 'en',
-    /*
-    |--------------------------------------------------------------------------
-    | Application Fallback Locale
-    |--------------------------------------------------------------------------
-    |
-    | The fallback locale determines the locale to use when the current one
-    | is not available. You may change the value to correspond to any of
-    | the language folders that are provided through your application.
-    |
-    */
-    'fallback_locale' => 'en',
-    /*
-    |--------------------------------------------------------------------------
-    | Faker Locale
-    |--------------------------------------------------------------------------
-    |
-    | This locale will be used by the Faker PHP library when generating fake
-    | data for your database seeds. For example, this will be used to get
-    | localized telephone numbers, street address information and more.
-    |
-    */
-    'faker_locale' => 'en_US',
-    /*
-    |--------------------------------------------------------------------------
-    | Encryption Key
-    |--------------------------------------------------------------------------
-    |
-    | This key is used by the Illuminate encrypter service and should be set
-    | to a random, 32 character string, otherwise these encrypted strings
-    | will not be safe. Please do this before deploying an application!
-    |
-    */
-    'key' => env('APP_KEY'),
-    'cipher' => 'AES-256-CBC',
-    /*
-    |--------------------------------------------------------------------------
-    | Maintenance Mode Driver
-    |--------------------------------------------------------------------------
-    |
-    | These configuration options determine the driver used to determine and
-    | manage Laravel's "maintenance mode" status. The "cache" driver will
-    | allow maintenance mode to be controlled across multiple machines.
-    |
-    | Supported drivers: "file", "cache"
-    |
-    */
-    'maintenance' => [
-        'driver' => 'file',
-        // 'store'  => 'redis',
+    'middleware' => [
+        'authenticate_session' => AuthenticateSession::class,
+        'encrypt_cookies' => EncryptCookies::class,
+        'validate_csrf_token' => VerifyCsrfToken::class,
     ],
-    /*
-    |--------------------------------------------------------------------------
-    | Autoloaded Service Providers
-    |--------------------------------------------------------------------------
-    |
-    | The service providers listed here will be automatically loaded on the
-    | request to your application. Feel free to add your own services to
-    | this array to grant expanded functionality to your applications.
-    |
-    */
-    'providers' => ServiceProvider::defaultProviders()->merge([
-        /*
-         * Package Service Providers...
-         */
-        /*
-         * Application Service Providers...
-         */
-        AppServiceProvider::class,
-        AuthServiceProvider::class,
-        // App\Providers\BroadcastServiceProvider::class,
-        EventServiceProvider::class,
-        RouteServiceProvider::class,
-    ])->toArray(),
-    /*
-    |--------------------------------------------------------------------------
-    | Class Aliases
-    |--------------------------------------------------------------------------
-    |
-    | This array of class aliases will be registered when this application
-    | is started. However, feel free to register as many as you wish as
-    | the aliases are "lazy" loaded so they don't hinder performance.
-    |
-    */
-    'aliases' => Facade::defaultAliases()->merge([
-        // 'ExampleClass' => App\Example\ExampleClass::class,
-    ])->toArray(),
-];
-````
-
-## File: config/cache.php
-````php
-<?php
-use Illuminate\Support\Str;
-return [
-    /*
-    |--------------------------------------------------------------------------
-    | Default Cache Store
-    |--------------------------------------------------------------------------
-    |
-    | This option controls the default cache connection that gets used while
-    | using this caching library. This connection is used when another is
-    | not explicitly specified when executing a given caching function.
-    |
-    */
-    'default' => env('CACHE_STORE', env('CACHE_DRIVER', 'file')),
-    /*
-    |--------------------------------------------------------------------------
-    | Cache Stores
-    |--------------------------------------------------------------------------
-    |
-    | Here you may define all of the cache "stores" for your application as
-    | well as their drivers. You may even define multiple stores for the
-    | same cache driver to group types of items stored in your caches.
-    |
-    | Supported drivers: "apc", "array", "database", "file",
-    |         "memcached", "redis", "dynamodb", "octane", "null"
-    |
-    */
-    'stores' => [
-        'apc' => [
-            'driver' => 'apc',
-        ],
-        'array' => [
-            'driver' => 'array',
-            'serialize' => false,
-        ],
-        'database' => [
-            'driver' => 'database',
-            'table' => 'cache',
-            'connection' => null,
-            'lock_connection' => null,
-        ],
-        'file' => [
-            'driver' => 'file',
-            'path' => storage_path('framework/cache/data'),
-        ],
-        'memcached' => [
-            'driver' => 'memcached',
-            'persistent_id' => env('MEMCACHED_PERSISTENT_ID'),
-            'sasl' => [
-                env('MEMCACHED_USERNAME'),
-                env('MEMCACHED_PASSWORD'),
-            ],
-            'options' => [
-                // Memcached::OPT_CONNECT_TIMEOUT => 2000,
-            ],
-            'servers' => [
-                [
-                    'host' => env('MEMCACHED_HOST', '127.0.0.1'),
-                    'port' => env('MEMCACHED_PORT', 11211),
-                    'weight' => 100,
-                ],
-            ],
-        ],
-        'redis' => [
-            'driver' => 'redis',
-            'connection' => 'cache',
-            'lock_connection' => 'default',
-        ],
-        'dynamodb' => [
-            'driver' => 'dynamodb',
-            'key' => env('AWS_ACCESS_KEY_ID'),
-            'secret' => env('AWS_SECRET_ACCESS_KEY'),
-            'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
-            'table' => env('DYNAMODB_CACHE_TABLE', 'cache'),
-            'endpoint' => env('DYNAMODB_ENDPOINT'),
-        ],
-        'octane' => [
-            'driver' => 'octane',
-        ],
-    ],
-    /*
-    |--------------------------------------------------------------------------
-    | Cache Key Prefix
-    |--------------------------------------------------------------------------
-    |
-    | When utilizing the APC, database, memcached, Redis, or DynamoDB cache
-    | stores there might be other applications using the same cache. For
-    | that reason, you may prefix every cache key to avoid collisions.
-    |
-    */
-    'prefix' => env('CACHE_PREFIX', Str::slug((string) env('APP_NAME', 'laravel'), '_').'_cache_'),
-    /*
-    |--------------------------------------------------------------------------
-    | Serializable Classes
-    |--------------------------------------------------------------------------
-    |
-    | Classes that may be unserialized from cached values. Set to false to
-    | disallow unserializing objects (Laravel 13 default hardening).
-    |
-    */
-    'serializable_classes' => false,
 ];
 ````
 
@@ -11330,176 +11756,39 @@ class ProductSeeder extends Seeder
 }
 ````
 
-## File: resources/css/app.css
-````css
-@import "tailwindcss";
-@import "@fontsource-variable/archivo/wdth.css";
-@source not "../../DOCS";
-@source not "../../public";
-/*
- * Hyllekant: the shelf edge of a Nordic electronics store.
- * Shelf-white ground, white tags, anthracite price rails, yellow price fields,
- * signal red reserved for the mark and the primary action.
- */
-@theme {
-    --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
-    --color-shelf: #f3f4f2;
-    --color-shelf-deep: #e6e8e4;
-    --color-tag: #ffffff;
-    --color-ink: #141516;
-    --color-ink-soft: #4a4d50;
-    --color-ink-faint: #6b6f73;
-    --color-rule: #d5d8d3;
-    --color-rail: #1d1f21;
-    --color-rail-edge: #3a3d40;
-    --color-price: #ffe600;
-    --color-price-deep: #f2d500;
-    --color-signal: #e2231a;
-    --color-signal-deep: #b8170f;
-    --color-ok: #1d7a46;
-    --color-line-ultrabooks: #2f7dd1;
-    --color-line-creator: #8a4fd8;
-    --color-line-gaming: #1f9d55;
-    --color-line-business: #0f6f78;
-    --color-line-everyday: #e8780c;
-    --radius-tag: 2px;
-    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-    --animate-stamp: stamp 260ms var(--ease-out-expo);
-    @keyframes stamp {
-        from {
-            transform: scale(1.35) rotate(-8deg);
-            opacity: 0;
-        }
-        to {
-            transform: scale(1) rotate(-4deg);
-            opacity: 1;
-        }
-    }
-}
-@layer base {
-    *,
-    ::after,
-    ::before,
-    ::backdrop,
-    ::file-selector-button {
-        border-color: var(--color-rule);
-    }
-    html {
-        background: var(--color-shelf);
-        color: var(--color-ink);
-        font-family: var(--font-sans);
-        font-variant-numeric: tabular-nums;
-        -webkit-tap-highlight-color: transparent;
-        scrollbar-color: var(--color-rail-edge) var(--color-shelf-deep);
-        text-rendering: optimizeLegibility;
-    }
-    ::selection {
-        background: var(--color-price);
-        color: var(--color-ink);
-    }
-    :focus-visible {
-        outline: 3px solid var(--color-ink);
-        outline-offset: 3px;
-        border-radius: var(--radius-tag);
-    }
-    .on-rail :focus-visible,
-    .on-rail:focus-visible {
-        outline-color: var(--color-price);
-    }
-    input,
-    textarea {
-        caret-color: var(--color-signal);
-    }
-    a {
-        text-underline-offset: 0.2em;
-        text-decoration-thickness: 1px;
-    }
-    h1,
-    h2,
-    h3 {
-        text-wrap: balance;
-    }
-    button:not(:disabled),
-    [role="button"]:not(:disabled) {
-        cursor: pointer;
-    }
-    @media (prefers-reduced-motion: reduce) {
-        *,
-        ::before,
-        ::after {
-            animation-duration: 1ms !important;
-            animation-iteration-count: 1 !important;
-            transition-duration: 1ms !important;
-            scroll-behavior: auto !important;
-        }
-    }
-}
-/* Condensed and expanded voices of the one Archivo family. */
-@utility font-condensed {
-    font-stretch: 78%;
-    word-spacing: 0.06em;
-}
-@utility font-expanded {
-    font-stretch: 118%;
-}
-/* The anthracite price rail tags hang from. */
-@utility rail {
-    background: var(--color-rail);
-    box-shadow:
-        inset 0 1px 0 var(--color-rail-edge),
-        0 2px 3px rgb(20 21 22 / 0.18);
-}
-/* FormKit, styled from the shelf palette instead of a stock theme. */
-@layer components {
-    .formkit-outer {
-        margin-bottom: 1.25rem;
-    }
-    .formkit-label {
-        display: block;
-        margin-bottom: 0.375rem;
-        font-size: 0.875rem;
-        font-weight: 600;
-        color: var(--color-ink);
-    }
-    .formkit-input:not([type="submit"]) {
-        width: 100%;
-        border: 1px solid var(--color-ink-faint);
-        border-radius: var(--radius-tag);
-        background: var(--color-tag);
-        padding: 0.7rem 0.85rem;
-        font-size: 1rem;
-        color: var(--color-ink);
-        transition:
-            border-color 150ms ease,
-            box-shadow 150ms ease;
-    }
-    .formkit-input:not([type="submit"])::placeholder {
-        color: var(--color-ink-faint);
-    }
-    .formkit-input:not([type="submit"]):focus {
-        outline: none;
-        border-color: var(--color-ink);
-        box-shadow: 0 0 0 2px var(--color-ink);
-    }
-    [data-invalid] .formkit-input:not([type="submit"]) {
-        border-color: var(--color-signal);
-    }
-    .formkit-messages {
-        margin-top: 0.375rem;
-        list-style: none;
-        padding: 0;
-    }
-    .formkit-message {
-        font-size: 0.8125rem;
-        font-weight: 500;
-        color: var(--color-signal-deep);
-    }
-    .formkit-help {
-        margin-top: 0.25rem;
-        font-size: 0.8125rem;
-        color: var(--color-ink-soft);
-    }
-}
+## File: resources/js/components/base/BaseButton.vue
+````vue
+<template>
+    <component
+        :is="to ? 'router-link' : 'button'"
+        :to="to"
+        :type="to ? undefined : type"
+        :class="[buttonClass(variant, size), block && 'w-full']"
+    >
+        <slot />
+    </component>
+</template>
+<script setup lang="ts">
+import type { RouteLocationRaw } from "vue-router";
+import {
+    buttonClass,
+    type ButtonSize,
+    type ButtonVariant,
+} from "./buttonClasses";
+const {
+    variant = "primary",
+    size = "md",
+    type = "button",
+    to = null,
+    block = false,
+} = defineProps<{
+    variant?: ButtonVariant;
+    size?: ButtonSize;
+    type?: "button" | "submit" | "reset";
+    to?: RouteLocationRaw | null;
+    block?: boolean;
+}>();
+</script>
 ````
 
 ## File: resources/js/components/base/BasePageTitle.vue
@@ -11523,6 +11812,347 @@ class ProductSeeder extends Seeder
 import { usePageTitle } from "../../composables/usePageTitle";
 const props = defineProps<{ title: string }>();
 usePageTitle(() => props.title);
+</script>
+````
+
+## File: resources/js/components/Checkout/CustomerDetails.vue
+````vue
+<template>
+    <dl class="grid gap-x-6 gap-y-3 text-[0.95rem] sm:grid-cols-2">
+        <div v-for="row in rows" :key="row.label">
+            <dt class="text-sm text-ink-soft">{{ row.label }}</dt>
+            <dd class="font-medium break-words">{{ row.value }}</dd>
+        </div>
+    </dl>
+</template>
+<script setup lang="ts">
+import { computed } from "vue";
+import { useCart } from "../../store/useCart";
+const store = useCart();
+const rows = computed(() => {
+    const { firstName, lastName, address, zipcode, city, state, email } =
+        store.getCustomerDetails;
+    return [
+        { label: "Name", value: `${firstName} ${lastName}` },
+        { label: "Email", value: email },
+        { label: "Address", value: address },
+        { label: "Postcode and city", value: `${zipcode} ${city}` },
+        { label: "County / state", value: state },
+    ];
+});
+</script>
+````
+
+## File: resources/js/components/Checkout/OrderCheckout.vue
+````vue
+<template>
+    <div
+        v-if="!quantity"
+        class="mx-auto max-w-xl border border-rule bg-tag p-8 text-center"
+    >
+        <h2 class="text-2xl font-bold">Cart is currently empty</h2>
+        <p class="mt-2 text-ink-soft">
+            Add a laptop from the shelf to start a test order.
+        </p>
+        <base-button to="/products" variant="secondary" class="mt-6"
+            >Browse laptops</base-button
+        >
+    </div>
+    <div v-else class="grid gap-8 lg:grid-cols-12 lg:items-start">
+        <div class="space-y-6 lg:col-span-7">
+            <section
+                aria-labelledby="details-heading"
+                class="border border-rule bg-tag p-5 sm:p-6"
+            >
+                <div class="mb-5 flex items-center justify-between gap-4">
+                    <h2
+                        id="details-heading"
+                        class="flex items-center gap-3 font-expanded text-lg font-black"
+                    >
+                        <span :class="stepBadge(hasDetails)" aria-hidden="true">
+                            <Check v-if="hasDetails" :size="16" />
+                            <template v-else>1</template>
+                        </span>
+                        Your details
+                    </h2>
+                    <base-button
+                        v-if="hasDetails"
+                        variant="outline"
+                        size="sm"
+                        @click="store.clearCustomer()"
+                        >Edit</base-button
+                    >
+                </div>
+                <CustomerDetails v-if="hasDetails" />
+                <OrderForm v-else />
+            </section>
+            <section
+                aria-labelledby="payment-heading"
+                class="border bg-tag p-5 sm:p-6"
+                :class="hasDetails ? 'border-ink' : 'border-rule'"
+            >
+                <h2
+                    id="payment-heading"
+                    class="mb-5 flex items-center gap-3 font-expanded text-lg font-black"
+                >
+                    <span :class="stepBadge(false)" aria-hidden="true">2</span>
+                    Stripe payment
+                </h2>
+                <p v-if="!hasDetails" class="text-ink-soft">
+                    Save your details to unlock payment.
+                </p>
+                <div v-show="hasDetails" class="space-y-4">
+                    <FakeVisaDetails />
+                    <div>
+                        <span
+                            id="card-label"
+                            class="mb-1.5 block text-sm font-semibold"
+                            >Card</span
+                        >
+                        <div
+                            id="card-element"
+                            ref="cardElement"
+                            aria-labelledby="card-label"
+                            class="rounded-tag border border-ink-faint bg-tag px-3.5 py-3.5 transition-shadow [&.StripeElement--focus]:border-ink [&.StripeElement--focus]:shadow-[0_0_0_2px_var(--color-ink)] [&.StripeElement--invalid]:border-signal"
+                        />
+                    </div>
+                    <p
+                        v-if="orderError"
+                        role="alert"
+                        class="border border-signal bg-signal/5 px-4 py-3 text-sm font-medium text-signal-deep"
+                    >
+                        {{ orderError }}
+                    </p>
+                    <base-button
+                        size="lg"
+                        block
+                        :disabled="processing"
+                        @click="checkout"
+                    >
+                        <LoaderCircle
+                            v-if="processing"
+                            :size="18"
+                            class="animate-spin"
+                            aria-hidden="true"
+                        />
+                        {{
+                            processing
+                                ? "Processing payment…"
+                                : `Submit order · ${formatPrice(total)}`
+                        }}
+                    </base-button>
+                </div>
+            </section>
+        </div>
+        <div class="order-first lg:order-none lg:sticky lg:top-6 lg:col-span-5">
+            <CartSummary />
+        </div>
+    </div>
+</template>
+<script setup lang="ts">
+import { computed, onMounted, ref, useTemplateRef } from "vue";
+import { storeToRefs } from "pinia";
+import { useRouter } from "vue-router";
+import {
+    loadStripe,
+    type Stripe,
+    type StripeCardElement,
+} from "@stripe/stripe-js";
+import axios, { type AxiosError } from "axios";
+import { Check, LoaderCircle } from "@lucide/vue";
+import BaseButton from "../base/BaseButton.vue";
+import CartSummary from "./CartSummary.vue";
+import CustomerDetails from "./CustomerDetails.vue";
+import FakeVisaDetails from "./FakeVisaDetails.vue";
+import OrderForm from "./OrderForm.vue";
+import { useCart } from "../../store/useCart";
+import { formatPrice } from "../../utils/functions";
+import type { Order } from "../../types/api";
+const store = useCart();
+const router = useRouter();
+const {
+    getCartQuantity: quantity,
+    getCartTotal: total,
+    getCustomerDetails: customer,
+} = storeToRefs(store);
+const hasDetails = computed(() => Boolean(customer.value.firstName));
+const processing = ref(false);
+const orderError = ref("");
+const cardElement = useTemplateRef<HTMLElement>("cardElement");
+let stripe: Stripe | null = null;
+let card: StripeCardElement | undefined;
+const stepBadge = (done: boolean) =>
+    [
+        "grid size-7 place-content-center font-condensed text-base font-black",
+        done ? "bg-ok text-white" : "bg-ink text-white",
+    ].join(" ");
+onMounted(async () => {
+    if (!cardElement.value) {
+        return;
+    }
+    stripe = await loadStripe(import.meta.env.VITE_STRIPE_KEY);
+    if (!stripe) {
+        return;
+    }
+    card = stripe.elements().create("card", {
+        style: {
+            base: {
+                color: "#141516",
+                fontFamily: "system-ui, sans-serif",
+                fontSize: "16px",
+                "::placeholder": { color: "#6b6f73" },
+            },
+            invalid: { color: "#b8170f" },
+        },
+    });
+    card.mount(cardElement.value);
+});
+const errorMessage = (error: AxiosError<{ message?: string }>) =>
+    error.response?.status === 422
+        ? "Some order details were rejected. Check your details and cart, then try again."
+        : (error.response?.data?.message ??
+          "The payment could not be completed. Please try again.");
+const checkout = async () => {
+    const { firstName, lastName, address, zipcode, city, state, email } =
+        customer.value;
+    processing.value = true;
+    orderError.value = "";
+    try {
+        if (!stripe || !card) {
+            throw new Error(
+                "The payment form is still loading. Please try again.",
+            );
+        }
+        const { paymentMethod, error } = await stripe.createPaymentMethod({
+            type: "card",
+            card,
+            billing_details: {
+                name: `${firstName} ${lastName}`,
+                email,
+                address: { line1: address, city, state, postal_code: zipcode },
+            },
+        });
+        if (error || !paymentMethod?.id) {
+            throw new Error(
+                error?.message ?? "Check the card details and try again.",
+            );
+        }
+        const { data } = await axios.post<Order>("/api/purchase", {
+            ...customer.value,
+            cart: store.orderLines,
+            payment_method_id: paymentMethod.id,
+        });
+        store.saveOrder(data);
+        store.clearCart();
+        store.clearCustomer();
+        router.push("/success");
+    } catch (error) {
+        if (axios.isAxiosError<{ message?: string }>(error) && error.response) {
+            orderError.value = errorMessage(error);
+        } else {
+            orderError.value =
+                error instanceof Error
+                    ? error.message
+                    : "The payment could not be completed. Please try again.";
+        }
+    } finally {
+        processing.value = false;
+    }
+};
+</script>
+````
+
+## File: resources/js/components/Checkout/OrderForm.vue
+````vue
+<template>
+    <form-kit
+        type="form"
+        :actions="false"
+        :value="initialValues"
+        :incomplete-message="false"
+        @submit="store.saveCustomerDetails"
+    >
+        <div class="grid gap-x-4 sm:grid-cols-2">
+            <form-kit
+                v-for="field in fields"
+                :key="field.name"
+                type="text"
+                v-bind="field"
+                :outer-class="field.wide ? 'sm:col-span-2' : ''"
+                validation-visibility="blur"
+            />
+        </div>
+        <form-kit
+            type="submit"
+            label="Save details"
+            :input-class="buttonClass('secondary', 'lg')"
+        />
+    </form-kit>
+</template>
+<script setup lang="ts">
+import { useCart } from "../../store/useCart";
+import { buttonClass } from "../base/buttonClasses";
+import type { Customer } from "../../types/cart";
+const store = useCart();
+const initialValues = { ...store.getCustomerDetails };
+interface Field {
+    name: keyof Customer;
+    label: string;
+    autocomplete: string;
+    validation: string;
+    type?: "text" | "email";
+    inputmode?: string;
+    help?: string;
+    wide?: boolean;
+}
+const fields: Field[] = [
+    {
+        name: "firstName",
+        label: "First name",
+        autocomplete: "given-name",
+        validation: "required|length:1,100",
+    },
+    {
+        name: "lastName",
+        label: "Last name",
+        autocomplete: "family-name",
+        validation: "required|length:1,100",
+    },
+    {
+        name: "address",
+        label: "Street address",
+        autocomplete: "street-address",
+        validation: "required|length:3,255",
+        wide: true,
+    },
+    {
+        name: "zipcode",
+        label: "Postcode",
+        autocomplete: "postal-code",
+        inputmode: "numeric",
+        validation: "required|length:3,20",
+    },
+    {
+        name: "city",
+        label: "City",
+        autocomplete: "address-level2",
+        validation: "required|length:2,255",
+    },
+    {
+        name: "state",
+        label: "County / state",
+        autocomplete: "address-level1",
+        validation: "required|length:2,255",
+    },
+    {
+        name: "email",
+        label: "Email",
+        type: "email",
+        autocomplete: "email",
+        validation: "required|email",
+        help: "Used for the order receipt.",
+    },
+];
 </script>
 ````
 
@@ -12370,48 +13000,27 @@ export const formatPriceParts = (amount: number | string): PriceParts => {
 export default formatPrice;
 ````
 
-## File: tests/Feature/ApiTest.php
+## File: resources/views/welcome.blade.php
 ````php
-<?php
-namespace Tests\Feature;
-use App\Models\Product;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
-class ApiTest extends TestCase
-{
-    use RefreshDatabase;
-    public function test_single_product_is_returned_by_slug(): void
-    {
-        $product = Product::factory()->create();
-        $this->getJson("/api/product/{$product->slug}")
-            ->assertOk()
-            ->assertJsonPath('id', $product->id)
-            ->assertJsonPath('slug', $product->slug);
-    }
-    public function test_unknown_product_returns_404(): void
-    {
-        $this->getJson('/api/product/does-not-exist')->assertNotFound();
-    }
-    public function test_products_can_be_searched(): void
-    {
-        $match = Product::factory()->create(['name' => 'Zebra Striped Mug']);
-        Product::factory()->create(['name' => 'Plain Cup', 'description' => 'Nothing special']);
-        $this->getJson('/api/products?q=Zebra')
-            ->assertOk()
-            ->assertJsonCount(1)
-            ->assertJsonPath('0.id', $match->id);
-    }
-    public function test_purchase_validates_input(): void
-    {
-        $this->postJson('/api/purchase', [])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors([
-                'firstName', 'lastName', 'email', 'address', 'city', 'state', 'zipcode',
-                'payment_method_id', 'cart',
-            ])
-            ->assertJsonMissingValidationErrors(['amount']);
-    }
-}
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Hyllekant is a demo laptop store built with Laravel 13, Vue 3 and Stripe test payments.">
+    <meta name="theme-color" content="#1d1f21">
+    <title>Hyllekant · Laptop demo store</title>
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    @vite(['resources/css/app.css', 'resources/js/app.ts'])
+</head>
+<body class="antialiased">
+    <div id="app"></div>
+    <noscript>
+        <p style="padding:2rem;font-family:system-ui,sans-serif">Hyllekant needs JavaScript to show the shop.</p>
+    </noscript>
+</body>
+</html>
 ````
 
 ## File: tests/Feature/CheckoutTest.php
@@ -12640,21 +13249,6 @@ class CheckoutTest extends TestCase
             'payment_method_id' => 'pm_card_visa',
             'cart' => $cart,
         ];
-    }
-}
-````
-
-## File: tests/Feature/ExampleTest.php
-````php
-<?php
-namespace Tests\Feature;
-use Tests\TestCase;
-class ExampleTest extends TestCase
-{
-    public function test_the_home_page_renders(): void
-    {
-        $this->withoutVite();
-        $this->get('/')->assertOk();
     }
 }
 ````
@@ -13333,82 +13927,6 @@ test("follows src changes, falling back on an empty src", async () => {
 });
 ````
 
-## File: .env.example
-````
-APP_NAME=Laravel
-APP_ENV=local
-APP_KEY=
-APP_DEBUG=true
-APP_URL=http://127.0.0.1:8000
-# Comma-separated list of origins allowed to call /api (defaults to APP_URL)
-# CORS_ALLOWED_ORIGINS=http://127.0.0.1:8000,http://localhost:5173
-
-LOG_CHANNEL=stack
-LOG_DEPRECATIONS_CHANNEL=null
-LOG_LEVEL=debug
-
-DB_CONNECTION=sqlite
-# DB_HOST=127.0.0.1
-# DB_PORT=3306
-# DB_DATABASE=laravel
-# DB_USERNAME=root
-# DB_PASSWORD=
-
-BROADCAST_CONNECTION=log
-CACHE_STORE=file
-FILESYSTEM_DISK=local
-QUEUE_CONNECTION=sync
-SESSION_DRIVER=file
-SESSION_LIFETIME=120
-
-MEMCACHED_HOST=127.0.0.1
-
-REDIS_HOST=127.0.0.1
-REDIS_PASSWORD=null
-REDIS_PORT=6379
-
-MAIL_MAILER=smtp
-MAIL_HOST=mailhog
-MAIL_PORT=1025
-MAIL_USERNAME=null
-MAIL_PASSWORD=null
-MAIL_ENCRYPTION=null
-MAIL_FROM_ADDRESS="hello@example.com"
-MAIL_FROM_NAME="${APP_NAME}"
-
-AWS_ACCESS_KEY_ID=
-AWS_SECRET_ACCESS_KEY=
-AWS_DEFAULT_REGION=us-east-1
-AWS_BUCKET=
-AWS_USE_PATH_STYLE_ENDPOINT=false
-
-PUSHER_APP_ID=
-PUSHER_APP_KEY=
-PUSHER_APP_SECRET=
-PUSHER_APP_CLUSTER=mt1
-
-VITE_PUSHER_APP_KEY="${PUSHER_APP_KEY}"
-VITE_PUSHER_APP_CLUSTER="${PUSHER_APP_CLUSTER}"
-
-STRIPE_KEY="changeme"
-STRIPE_SECRET="changeme"
-STRIPE_WEBHOOK_SECRET="changeme"
-
-VITE_STRIPE_KEY="${STRIPE_KEY}"
-
-CASHIER_CURRENCY=NOK
-CASHIER_CURRENCY_LOCALE=nb-NO
-
-VITE_CASHIER_CURRENCY_LOCALE="${CASHIER_CURRENCY_LOCALE}"
-VITE_CASHIER_CURRENCY="${CASHIER_CURRENCY}"
-
-PLACEHOLDER_SMALL_IMAGE_URL="changeme"
-PLACEHOLDER_LARGE_IMAGE_URL="changeme"
-
-VITE_PLACEHOLDER_SMALL_IMAGE_URL="${PLACEHOLDER_SMALL_IMAGE_URL}"
-VITE_PLACEHOLDER_LARGE_IMAGE_URL="${PLACEHOLDER_LARGE_IMAGE_URL}"
-````
-
 ## File: DESIGN.md
 ````markdown
 # Design: Hyllekant
@@ -13477,6 +13995,42 @@ Numbers are tabular everywhere (set on `html`), so prices and specs line up in c
 - Demo honesty is permanent: a yellow strip under the header and the footer copy both say "fictional laptops, test payments only".
 ````
 
+## File: phpunit.xml
+````xml
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="./vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+>
+    <testsuites>
+        <testsuite name="Unit">
+            <directory suffix="Test.php">./tests/Unit</directory>
+        </testsuite>
+        <testsuite name="Feature">
+            <directory suffix="Test.php">./tests/Feature</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>app</directory>
+        </include>
+    </source>
+    <php>
+        <env name="APP_ENV" value="testing"/>
+        <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="BROADCAST_CONNECTION" value="null"/>
+        <env name="CACHE_STORE" value="array"/>
+        <env name="DB_CONNECTION" value="sqlite"/>
+        <env name="DB_DATABASE" value=":memory:"/>
+        <env name="MAIL_MAILER" value="array"/>
+        <env name="QUEUE_CONNECTION" value="sync"/>
+        <env name="SESSION_DRIVER" value="array"/>
+        <env name="TELESCOPE_ENABLED" value="false"/>
+    </php>
+</phpunit>
+````
+
 ## File: vitest.config.ts
 ````typescript
 import { fileURLToPath, URL } from "node:url";
@@ -13512,6 +14066,84 @@ export default defineConfig({
         },
     },
 });
+````
+
+## File: .circleci/config.yml
+````yaml
+version: 2.1
+orbs:
+  browser-tools: circleci/browser-tools@2.4.3
+jobs:
+  dusk:
+    docker:
+      - image: cimg/php:8.6-browsers
+    working_directory: ~/laravel
+    steps:
+      - checkout
+      - browser-tools/install_chrome
+      - restore_cache:
+          keys:
+            - composer-v2-{{ checksum "composer.lock" }}
+            - composer-v2-
+      - run: composer install -n --prefer-dist
+      - save_cache:
+          key: composer-v2-{{ checksum "composer.lock" }}
+          paths:
+            - vendor
+      - restore_cache:
+          keys:
+            - node-v2-{{ checksum "package-lock.json" }}
+            - node-v2-
+      - run: npm ci
+      - save_cache:
+          key: node-v2-{{ checksum "package-lock.json" }}
+          paths:
+            - node_modules
+      - run:
+          name: Prepare environment
+          command: |
+            cp .env.example .env
+            php artisan key:generate
+            touch database/database.sqlite
+            php artisan migrate --seed --force
+      - run: npm run build
+      - run: php artisan dusk:chrome-driver --detect
+      - run:
+          name: Serve Application
+          background: true
+          command: php artisan serve
+      - run: php artisan test
+      - run: php artisan dusk
+      - store_artifacts:
+          path: ./tests/Browser/console
+          destination: console
+      - store_artifacts:
+          path: ./tests/Browser/screenshots
+          destination: screenshots
+    resource_class: large
+  vue-tests:
+    docker:
+      - image: cimg/node:26.14.0
+    working_directory: ~/laravel
+    steps:
+      - checkout
+      - restore_cache:
+          keys:
+            - node-v2-{{ checksum "package-lock.json" }}
+            - node-v2-
+      - run: npm ci
+      - save_cache:
+          key: node-v2-{{ checksum "package-lock.json" }}
+          paths:
+            - node_modules
+      - run: npm test
+      - run: npm run build
+workflows:
+  version: 2
+  build-and-test:
+    jobs:
+      - dusk
+      - vue-tests
 ````
 
 ## File: .github/workflows/repomix.yml
@@ -13639,813 +14271,6 @@ class OrderController extends Controller
         return response()->json(['message' => $message], 402);
     }
 }
-````
-
-## File: app/Models/User.php
-````php
-<?php
-namespace App\Models;
-use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
-use Laravel\Cashier\Billable;
-class User extends Authenticatable
-{
-    /** @use HasFactory<UserFactory> */
-    use Billable, HasFactory, Notifiable;
-    /**
-     * Stripe columns are deliberately excluded; Cashier manages them.
-     *
-     * @var list<string>
-     */
-    protected $fillable = [
-        'name',
-        'email',
-        'password',
-        'address',
-        'city',
-        'state',
-        'zipcode',
-    ];
-    /**
-     * @var list<string>
-     */
-    protected $hidden = [
-        'password',
-        'remember_token',
-    ];
-    /**
-     * @return array<string, string>
-     */
-    protected function casts(): array
-    {
-        return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
-        ];
-    }
-    /**
-     * @return HasMany<Order, $this>
-     */
-    public function orders(): HasMany
-    {
-        return $this->hasMany(Order::class);
-    }
-}
-````
-
-## File: config/sanctum.php
-````php
-<?php
-use App\Http\Middleware\EncryptCookies;
-use App\Http\Middleware\VerifyCsrfToken;
-use Laravel\Sanctum\Http\Middleware\AuthenticateSession;
-use Laravel\Sanctum\Sanctum;
-return [
-    /*
-    |--------------------------------------------------------------------------
-    | Stateful Domains
-    |--------------------------------------------------------------------------
-    |
-    | Requests from the following domains / hosts will receive stateful API
-    | authentication cookies. Typically, these should include your local
-    | and production domains which access your API via a frontend SPA.
-    |
-    */
-    'stateful' => explode(',', (string) env('SANCTUM_STATEFUL_DOMAINS', sprintf(
-        '%s%s',
-        'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
-        Sanctum::currentApplicationUrlWithPort()
-    ))),
-    /*
-    |--------------------------------------------------------------------------
-    | Sanctum Guards
-    |--------------------------------------------------------------------------
-    |
-    | This array contains the authentication guards that will be checked when
-    | Sanctum is trying to authenticate a request. If none of these guards
-    | are able to authenticate the request, Sanctum will use the bearer
-    | token that's present on an incoming request for authentication.
-    |
-    */
-    'guard' => ['web'],
-    /*
-    |--------------------------------------------------------------------------
-    | Expiration Minutes
-    |--------------------------------------------------------------------------
-    |
-    | This value controls the number of minutes until an issued token will be
-    | considered expired. If this value is null, personal access tokens do
-    | not expire. This won't tweak the lifetime of first-party sessions.
-    |
-    */
-    'expiration' => null,
-    /*
-    |--------------------------------------------------------------------------
-    | Sanctum Middleware
-    |--------------------------------------------------------------------------
-    |
-    | When authenticating your first-party SPA with Sanctum you may need to
-    | customize some of the middleware Sanctum uses while processing the
-    | request. You may change the middleware listed below as required.
-    |
-    */
-    'middleware' => [
-        'authenticate_session' => AuthenticateSession::class,
-        'encrypt_cookies' => EncryptCookies::class,
-        'validate_csrf_token' => VerifyCsrfToken::class,
-    ],
-];
-````
-
-## File: resources/js/components/base/BaseButton.vue
-````vue
-<template>
-    <component
-        :is="to ? 'router-link' : 'button'"
-        :to="to"
-        :type="to ? undefined : type"
-        :class="[buttonClass(variant, size), block && 'w-full']"
-    >
-        <slot />
-    </component>
-</template>
-<script setup lang="ts">
-import type { RouteLocationRaw } from "vue-router";
-import {
-    buttonClass,
-    type ButtonSize,
-    type ButtonVariant,
-} from "./buttonClasses";
-const {
-    variant = "primary",
-    size = "md",
-    type = "button",
-    to = null,
-    block = false,
-} = defineProps<{
-    variant?: ButtonVariant;
-    size?: ButtonSize;
-    type?: "button" | "submit" | "reset";
-    to?: RouteLocationRaw | null;
-    block?: boolean;
-}>();
-</script>
-````
-
-## File: resources/js/components/Checkout/CustomerDetails.vue
-````vue
-<template>
-    <dl class="grid gap-x-6 gap-y-3 text-[0.95rem] sm:grid-cols-2">
-        <div v-for="row in rows" :key="row.label">
-            <dt class="text-sm text-ink-soft">{{ row.label }}</dt>
-            <dd class="font-medium break-words">{{ row.value }}</dd>
-        </div>
-    </dl>
-</template>
-<script setup lang="ts">
-import { computed } from "vue";
-import { useCart } from "../../store/useCart";
-const store = useCart();
-const rows = computed(() => {
-    const { firstName, lastName, address, zipcode, city, state, email } =
-        store.getCustomerDetails;
-    return [
-        { label: "Name", value: `${firstName} ${lastName}` },
-        { label: "Email", value: email },
-        { label: "Address", value: address },
-        { label: "Postcode and city", value: `${zipcode} ${city}` },
-        { label: "County / state", value: state },
-    ];
-});
-</script>
-````
-
-## File: resources/js/components/Checkout/OrderCheckout.vue
-````vue
-<template>
-    <div
-        v-if="!quantity"
-        class="mx-auto max-w-xl border border-rule bg-tag p-8 text-center"
-    >
-        <h2 class="text-2xl font-bold">Cart is currently empty</h2>
-        <p class="mt-2 text-ink-soft">
-            Add a laptop from the shelf to start a test order.
-        </p>
-        <base-button to="/products" variant="secondary" class="mt-6"
-            >Browse laptops</base-button
-        >
-    </div>
-    <div v-else class="grid gap-8 lg:grid-cols-12 lg:items-start">
-        <div class="space-y-6 lg:col-span-7">
-            <section
-                aria-labelledby="details-heading"
-                class="border border-rule bg-tag p-5 sm:p-6"
-            >
-                <div class="mb-5 flex items-center justify-between gap-4">
-                    <h2
-                        id="details-heading"
-                        class="flex items-center gap-3 font-expanded text-lg font-black"
-                    >
-                        <span :class="stepBadge(hasDetails)" aria-hidden="true">
-                            <Check v-if="hasDetails" :size="16" />
-                            <template v-else>1</template>
-                        </span>
-                        Your details
-                    </h2>
-                    <base-button
-                        v-if="hasDetails"
-                        variant="outline"
-                        size="sm"
-                        @click="store.clearCustomer()"
-                        >Edit</base-button
-                    >
-                </div>
-                <CustomerDetails v-if="hasDetails" />
-                <OrderForm v-else />
-            </section>
-            <section
-                aria-labelledby="payment-heading"
-                class="border bg-tag p-5 sm:p-6"
-                :class="hasDetails ? 'border-ink' : 'border-rule'"
-            >
-                <h2
-                    id="payment-heading"
-                    class="mb-5 flex items-center gap-3 font-expanded text-lg font-black"
-                >
-                    <span :class="stepBadge(false)" aria-hidden="true">2</span>
-                    Stripe payment
-                </h2>
-                <p v-if="!hasDetails" class="text-ink-soft">
-                    Save your details to unlock payment.
-                </p>
-                <div v-show="hasDetails" class="space-y-4">
-                    <FakeVisaDetails />
-                    <div>
-                        <span
-                            id="card-label"
-                            class="mb-1.5 block text-sm font-semibold"
-                            >Card</span
-                        >
-                        <div
-                            id="card-element"
-                            ref="cardElement"
-                            aria-labelledby="card-label"
-                            class="rounded-tag border border-ink-faint bg-tag px-3.5 py-3.5 transition-shadow [&.StripeElement--focus]:border-ink [&.StripeElement--focus]:shadow-[0_0_0_2px_var(--color-ink)] [&.StripeElement--invalid]:border-signal"
-                        />
-                    </div>
-                    <p
-                        v-if="orderError"
-                        role="alert"
-                        class="border border-signal bg-signal/5 px-4 py-3 text-sm font-medium text-signal-deep"
-                    >
-                        {{ orderError }}
-                    </p>
-                    <base-button
-                        size="lg"
-                        block
-                        :disabled="processing"
-                        @click="checkout"
-                    >
-                        <LoaderCircle
-                            v-if="processing"
-                            :size="18"
-                            class="animate-spin"
-                            aria-hidden="true"
-                        />
-                        {{
-                            processing
-                                ? "Processing payment…"
-                                : `Submit order · ${formatPrice(total)}`
-                        }}
-                    </base-button>
-                </div>
-            </section>
-        </div>
-        <div class="order-first lg:order-none lg:sticky lg:top-6 lg:col-span-5">
-            <CartSummary />
-        </div>
-    </div>
-</template>
-<script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef } from "vue";
-import { storeToRefs } from "pinia";
-import { useRouter } from "vue-router";
-import {
-    loadStripe,
-    type Stripe,
-    type StripeCardElement,
-} from "@stripe/stripe-js";
-import axios, { type AxiosError } from "axios";
-import { Check, LoaderCircle } from "@lucide/vue";
-import BaseButton from "../base/BaseButton.vue";
-import CartSummary from "./CartSummary.vue";
-import CustomerDetails from "./CustomerDetails.vue";
-import FakeVisaDetails from "./FakeVisaDetails.vue";
-import OrderForm from "./OrderForm.vue";
-import { useCart } from "../../store/useCart";
-import { formatPrice } from "../../utils/functions";
-import type { Order } from "../../types/api";
-const store = useCart();
-const router = useRouter();
-const {
-    getCartQuantity: quantity,
-    getCartTotal: total,
-    getCustomerDetails: customer,
-} = storeToRefs(store);
-const hasDetails = computed(() => Boolean(customer.value.firstName));
-const processing = ref(false);
-const orderError = ref("");
-const cardElement = useTemplateRef<HTMLElement>("cardElement");
-let stripe: Stripe | null = null;
-let card: StripeCardElement | undefined;
-const stepBadge = (done: boolean) =>
-    [
-        "grid size-7 place-content-center font-condensed text-base font-black",
-        done ? "bg-ok text-white" : "bg-ink text-white",
-    ].join(" ");
-onMounted(async () => {
-    if (!cardElement.value) {
-        return;
-    }
-    stripe = await loadStripe(import.meta.env.VITE_STRIPE_KEY);
-    if (!stripe) {
-        return;
-    }
-    card = stripe.elements().create("card", {
-        style: {
-            base: {
-                color: "#141516",
-                fontFamily: "system-ui, sans-serif",
-                fontSize: "16px",
-                "::placeholder": { color: "#6b6f73" },
-            },
-            invalid: { color: "#b8170f" },
-        },
-    });
-    card.mount(cardElement.value);
-});
-const errorMessage = (error: AxiosError<{ message?: string }>) =>
-    error.response?.status === 422
-        ? "Some order details were rejected. Check your details and cart, then try again."
-        : (error.response?.data?.message ??
-          "The payment could not be completed. Please try again.");
-const checkout = async () => {
-    const { firstName, lastName, address, zipcode, city, state, email } =
-        customer.value;
-    processing.value = true;
-    orderError.value = "";
-    try {
-        if (!stripe || !card) {
-            throw new Error(
-                "The payment form is still loading. Please try again.",
-            );
-        }
-        const { paymentMethod, error } = await stripe.createPaymentMethod({
-            type: "card",
-            card,
-            billing_details: {
-                name: `${firstName} ${lastName}`,
-                email,
-                address: { line1: address, city, state, postal_code: zipcode },
-            },
-        });
-        if (error || !paymentMethod?.id) {
-            throw new Error(
-                error?.message ?? "Check the card details and try again.",
-            );
-        }
-        const { data } = await axios.post<Order>("/api/purchase", {
-            ...customer.value,
-            cart: store.orderLines,
-            payment_method_id: paymentMethod.id,
-        });
-        store.saveOrder(data);
-        store.clearCart();
-        store.clearCustomer();
-        router.push("/success");
-    } catch (error) {
-        if (axios.isAxiosError<{ message?: string }>(error) && error.response) {
-            orderError.value = errorMessage(error);
-        } else {
-            orderError.value =
-                error instanceof Error
-                    ? error.message
-                    : "The payment could not be completed. Please try again.";
-        }
-    } finally {
-        processing.value = false;
-    }
-};
-</script>
-````
-
-## File: resources/js/components/Checkout/OrderForm.vue
-````vue
-<template>
-    <form-kit
-        type="form"
-        :actions="false"
-        :value="initialValues"
-        :incomplete-message="false"
-        @submit="store.saveCustomerDetails"
-    >
-        <div class="grid gap-x-4 sm:grid-cols-2">
-            <form-kit
-                v-for="field in fields"
-                :key="field.name"
-                type="text"
-                v-bind="field"
-                :outer-class="field.wide ? 'sm:col-span-2' : ''"
-                validation-visibility="blur"
-            />
-        </div>
-        <form-kit
-            type="submit"
-            label="Save details"
-            :input-class="buttonClass('secondary', 'lg')"
-        />
-    </form-kit>
-</template>
-<script setup lang="ts">
-import { useCart } from "../../store/useCart";
-import { buttonClass } from "../base/buttonClasses";
-import type { Customer } from "../../types/cart";
-const store = useCart();
-const initialValues = { ...store.getCustomerDetails };
-interface Field {
-    name: keyof Customer;
-    label: string;
-    autocomplete: string;
-    validation: string;
-    type?: "text" | "email";
-    inputmode?: string;
-    help?: string;
-    wide?: boolean;
-}
-const fields: Field[] = [
-    {
-        name: "firstName",
-        label: "First name",
-        autocomplete: "given-name",
-        validation: "required|length:1,100",
-    },
-    {
-        name: "lastName",
-        label: "Last name",
-        autocomplete: "family-name",
-        validation: "required|length:1,100",
-    },
-    {
-        name: "address",
-        label: "Street address",
-        autocomplete: "street-address",
-        validation: "required|length:3,255",
-        wide: true,
-    },
-    {
-        name: "zipcode",
-        label: "Postcode",
-        autocomplete: "postal-code",
-        inputmode: "numeric",
-        validation: "required|length:3,20",
-    },
-    {
-        name: "city",
-        label: "City",
-        autocomplete: "address-level2",
-        validation: "required|length:2,255",
-    },
-    {
-        name: "state",
-        label: "County / state",
-        autocomplete: "address-level1",
-        validation: "required|length:2,255",
-    },
-    {
-        name: "email",
-        label: "Email",
-        type: "email",
-        autocomplete: "email",
-        validation: "required|email",
-        help: "Used for the order receipt.",
-    },
-];
-</script>
-````
-
-## File: resources/js/components/Products/ProductImage.vue
-````vue
-<template>
-    <img
-        :src="currentSrc"
-        :alt="alt"
-        :loading="eager ? 'eager' : 'lazy'"
-        :fetchpriority="eager ? 'high' : undefined"
-        decoding="async"
-        :class="[
-            'h-full w-full',
-            fit === 'contain' ? 'object-contain' : 'object-cover',
-        ]"
-        @error="useFallback"
-    />
-</template>
-<script setup lang="ts">
-import { ref, watch } from "vue";
-import fallbackImage from "../../../img/jpg/product-image.jpg";
-const props = withDefaults(
-    defineProps<{
-        src?: string | null;
-        alt?: string;
-        eager?: boolean;
-        fit?: "cover" | "contain";
-    }>(),
-    { src: "", alt: "", eager: false, fit: "cover" },
-);
-const currentSrc = ref<string>(props.src || fallbackImage);
-watch(
-    () => props.src,
-    (src) => {
-        currentSrc.value = src || fallbackImage;
-    },
-);
-const useFallback = () => {
-    if (currentSrc.value !== fallbackImage) {
-        currentSrc.value = fallbackImage;
-    }
-};
-</script>
-````
-
-## File: resources/js/pages/Products.vue
-````vue
-<template>
-    <base-page-title :title="activeCategory?.name ?? 'All laptops'">
-        {{ subtitle }}
-        <template #actions>
-            <label class="flex items-center gap-2 text-sm font-semibold">
-                Sort
-                <select
-                    v-model="sort"
-                    class="min-h-10 rounded-tag border border-ink-faint bg-tag px-3 font-normal"
-                >
-                    <option value="featured">Featured</option>
-                    <option value="price-asc">Price: low to high</option>
-                    <option value="price-desc">Price: high to low</option>
-                    <option value="name">Name</option>
-                </select>
-            </label>
-        </template>
-    </base-page-title>
-    <CategoryFilter
-        :categories="categories ?? []"
-        :active="category"
-        :query="route.query"
-        class="mb-10"
-    />
-    <ShowAllProducts :category="category" :sort="sort" />
-</template>
-<script setup lang="ts">
-import { computed } from "vue";
-import { useRoute, useRouter, type LocationQueryRaw } from "vue-router";
-import BasePageTitle from "../components/base/BasePageTitle.vue";
-import CategoryFilter from "../components/Products/CategoryFilter.vue";
-import ShowAllProducts from "../components/Products/ShowAllProducts.vue";
-import { useCategories } from "../composables/useApi";
-const route = useRoute();
-const router = useRouter();
-const { data: categories } = useCategories();
-const updateQuery = (changes: LocationQueryRaw) =>
-    router.replace({ query: { ...route.query, ...changes } });
-const category = computed(() => String(route.query.category ?? ""));
-const sort = computed({
-    get: () => String(route.query.sort ?? "featured"),
-    set: (value: string) =>
-        updateQuery({ sort: value === "featured" ? undefined : value }),
-});
-const activeCategory = computed(() =>
-    categories.value?.find((item) => item.slug === category.value),
-);
-const subtitle = computed(() =>
-    activeCategory.value
-        ? `${activeCategory.value.products_count} laptops in this aisle.`
-        : "Every model on one shelf. Filter by aisle or sort by price.",
-);
-</script>
-````
-
-## File: resources/views/welcome.blade.php
-````php
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Hyllekant is a demo laptop store built with Laravel 13, Vue 3 and Stripe test payments.">
-    <meta name="theme-color" content="#1d1f21">
-    <title>Hyllekant · Laptop demo store</title>
-    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
-    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
-    @vite(['resources/css/app.css', 'resources/js/app.ts'])
-</head>
-<body class="antialiased">
-    <div id="app"></div>
-    <noscript>
-        <p style="padding:2rem;font-family:system-ui,sans-serif">Hyllekant needs JavaScript to show the shop.</p>
-    </noscript>
-</body>
-</html>
-````
-
-## File: CLAUDE.md
-````markdown
-# CLAUDE.md
-
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
-## Project
-
-"Hyllekant": a portfolio storefront for a fictional Norwegian laptop shop. It's built with Laravel 13 (PHP ≥ 8.3, 8.6 in CI), Vue 3.5 (`<script setup lang="ts">`, TypeScript strict), Vite 8, Tailwind CSS 4, Pinia and Stripe through Laravel Cashier. Product intent and constraints are in `PRODUCT.md`. The visual system is in `DESIGN.md`.
-
-## Commands
-
-```bash
-# Setup
-composer install && npm install
-cp .env.example .env && php artisan key:generate
-touch database/database.sqlite && php artisan migrate --seed   # 12 demo laptops, 5 categories
-
-# Dev (run both)
-npm run dev            # Vite
-php artisan serve      # http://localhost:8000
-
-# Tests
-php artisan test                                  # PHPUnit Unit + Feature suites (in-memory SQLite)
-php artisan test --filter=CheckoutTest            # single class
-php artisan test --filter=test_order_is_placed    # single method
-npm test                                          # Vitest, tests/Vue/**/*.spec.ts
-npx vitest run tests/Vue/Store/cart.spec.ts       # single spec
-php artisan dusk       # browser tests; needs Chrome, `npm run build` and a running `php artisan serve`
-
-# Lint / format
-vendor/bin/pint        # PHP (Laravel preset)
-composer phpstan       # PHPStan + Larastan at level max (phpstan.neon)
-composer phpmd         # PHPMD with phpmd.xml
-npm run type-check     # vue-tsc --build (strict; checks .ts, SFC scripts and templates)
-npm run format         # Prettier for resources/ and tests/Vue
-npm run build          # production build (CI also runs this)
-```
-
-CI (`.circleci/config.yml`) runs `php artisan test` and `php artisan dusk` against a seeded SQLite database, plus `npm run type-check`, `npm test` and `npm run build`. GitHub Actions (`.github/workflows/static-analysis.yml`) runs `composer phpstan` and `composer phpmd`.
-
-## Architecture
-
-**Single-page app shell.** `routes/web.php` only serves the `welcome` Blade view. Everything else is the Vue SPA mounted from `resources/js/app.ts`, which uses **hash routing** (`createWebHashHistory`, routes in `resources/js/router/routes.ts`). Pages live in `resources/js/pages/`. The product detail route renders `components/Products/SingleProduct.vue` directly.
-
-**JSON API** (`routes/api.php`, `app/Http/Controllers/Api/`). Read endpoints return API Resources (`app/Http/Resources/`). Note that `ProductResource` exposes camelCase `imageUrl` and `specs`. Search and category filtering are Eloquent `#[Scope]` methods on `Product` (`search`, `inCategory`).
-
-**Checkout flow (the core business logic):**
-1. The frontend creates a Stripe PaymentMethod with Stripe Elements (`components/Checkout/OrderCheckout.vue`). It POSTs `/api/purchase` with customer fields, `payment_method_id` and `cart: [{id, quantity}]` (from the store getter `orderLines`). **Prices are never sent from the client.**
-2. `StoreOrderRequest` validates the request. `OrderController@store` calls `App\Actions\PlaceOrder::handle`.
-3. `PlaceOrder` merges duplicate cart lines, enforces a maximum of 10 per product, loads products, and computes the total server-side. Product `price` is an integer in whole currency units, and the charge is `price * 100` (minor units) with a 300 øre minimum. It then finds or creates a `User` by email (checkout is guest-style, with no login UI), charges through Cashier, and persists the `Order` with `order_product` pivots (`quantity`, `unit_price`) in a transaction. If persistence fails after the charge, it refunds.
-4. Responses: 201 with an `OrderResource`, 422 for validation errors (business-rule failures are thrown as `ValidationException`), or 402 with a user-safe message for Stripe/Cashier failures. The checkout route uses the `checkout` rate limiter (10/min per IP, in `RouteServiceProvider`).
-
-Tests never hit Stripe. `tests/Feature/CheckoutTest.php` partial-mocks `PlaceOrder::charge`, which is public for that reason. Follow the same pattern for new payment tests.
-
-**Frontend data and state:**
-- Server data goes through the SWRV composables in `resources/js/composables/useApi.ts` (`useProducts`, `useProduct`, `useCategories`). Pass getter functions for reactive params, or return `null` to skip a fetch. Don't fetch products through Pinia.
-- `resources/js/store/useCart.ts` is the single Pinia store (cart, customer details, last order). It's persisted to localStorage via `pinia-plugin-persistedstate`. Cart lines are keyed by `slug`, and `MAX_QUANTITY` (10) mirrors the backend limit.
-- Currency formatting (`utils/functions.ts` `formatPrice` / `formatPriceParts`) reads `VITE_CASHIER_CURRENCY` / `VITE_CASHIER_CURRENCY_LOCALE` (NOK / nb-NO, 0 decimals). `VITE_*` variables are baked in at build time, so rebuild after changing them.
-- TypeScript is strict (`tsconfig.app.json`, plus `noUncheckedIndexedAccess`). Don't use `any`, `@ts-ignore` or `as unknown as`. API shapes live in `resources/js/types/api.ts` and must mirror `app/Http/Resources/*`, so update both together. Use type-based `defineProps<...>()` and `useTemplateRef`. In specs, mock SWRV with `swrvResponse()` from `tests/Vue/helpers.ts` and spy on a real Pinia store rather than hand-rolling store mocks.
-- Forms use FormKit. The `@` alias maps to `resources/js` in both Vite and Vitest.
-
-## Design system rules
-
-Tokens are defined in `resources/css/app.css` (`@theme`). Follow `DESIGN.md` when changing the UI. Key rules:
-- Yellow `bg-price` is only for prices, the cart count and the order total.
-- Red `bg-signal` is only for the brand mark and the single primary action on a surface.
-- Category colours come from `resources/js/data/categories.ts` (`lineColor`). They're used as strips and squares, never as text colour.
-- Use `BaseButton` / `buttonClass(variant, size)` (`components/base/buttonClasses.ts`) instead of copying button styles.
-- Keep the WCAG 2.2 AA floor: visible focus, one h1 per page, `prefers-reduced-motion` support.
-- `PRODUCT.md` constraints: the catalog is synthetic and the store must stay labelled as a demo. Never invent reviews, stock, shipping or accounts UI, and every visible control must work.
-
-`.impeccable/` and `DOCS/repository_context.txt` are tool-generated. The latter is regenerated by the Repomix GitHub workflow, so don't hand-edit either.
-````
-
-## File: phpunit.xml
-````xml
-<?xml version="1.0" encoding="UTF-8"?>
-<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:noNamespaceSchemaLocation="./vendor/phpunit/phpunit/phpunit.xsd"
-         bootstrap="vendor/autoload.php"
-         colors="true"
->
-    <testsuites>
-        <testsuite name="Unit">
-            <directory suffix="Test.php">./tests/Unit</directory>
-        </testsuite>
-        <testsuite name="Feature">
-            <directory suffix="Test.php">./tests/Feature</directory>
-        </testsuite>
-    </testsuites>
-    <source>
-        <include>
-            <directory>app</directory>
-        </include>
-    </source>
-    <php>
-        <env name="APP_ENV" value="testing"/>
-        <env name="BCRYPT_ROUNDS" value="4"/>
-        <env name="BROADCAST_CONNECTION" value="null"/>
-        <env name="CACHE_STORE" value="array"/>
-        <env name="DB_CONNECTION" value="sqlite"/>
-        <env name="DB_DATABASE" value=":memory:"/>
-        <env name="MAIL_MAILER" value="array"/>
-        <env name="QUEUE_CONNECTION" value="sync"/>
-        <env name="SESSION_DRIVER" value="array"/>
-        <env name="TELESCOPE_ENABLED" value="false"/>
-    </php>
-</phpunit>
-````
-
-## File: .circleci/config.yml
-````yaml
-version: 2.1
-orbs:
-  browser-tools: circleci/browser-tools@2.4.3
-jobs:
-  dusk:
-    docker:
-      - image: cimg/php:8.6-browsers
-    working_directory: ~/laravel
-    steps:
-      - checkout
-      - browser-tools/install_chrome
-      - restore_cache:
-          keys:
-            - composer-v2-{{ checksum "composer.lock" }}
-            - composer-v2-
-      - run: composer install -n --prefer-dist
-      - save_cache:
-          key: composer-v2-{{ checksum "composer.lock" }}
-          paths:
-            - vendor
-      - restore_cache:
-          keys:
-            - node-v2-{{ checksum "package-lock.json" }}
-            - node-v2-
-      - run: npm ci
-      - save_cache:
-          key: node-v2-{{ checksum "package-lock.json" }}
-          paths:
-            - node_modules
-      - run:
-          name: Prepare environment
-          command: |
-            cp .env.example .env
-            php artisan key:generate
-            touch database/database.sqlite
-            php artisan migrate --seed --force
-      - run: npm run build
-      - run: php artisan dusk:chrome-driver --detect
-      - run:
-          name: Serve Application
-          background: true
-          command: php artisan serve
-      - run: php artisan test
-      - run: php artisan dusk
-      - store_artifacts:
-          path: ./tests/Browser/console
-          destination: console
-      - store_artifacts:
-          path: ./tests/Browser/screenshots
-          destination: screenshots
-    resource_class: large
-  vue-tests:
-    docker:
-      - image: cimg/node:26.14.0
-    working_directory: ~/laravel
-    steps:
-      - checkout
-      - restore_cache:
-          keys:
-            - node-v2-{{ checksum "package-lock.json" }}
-            - node-v2-
-      - run: npm ci
-      - save_cache:
-          key: node-v2-{{ checksum "package-lock.json" }}
-          paths:
-            - node_modules
-      - run: npm test
-      - run: npm run build
-workflows:
-  version: 2
-  build-and-test:
-    jobs:
-      - dusk
-      - vue-tests
 ````
 
 ## File: config/database.php
@@ -14905,6 +14730,49 @@ onBeforeUnmount(() => {
 </script>
 ````
 
+## File: resources/js/components/Products/ProductImage.vue
+````vue
+<template>
+    <img
+        :src="currentSrc"
+        :alt="alt"
+        :loading="eager ? 'eager' : 'lazy'"
+        :fetchpriority="eager ? 'high' : undefined"
+        decoding="async"
+        :class="[
+            'h-full w-full',
+            fit === 'contain' ? 'object-contain' : 'object-cover',
+        ]"
+        @error="useFallback"
+    />
+</template>
+<script setup lang="ts">
+import { ref, watch } from "vue";
+import fallbackImage from "../../../img/jpg/product-image.jpg";
+const props = withDefaults(
+    defineProps<{
+        src?: string | null;
+        alt?: string;
+        eager?: boolean;
+        fit?: "cover" | "contain";
+    }>(),
+    { src: "", alt: "", eager: false, fit: "cover" },
+);
+const currentSrc = ref<string>(props.src || fallbackImage);
+watch(
+    () => props.src,
+    (src) => {
+        currentSrc.value = src || fallbackImage;
+    },
+);
+const useFallback = () => {
+    if (currentSrc.value !== fallbackImage) {
+        currentSrc.value = fallbackImage;
+    }
+};
+</script>
+````
+
 ## File: resources/js/components/Products/ShowAllProducts.vue
 ````vue
 <template>
@@ -14960,6 +14828,503 @@ const sortProducts = (products: Product[]) => {
     const sorter = sorters[props.sort];
     return sorter ? [...products].sort(sorter) : products;
 };
+</script>
+````
+
+## File: resources/js/pages/Products.vue
+````vue
+<template>
+    <base-page-title :title="activeCategory?.name ?? 'All laptops'">
+        {{ subtitle }}
+        <template #actions>
+            <label class="flex items-center gap-2 text-sm font-semibold">
+                Sort
+                <select
+                    v-model="sort"
+                    class="min-h-10 rounded-tag border border-ink-faint bg-tag px-3 font-normal"
+                >
+                    <option value="featured">Featured</option>
+                    <option value="price-asc">Price: low to high</option>
+                    <option value="price-desc">Price: high to low</option>
+                    <option value="name">Name</option>
+                </select>
+            </label>
+        </template>
+    </base-page-title>
+    <CategoryFilter
+        :categories="categories ?? []"
+        :active="category"
+        :query="route.query"
+        class="mb-10"
+    />
+    <ShowAllProducts :category="category" :sort="sort" />
+</template>
+<script setup lang="ts">
+import { computed } from "vue";
+import { useRoute, useRouter, type LocationQueryRaw } from "vue-router";
+import BasePageTitle from "../components/base/BasePageTitle.vue";
+import CategoryFilter from "../components/Products/CategoryFilter.vue";
+import ShowAllProducts from "../components/Products/ShowAllProducts.vue";
+import { useCategories } from "../composables/useApi";
+const route = useRoute();
+const router = useRouter();
+const { data: categories } = useCategories();
+const updateQuery = (changes: LocationQueryRaw) =>
+    router.replace({ query: { ...route.query, ...changes } });
+const category = computed(() => String(route.query.category ?? ""));
+const sort = computed({
+    get: () => String(route.query.sort ?? "featured"),
+    set: (value: string) =>
+        updateQuery({ sort: value === "featured" ? undefined : value }),
+});
+const activeCategory = computed(() =>
+    categories.value?.find((item) => item.slug === category.value),
+);
+const subtitle = computed(() =>
+    activeCategory.value
+        ? `${activeCategory.value.products_count} laptops in this aisle.`
+        : "Every model on one shelf. Filter by aisle or sort by price.",
+);
+</script>
+````
+
+## File: CLAUDE.md
+````markdown
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+"Hyllekant": a portfolio storefront for a fictional Norwegian laptop shop. It's built with Laravel 13 (PHP ≥ 8.3, 8.6 in CI), Vue 3.5 (`<script setup lang="ts">`, TypeScript strict), Vite 8, Tailwind CSS 4, Pinia and Stripe through Laravel Cashier. Product intent and constraints are in `PRODUCT.md`. The visual system is in `DESIGN.md`.
+
+## Commands
+
+```bash
+# Setup
+composer install && npm install
+cp .env.example .env && php artisan key:generate
+touch database/database.sqlite && php artisan migrate --seed   # 12 demo laptops, 5 categories
+
+# Dev (run both)
+npm run dev            # Vite
+php artisan serve      # http://localhost:8000
+
+# Tests
+php artisan test                                  # PHPUnit Unit + Feature suites (in-memory SQLite)
+php artisan test --filter=CheckoutTest            # single class
+php artisan test --filter=test_order_is_placed    # single method
+npm test                                          # Vitest, tests/Vue/**/*.spec.ts
+npx vitest run tests/Vue/Store/cart.spec.ts       # single spec
+php artisan dusk       # browser tests; needs Chrome, `npm run build` and a running `php artisan serve`
+
+# Lint / format
+vendor/bin/pint        # PHP (Laravel preset)
+composer phpstan       # PHPStan + Larastan at level max (phpstan.neon)
+composer phpmd         # PHPMD with phpmd.xml
+npm run type-check     # vue-tsc --build (strict; checks .ts, SFC scripts and templates)
+npm run format         # Prettier for resources/ and tests/Vue
+npm run build          # production build (CI also runs this)
+```
+
+CI (`.circleci/config.yml`) runs `php artisan test` and `php artisan dusk` against a seeded SQLite database, plus `npm run type-check`, `npm test` and `npm run build`. GitHub Actions (`.github/workflows/static-analysis.yml`) runs `composer phpstan` and `composer phpmd`.
+
+## Architecture
+
+**Single-page app shell.** `routes/web.php` only serves the `welcome` Blade view. Everything else is the Vue SPA mounted from `resources/js/app.ts`, which uses **hash routing** (`createWebHashHistory`, routes in `resources/js/router/routes.ts`). Pages live in `resources/js/pages/`. The product detail route renders `components/Products/SingleProduct.vue` directly.
+
+**JSON API** (`routes/api.php`, `app/Http/Controllers/Api/`). Read endpoints return API Resources (`app/Http/Resources/`). Note that `ProductResource` exposes camelCase `imageUrl` and `specs`. Search and category filtering are Eloquent `#[Scope]` methods on `Product` (`search`, `inCategory`).
+
+**Checkout flow (the core business logic):**
+1. The frontend creates a Stripe PaymentMethod with Stripe Elements (`components/Checkout/OrderCheckout.vue`). It POSTs `/api/purchase` with customer fields, `payment_method_id` and `cart: [{id, quantity}]` (from the store getter `orderLines`). **Prices are never sent from the client.**
+2. `StoreOrderRequest` validates the request. `OrderController@store` calls `App\Actions\PlaceOrder::handle`.
+3. `PlaceOrder` merges duplicate cart lines, enforces a maximum of 10 per product, loads products, and computes the total server-side. Product `price` is an integer in whole currency units, and the charge is `price * 100` (minor units) with a 300 øre minimum. It then finds or creates a `User` by email (checkout is guest-style, with no login UI), charges through Cashier, and persists the `Order` with `order_product` pivots (`quantity`, `unit_price`) in a transaction. If persistence fails after the charge, it refunds.
+4. Responses: 201 with an `OrderResource`, 422 for validation errors (business-rule failures are thrown as `ValidationException`), or 402 with a user-safe message for Stripe/Cashier failures. The checkout route uses the `checkout` rate limiter (10/min per IP, in `RouteServiceProvider`).
+
+Tests never hit Stripe. `tests/Feature/CheckoutTest.php` partial-mocks `PlaceOrder::charge`, which is public for that reason. Follow the same pattern for new payment tests.
+
+**Frontend data and state:**
+- Server data goes through the SWRV composables in `resources/js/composables/useApi.ts` (`useProducts`, `useProduct`, `useCategories`). Pass getter functions for reactive params, or return `null` to skip a fetch. Don't fetch products through Pinia.
+- `resources/js/store/useCart.ts` is the single Pinia store (cart, customer details, last order). It's persisted to localStorage via `pinia-plugin-persistedstate`. Cart lines are keyed by `slug`, and `MAX_QUANTITY` (10) mirrors the backend limit.
+- Currency formatting (`utils/functions.ts` `formatPrice` / `formatPriceParts`) reads `VITE_CASHIER_CURRENCY` / `VITE_CASHIER_CURRENCY_LOCALE` (NOK / nb-NO, 0 decimals). `VITE_*` variables are baked in at build time, so rebuild after changing them.
+- TypeScript is strict (`tsconfig.app.json`, plus `noUncheckedIndexedAccess`). Don't use `any`, `@ts-ignore` or `as unknown as`. API shapes live in `resources/js/types/api.ts` and must mirror `app/Http/Resources/*`, so update both together. Use type-based `defineProps<...>()` and `useTemplateRef`. In specs, mock SWRV with `swrvResponse()` from `tests/Vue/helpers.ts` and spy on a real Pinia store rather than hand-rolling store mocks.
+- Forms use FormKit. The `@` alias maps to `resources/js` in both Vite and Vitest.
+
+## Design system rules
+
+Tokens are defined in `resources/css/app.css` (`@theme`). Follow `DESIGN.md` when changing the UI. Key rules:
+- Yellow `bg-price` is only for prices, the cart count and the order total.
+- Red `bg-signal` is only for the brand mark and the single primary action on a surface.
+- Category colours come from `resources/js/data/categories.ts` (`lineColor`). They're used as strips and squares, never as text colour.
+- Use `BaseButton` / `buttonClass(variant, size)` (`components/base/buttonClasses.ts`) instead of copying button styles.
+- Keep the WCAG 2.2 AA floor: visible focus, one h1 per page, `prefers-reduced-motion` support.
+- `PRODUCT.md` constraints: the catalog is synthetic and the store must stay labelled as a demo. Never invent reviews, stock, shipping or accounts UI, and every visible control must work.
+
+`.impeccable/` and `DOCS/repository_context.txt` are tool-generated. The latter is regenerated by the Repomix GitHub workflow, so don't hand-edit either.
+````
+
+## File: resources/js/components/Header/MobileMenu.vue
+````vue
+<template>
+    <button
+        ref="toggle"
+        type="button"
+        class="inline-flex size-11 items-center justify-center rounded-tag text-white hover:bg-white/10"
+        :aria-expanded="open"
+        aria-controls="mobile-menu"
+        :aria-label="open ? 'Close menu' : 'Open menu'"
+        @click="open ? close() : (open = true)"
+    >
+        <X v-if="open" :size="24" aria-hidden="true" />
+        <Menu v-else :size="24" aria-hidden="true" />
+    </button>
+    <Teleport to="body">
+        <Transition
+            enter-active-class="transition duration-300 ease-out-expo"
+            enter-from-class="opacity-0 -translate-y-2"
+            leave-active-class="transition duration-150 ease-in"
+            leave-to-class="opacity-0"
+            @after-leave="restoreFocus"
+        >
+            <dialog
+                v-if="open"
+                id="mobile-menu"
+                ref="panel"
+                aria-label="Menu"
+                class="on-rail fixed inset-x-0 top-0 bottom-auto m-0 h-auto max-h-none w-full max-w-none border-0 bg-rail p-0 text-white shadow-[0_16px_40px_rgb(0_0_0/0.35)] backdrop:bg-ink/50 lg:hidden"
+                @keydown.esc.prevent="close"
+                @cancel.prevent="close"
+                @click="onDialogClick"
+            >
+                <div class="px-4 pt-4 pb-8">
+                    <div class="flex items-center justify-between">
+                        <span class="font-expanded text-xl font-black"
+                            >Hyllekant</span
+                        >
+                        <button
+                            type="button"
+                            class="inline-flex size-11 items-center justify-center rounded-tag hover:bg-white/10"
+                            aria-label="Close menu"
+                            @click="close"
+                        >
+                            <X :size="24" aria-hidden="true" />
+                        </button>
+                    </div>
+                    <nav aria-label="Mobile">
+                        <ul
+                            class="mt-6 divide-y divide-rail-edge border-y border-rail-edge"
+                        >
+                            <li v-for="link in navLinks" :key="link.to">
+                                <router-link
+                                    :to="link.to"
+                                    class="flex min-h-14 items-center justify-between font-expanded text-lg font-bold no-underline"
+                                    exact-active-class="text-price"
+                                    @click="close"
+                                >
+                                    {{ link.label }}
+                                    <ArrowRight :size="20" aria-hidden="true" />
+                                </router-link>
+                            </li>
+                        </ul>
+                    </nav>
+                </div>
+            </dialog>
+        </Transition>
+    </Teleport>
+</template>
+<script setup lang="ts">
+import {
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    useTemplateRef,
+    watch,
+} from "vue";
+import { useRoute } from "vue-router";
+import { ArrowRight, Menu, X } from "@lucide/vue";
+import { navLinks } from "../../data/navigation";
+const open = ref(false);
+const toggle = useTemplateRef<HTMLButtonElement>("toggle");
+const panel = useTemplateRef<HTMLDialogElement>("panel");
+const route = useRoute();
+const focusables = (): HTMLElement[] => [
+    ...(panel.value?.querySelectorAll<HTMLElement>("a[href], button") ?? []),
+];
+let returnFocus = false;
+const close = () => {
+    returnFocus = true;
+    open.value = false;
+};
+// The page stays inert until the modal dialog leaves the DOM, so the toggle
+// can only take focus back once the leave transition has finished.
+const restoreFocus = () => {
+    if (returnFocus) {
+        toggle.value?.focus();
+    }
+    returnFocus = false;
+};
+// Clicks on the ::backdrop are dispatched to the <dialog> element itself.
+const onDialogClick = (event: MouseEvent) => {
+    if (event.target === panel.value) {
+        close();
+    }
+};
+watch(open, async (isOpen) => {
+    document.documentElement.style.overflow = isOpen ? "hidden" : "";
+    if (isOpen) {
+        returnFocus = false;
+        await nextTick();
+        panel.value?.showModal();
+        focusables()[1]?.focus();
+    }
+});
+watch(
+    () => route.fullPath,
+    () => {
+        open.value = false;
+    },
+);
+// The dialog is hidden from lg up, but a modal dialog keeps the page inert
+// even while hidden, so close it if the viewport grows (e.g. tablet rotation).
+let desktop: MediaQueryList | undefined;
+const onViewportChange = (event: MediaQueryListEvent) => {
+    if (event.matches) {
+        open.value = false;
+    }
+};
+onMounted(() => {
+    desktop = window.matchMedia("(min-width: 64rem)");
+    desktop.addEventListener("change", onViewportChange);
+});
+onBeforeUnmount(() => {
+    desktop?.removeEventListener("change", onViewportChange);
+    document.documentElement.style.overflow = "";
+});
+</script>
+````
+
+## File: resources/js/components/Products/SingleProduct.vue
+````vue
+<template>
+    <div
+        v-if="error"
+        role="alert"
+        class="mx-auto max-w-xl border border-rule bg-tag p-8 text-center"
+    >
+        <h1 class="text-2xl font-bold">This laptop isn't on the shelf</h1>
+        <p class="mt-2 text-ink-soft">
+            It may have been moved or the link is wrong.
+        </p>
+        <base-button to="/products" variant="secondary" class="mt-6"
+            >Browse all laptops</base-button
+        >
+    </div>
+    <base-loading-spinner
+        v-else-if="!data"
+        label="Loading product ..."
+        :count="1"
+    />
+    <article v-else>
+        <nav aria-label="Breadcrumb" class="mb-6 text-sm text-ink-soft">
+            <ol class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                <li>
+                    <router-link to="/" class="hover:text-ink"
+                        >Home</router-link
+                    >
+                </li>
+                <li aria-hidden="true">
+                    <ChevronRight :size="14" />
+                </li>
+                <li>
+                    <router-link to="/products" class="hover:text-ink"
+                        >All laptops</router-link
+                    >
+                </li>
+                <template v-if="category">
+                    <li aria-hidden="true">
+                        <ChevronRight :size="14" />
+                    </li>
+                    <li>
+                        <router-link
+                            :to="{
+                                path: '/products',
+                                query: { category: category.slug },
+                            }"
+                            class="hover:text-ink"
+                            >{{ category.name }}</router-link
+                        >
+                    </li>
+                </template>
+                <li aria-hidden="true">
+                    <ChevronRight :size="14" />
+                </li>
+                <li aria-current="page" class="font-semibold text-ink">
+                    {{ data.name }}
+                </li>
+            </ol>
+        </nav>
+        <div class="grid gap-8 lg:grid-cols-12 lg:gap-12">
+            <div class="lg:col-span-7">
+                <p class="mb-2 text-xs text-ink-faint">
+                    Item no. {{ data.id }}
+                </p>
+                <ProductStage
+                    :src="data.imageUrl"
+                    :alt="data.name"
+                    eager
+                    class="aspect-4/3 border border-rule"
+                />
+            </div>
+            <div class="lg:col-span-5 lg:pt-6">
+                <p
+                    v-if="category"
+                    class="inline-flex items-center gap-2 border border-rule bg-tag px-2.5 py-1 text-xs font-semibold tracking-wide text-ink-soft uppercase"
+                >
+                    <span
+                        class="size-2.5"
+                        :style="{ background: lineColor(category.slug) }"
+                        aria-hidden="true"
+                    />
+                    {{ category.name }}
+                </p>
+                <h1
+                    class="mt-3 font-condensed text-4xl leading-none font-black tracking-tight sm:text-5xl"
+                >
+                    {{ data.name }}
+                </h1>
+                <p
+                    v-if="summary"
+                    data-testid="spec-summary"
+                    class="mt-3 text-[1.05rem] text-ink-soft"
+                >
+                    {{ summary }}
+                </p>
+                <div class="mt-6 inline-block bg-price px-3 pt-3 pb-2">
+                    <Price :value="data.price" size="xl" />
+                </div>
+                <div
+                    class="mt-6 border border-dashed border-ink-faint bg-shelf p-5"
+                >
+                    <p
+                        class="inline-block bg-ink px-2 py-1 text-xs font-bold tracking-wide text-white uppercase"
+                    >
+                        Demo store
+                    </p>
+                    <ul class="mt-4 space-y-3 text-[0.95rem]">
+                        <li
+                            v-for="fact in demoFacts"
+                            :key="fact.text"
+                            class="flex items-start gap-3"
+                        >
+                            <component
+                                :is="fact.icon"
+                                :size="20"
+                                class="mt-0.5 shrink-0"
+                                aria-hidden="true"
+                            />
+                            <span>{{ fact.text }}</span>
+                        </li>
+                    </ul>
+                </div>
+                <AddToCartButton :product="data" size="lg" block class="mt-6" />
+                <p
+                    v-if="store.quantityOf(data.slug)"
+                    class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-4 text-sm"
+                    aria-live="polite"
+                >
+                    <span
+                        ><strong>{{ store.quantityOf(data.slug) }}</strong> in
+                        your cart</span
+                    >
+                    <router-link to="/checkout" class="font-semibold underline"
+                        >Go to checkout</router-link
+                    >
+                </p>
+            </div>
+        </div>
+        <div
+            class="mt-12 grid gap-8 border-t-2 border-ink pt-10 lg:grid-cols-12 lg:gap-12"
+        >
+            <section aria-labelledby="about-heading" class="lg:col-span-5">
+                <h2
+                    id="about-heading"
+                    class="font-expanded text-sm font-bold tracking-wide uppercase"
+                >
+                    About this laptop
+                </h2>
+                <p class="mt-4 max-w-prose text-[1.05rem] leading-relaxed">
+                    {{ data.description }}
+                </p>
+            </section>
+            <section
+                v-if="specs.length"
+                aria-labelledby="spec-heading"
+                class="lg:col-span-7"
+            >
+                <h2
+                    id="spec-heading"
+                    class="font-expanded text-sm font-bold tracking-wide uppercase"
+                >
+                    Product data sheet
+                </h2>
+                <dl class="mt-4 divide-y divide-rule border border-rule bg-tag">
+                    <div
+                        v-for="spec in specs"
+                        :key="spec.key"
+                        class="grid grid-cols-[8rem_1fr] gap-4 px-4 py-3 text-[0.95rem] sm:grid-cols-[10rem_1fr] sm:px-5"
+                    >
+                        <dt class="text-ink-soft">{{ spec.label }}</dt>
+                        <dd class="font-medium">{{ spec.value }}</dd>
+                    </div>
+                </dl>
+            </section>
+        </div>
+    </article>
+</template>
+<script setup lang="ts">
+import { computed } from "vue";
+import { useRoute } from "vue-router";
+import {
+    ChevronRight,
+    CreditCard,
+    PackageCheck,
+    ShieldCheck,
+} from "@lucide/vue";
+import BaseButton from "../base/BaseButton.vue";
+import BaseLoadingSpinner from "../base/BaseLoadingSpinner.vue";
+import Price from "./Price.vue";
+import ProductStage from "./ProductStage.vue";
+import AddToCartButton from "./AddToCartButton.vue";
+import { useProduct } from "../../composables/useApi";
+import { usePageTitle } from "../../composables/usePageTitle";
+import { MAX_QUANTITY, useCart } from "../../store/useCart";
+import { lineColor, primaryCategory } from "../../data/categories";
+import { specSheet, specSummary } from "../../utils/specs";
+const route = useRoute();
+const store = useCart();
+const { data, error } = useProduct(() => {
+    const { slug } = route.params;
+    return Array.isArray(slug) ? slug[0] : slug;
+});
+const category = computed(() => primaryCategory(data.value));
+const specs = computed(() => specSheet(data.value?.specs));
+const summary = computed(() => specSummary(data.value?.specs).join(" · "));
+const demoFacts = [
+    {
+        icon: CreditCard,
+        text: "Test payments only. Pay with card 4242 4242 4242 4242.",
+    },
+    {
+        icon: ShieldCheck,
+        text: "The price is looked up again on the server at checkout.",
+    },
+    {
+        icon: PackageCheck,
+        text: `Up to ${MAX_QUANTITY} of each laptop per order.`,
+    },
+];
+usePageTitle(() => data.value?.name);
 </script>
 ````
 
@@ -15275,584 +15640,6 @@ test("shows the empty state for an empty shelf", () => {
 });
 ````
 
-## File: resources/js/components/Header/MobileMenu.vue
-````vue
-<template>
-    <button
-        ref="toggle"
-        type="button"
-        class="inline-flex size-11 items-center justify-center rounded-tag text-white hover:bg-white/10"
-        :aria-expanded="open"
-        aria-controls="mobile-menu"
-        :aria-label="open ? 'Close menu' : 'Open menu'"
-        @click="open ? close() : (open = true)"
-    >
-        <X v-if="open" :size="24" aria-hidden="true" />
-        <Menu v-else :size="24" aria-hidden="true" />
-    </button>
-    <Teleport to="body">
-        <Transition
-            enter-active-class="transition duration-300 ease-out-expo"
-            enter-from-class="opacity-0 -translate-y-2"
-            leave-active-class="transition duration-150 ease-in"
-            leave-to-class="opacity-0"
-            @after-leave="restoreFocus"
-        >
-            <dialog
-                v-if="open"
-                id="mobile-menu"
-                ref="panel"
-                aria-label="Menu"
-                class="on-rail fixed inset-x-0 top-0 bottom-auto m-0 h-auto max-h-none w-full max-w-none border-0 bg-rail p-0 text-white shadow-[0_16px_40px_rgb(0_0_0/0.35)] backdrop:bg-ink/50 lg:hidden"
-                @keydown.esc.prevent="close"
-                @cancel.prevent="close"
-                @click="onDialogClick"
-            >
-                <div class="px-4 pt-4 pb-8">
-                    <div class="flex items-center justify-between">
-                        <span class="font-expanded text-xl font-black"
-                            >Hyllekant</span
-                        >
-                        <button
-                            type="button"
-                            class="inline-flex size-11 items-center justify-center rounded-tag hover:bg-white/10"
-                            aria-label="Close menu"
-                            @click="close"
-                        >
-                            <X :size="24" aria-hidden="true" />
-                        </button>
-                    </div>
-                    <nav aria-label="Mobile">
-                        <ul
-                            class="mt-6 divide-y divide-rail-edge border-y border-rail-edge"
-                        >
-                            <li v-for="link in navLinks" :key="link.to">
-                                <router-link
-                                    :to="link.to"
-                                    class="flex min-h-14 items-center justify-between font-expanded text-lg font-bold no-underline"
-                                    exact-active-class="text-price"
-                                    @click="close"
-                                >
-                                    {{ link.label }}
-                                    <ArrowRight :size="20" aria-hidden="true" />
-                                </router-link>
-                            </li>
-                        </ul>
-                    </nav>
-                </div>
-            </dialog>
-        </Transition>
-    </Teleport>
-</template>
-<script setup lang="ts">
-import {
-    nextTick,
-    onBeforeUnmount,
-    onMounted,
-    ref,
-    useTemplateRef,
-    watch,
-} from "vue";
-import { useRoute } from "vue-router";
-import { ArrowRight, Menu, X } from "@lucide/vue";
-import { navLinks } from "../../data/navigation";
-const open = ref(false);
-const toggle = useTemplateRef<HTMLButtonElement>("toggle");
-const panel = useTemplateRef<HTMLDialogElement>("panel");
-const route = useRoute();
-const focusables = (): HTMLElement[] => [
-    ...(panel.value?.querySelectorAll<HTMLElement>("a[href], button") ?? []),
-];
-let returnFocus = false;
-const close = () => {
-    returnFocus = true;
-    open.value = false;
-};
-// The page stays inert until the modal dialog leaves the DOM, so the toggle
-// can only take focus back once the leave transition has finished.
-const restoreFocus = () => {
-    if (returnFocus) {
-        toggle.value?.focus();
-    }
-    returnFocus = false;
-};
-// Clicks on the ::backdrop are dispatched to the <dialog> element itself.
-const onDialogClick = (event: MouseEvent) => {
-    if (event.target === panel.value) {
-        close();
-    }
-};
-watch(open, async (isOpen) => {
-    document.documentElement.style.overflow = isOpen ? "hidden" : "";
-    if (isOpen) {
-        returnFocus = false;
-        await nextTick();
-        panel.value?.showModal();
-        focusables()[1]?.focus();
-    }
-});
-watch(
-    () => route.fullPath,
-    () => {
-        open.value = false;
-    },
-);
-// The dialog is hidden from lg up, but a modal dialog keeps the page inert
-// even while hidden, so close it if the viewport grows (e.g. tablet rotation).
-let desktop: MediaQueryList | undefined;
-const onViewportChange = (event: MediaQueryListEvent) => {
-    if (event.matches) {
-        open.value = false;
-    }
-};
-onMounted(() => {
-    desktop = window.matchMedia("(min-width: 64rem)");
-    desktop.addEventListener("change", onViewportChange);
-});
-onBeforeUnmount(() => {
-    desktop?.removeEventListener("change", onViewportChange);
-    document.documentElement.style.overflow = "";
-});
-</script>
-````
-
-## File: resources/js/components/Index/RangeTable.vue
-````vue
-<template>
-    <section
-        class="relative overflow-x-auto border border-ink bg-tag"
-        aria-labelledby="range-heading"
-    >
-        <table class="w-full min-w-[56rem] border-collapse text-left text-sm">
-            <caption class="sr-only">
-                Every laptop in the range with its key specs and price
-            </caption>
-            <thead class="bg-ink text-white">
-                <tr>
-                    <th
-                        scope="col"
-                        class="sticky left-0 bg-ink px-4 py-3 font-semibold"
-                    >
-                        Model
-                    </th>
-                    <th scope="col" class="px-4 py-3 font-semibold">Aisle</th>
-                    <th scope="col" class="px-4 py-3 font-semibold">
-                        Processor
-                    </th>
-                    <th scope="col" class="px-4 py-3 font-semibold">Memory</th>
-                    <th scope="col" class="px-4 py-3 font-semibold">Display</th>
-                    <th scope="col" class="px-4 py-3 font-semibold">Weight</th>
-                    <th scope="col" class="px-4 py-3 text-right font-semibold">
-                        Price
-                    </th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr
-                    v-for="product in products"
-                    :key="product.id"
-                    class="group border-t border-rule hover:bg-shelf"
-                >
-                    <th
-                        scope="row"
-                        class="sticky left-0 bg-tag px-4 py-3 font-semibold group-hover:bg-shelf"
-                    >
-                        <router-link
-                            :to="{
-                                name: 'single.product',
-                                params: { slug: product.slug },
-                            }"
-                            class="hover:underline"
-                        >
-                            {{ product.name }}
-                        </router-link>
-                    </th>
-                    <td class="px-4 py-3">
-                        <span class="inline-flex items-center gap-2">
-                            <span
-                                class="size-2.5"
-                                :style="{
-                                    background: lineColor(
-                                        primaryCategory(product)?.slug,
-                                    ),
-                                }"
-                                aria-hidden="true"
-                            />
-                            {{ primaryCategory(product)?.name }}
-                        </span>
-                    </td>
-                    <td class="px-4 py-3 text-ink-soft">
-                        {{ product.specs?.processor }}
-                    </td>
-                    <td class="px-4 py-3 text-ink-soft">
-                        {{ product.specs?.memory }}
-                    </td>
-                    <td class="px-4 py-3 text-ink-soft">
-                        {{ product.specs?.display }}
-                    </td>
-                    <td class="px-4 py-3 text-ink-soft">
-                        {{ product.specs?.weight }}
-                    </td>
-                    <td class="px-4 py-2 text-right">
-                        <span class="inline-block bg-price px-2 pt-1 pb-0.5"
-                            ><Price :value="product.price" size="sm"
-                        /></span>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
-    </section>
-</template>
-<script setup lang="ts">
-import Price from "../Products/Price.vue";
-import { lineColor, primaryCategory } from "../../data/categories";
-import type { Product } from "../../types/api";
-defineProps<{ products: Product[] }>();
-</script>
-````
-
-## File: resources/js/components/Products/SingleProduct.vue
-````vue
-<template>
-    <div
-        v-if="error"
-        role="alert"
-        class="mx-auto max-w-xl border border-rule bg-tag p-8 text-center"
-    >
-        <h1 class="text-2xl font-bold">This laptop isn't on the shelf</h1>
-        <p class="mt-2 text-ink-soft">
-            It may have been moved or the link is wrong.
-        </p>
-        <base-button to="/products" variant="secondary" class="mt-6"
-            >Browse all laptops</base-button
-        >
-    </div>
-    <base-loading-spinner
-        v-else-if="!data"
-        label="Loading product ..."
-        :count="1"
-    />
-    <article v-else>
-        <nav aria-label="Breadcrumb" class="mb-6 text-sm text-ink-soft">
-            <ol class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                <li>
-                    <router-link to="/" class="hover:text-ink"
-                        >Home</router-link
-                    >
-                </li>
-                <li aria-hidden="true">
-                    <ChevronRight :size="14" />
-                </li>
-                <li>
-                    <router-link to="/products" class="hover:text-ink"
-                        >All laptops</router-link
-                    >
-                </li>
-                <template v-if="category">
-                    <li aria-hidden="true">
-                        <ChevronRight :size="14" />
-                    </li>
-                    <li>
-                        <router-link
-                            :to="{
-                                path: '/products',
-                                query: { category: category.slug },
-                            }"
-                            class="hover:text-ink"
-                            >{{ category.name }}</router-link
-                        >
-                    </li>
-                </template>
-                <li aria-hidden="true">
-                    <ChevronRight :size="14" />
-                </li>
-                <li aria-current="page" class="font-semibold text-ink">
-                    {{ data.name }}
-                </li>
-            </ol>
-        </nav>
-        <div class="grid gap-8 lg:grid-cols-12 lg:gap-12">
-            <div class="lg:col-span-7">
-                <p class="mb-2 text-xs text-ink-faint">
-                    Item no. {{ data.id }}
-                </p>
-                <ProductStage
-                    :src="data.imageUrl"
-                    :alt="data.name"
-                    eager
-                    class="aspect-4/3 border border-rule"
-                />
-            </div>
-            <div class="lg:col-span-5 lg:pt-6">
-                <p
-                    v-if="category"
-                    class="inline-flex items-center gap-2 border border-rule bg-tag px-2.5 py-1 text-xs font-semibold tracking-wide text-ink-soft uppercase"
-                >
-                    <span
-                        class="size-2.5"
-                        :style="{ background: lineColor(category.slug) }"
-                        aria-hidden="true"
-                    />
-                    {{ category.name }}
-                </p>
-                <h1
-                    class="mt-3 font-condensed text-4xl leading-none font-black tracking-tight sm:text-5xl"
-                >
-                    {{ data.name }}
-                </h1>
-                <p
-                    v-if="summary"
-                    data-testid="spec-summary"
-                    class="mt-3 text-[1.05rem] text-ink-soft"
-                >
-                    {{ summary }}
-                </p>
-                <div class="mt-6 inline-block bg-price px-3 pt-3 pb-2">
-                    <Price :value="data.price" size="xl" />
-                </div>
-                <div
-                    class="mt-6 border border-dashed border-ink-faint bg-shelf p-5"
-                >
-                    <p
-                        class="inline-block bg-ink px-2 py-1 text-xs font-bold tracking-wide text-white uppercase"
-                    >
-                        Demo store
-                    </p>
-                    <ul class="mt-4 space-y-3 text-[0.95rem]">
-                        <li
-                            v-for="fact in demoFacts"
-                            :key="fact.text"
-                            class="flex items-start gap-3"
-                        >
-                            <component
-                                :is="fact.icon"
-                                :size="20"
-                                class="mt-0.5 shrink-0"
-                                aria-hidden="true"
-                            />
-                            <span>{{ fact.text }}</span>
-                        </li>
-                    </ul>
-                </div>
-                <AddToCartButton :product="data" size="lg" block class="mt-6" />
-                <p
-                    v-if="store.quantityOf(data.slug)"
-                    class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-4 text-sm"
-                    aria-live="polite"
-                >
-                    <span
-                        ><strong>{{ store.quantityOf(data.slug) }}</strong> in
-                        your cart</span
-                    >
-                    <router-link to="/checkout" class="font-semibold underline"
-                        >Go to checkout</router-link
-                    >
-                </p>
-            </div>
-        </div>
-        <div
-            class="mt-12 grid gap-8 border-t-2 border-ink pt-10 lg:grid-cols-12 lg:gap-12"
-        >
-            <section aria-labelledby="about-heading" class="lg:col-span-5">
-                <h2
-                    id="about-heading"
-                    class="font-expanded text-sm font-bold tracking-wide uppercase"
-                >
-                    About this laptop
-                </h2>
-                <p class="mt-4 max-w-prose text-[1.05rem] leading-relaxed">
-                    {{ data.description }}
-                </p>
-            </section>
-            <section
-                v-if="specs.length"
-                aria-labelledby="spec-heading"
-                class="lg:col-span-7"
-            >
-                <h2
-                    id="spec-heading"
-                    class="font-expanded text-sm font-bold tracking-wide uppercase"
-                >
-                    Product data sheet
-                </h2>
-                <dl class="mt-4 divide-y divide-rule border border-rule bg-tag">
-                    <div
-                        v-for="spec in specs"
-                        :key="spec.key"
-                        class="grid grid-cols-[8rem_1fr] gap-4 px-4 py-3 text-[0.95rem] sm:grid-cols-[10rem_1fr] sm:px-5"
-                    >
-                        <dt class="text-ink-soft">{{ spec.label }}</dt>
-                        <dd class="font-medium">{{ spec.value }}</dd>
-                    </div>
-                </dl>
-            </section>
-        </div>
-    </article>
-</template>
-<script setup lang="ts">
-import { computed } from "vue";
-import { useRoute } from "vue-router";
-import {
-    ChevronRight,
-    CreditCard,
-    PackageCheck,
-    ShieldCheck,
-} from "@lucide/vue";
-import BaseButton from "../base/BaseButton.vue";
-import BaseLoadingSpinner from "../base/BaseLoadingSpinner.vue";
-import Price from "./Price.vue";
-import ProductStage from "./ProductStage.vue";
-import AddToCartButton from "./AddToCartButton.vue";
-import { useProduct } from "../../composables/useApi";
-import { usePageTitle } from "../../composables/usePageTitle";
-import { MAX_QUANTITY, useCart } from "../../store/useCart";
-import { lineColor, primaryCategory } from "../../data/categories";
-import { specSheet, specSummary } from "../../utils/specs";
-const route = useRoute();
-const store = useCart();
-const { data, error } = useProduct(() => {
-    const { slug } = route.params;
-    return Array.isArray(slug) ? slug[0] : slug;
-});
-const category = computed(() => primaryCategory(data.value));
-const specs = computed(() => specSheet(data.value?.specs));
-const summary = computed(() => specSummary(data.value?.specs).join(" · "));
-const demoFacts = [
-    {
-        icon: CreditCard,
-        text: "Test payments only. Pay with card 4242 4242 4242 4242.",
-    },
-    {
-        icon: ShieldCheck,
-        text: "The price is looked up again on the server at checkout.",
-    },
-    {
-        icon: PackageCheck,
-        text: `Up to ${MAX_QUANTITY} of each laptop per order.`,
-    },
-];
-usePageTitle(() => data.value?.name);
-</script>
-````
-
-## File: tests/Vue/Products/SingleProduct.spec.ts
-````typescript
-import { fireEvent, render, screen } from "@testing-library/vue";
-import { createPinia, setActivePinia } from "pinia";
-import useSWRV from "swrv";
-import SingleProduct from "../../../resources/js/components/Products/SingleProduct.vue";
-import { useCart } from "../../../resources/js/store/useCart";
-import formatPrice from "../../../resources/js/utils/functions";
-import type { Product } from "../../../resources/js/types/api";
-import { RouterLink, swrvResponse } from "../helpers";
-vi.mock("swrv", () => ({ default: vi.fn() }));
-const route = vi.hoisted(() => ({
-    params: { slug: "kestrel-pro-14" } as { slug: string | string[] },
-}));
-vi.mock("vue-router", () => ({
-    useRoute: vi.fn(() => route),
-}));
-const product: Product = {
-    id: 3,
-    name: "Kestrel Pro 14",
-    price: 24990,
-    slug: "kestrel-pro-14",
-    imageUrl: "/images/products/kestrel-pro-14.jpg",
-    description: "A compact workstation.",
-    specs: { display: "14.5 inch OLED", memory: "32 GB" },
-    categories: [{ id: 2, name: "Creator", slug: "creator" }],
-};
-beforeEach(() => {
-    setActivePinia(createPinia());
-    route.params = { slug: "kestrel-pro-14" };
-});
-const renderProduct = () =>
-    render(SingleProduct, {
-        global: { components: { "router-link": RouterLink } },
-    });
-const swrvKey = (): unknown => {
-    const key = vi.mocked(useSWRV).mock.lastCall?.[0];
-    return typeof key === "function" ? key() : key;
-};
-test("shows the product, its data sheet, and adds it to the cart", async () => {
-    vi.mocked(useSWRV<Product, Error>).mockReturnValue(swrvResponse(product));
-    const addToCart = vi.spyOn(useCart(), "addToCart");
-    render(SingleProduct, {
-        global: { components: { "router-link": RouterLink } },
-    });
-    expect(
-        screen.getByRole("heading", { level: 1, name: product.name }),
-    ).toBeInTheDocument();
-    expect(
-        screen.getByText(formatPrice(product.price).replace(/\s/g, " ")),
-    ).toBeInTheDocument();
-    expect(screen.getByText(product.description)).toBeInTheDocument();
-    expect(screen.getByText("14.5 inch OLED")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Creator" })).toBeInTheDocument();
-    expect(screen.getByText("Item no. 3")).toBeInTheDocument();
-    expect(screen.getByTestId("spec-summary")).toHaveTextContent(
-        "32 GB · 14.5 inch OLED",
-    );
-    expect(screen.getByRole("img", { name: product.name })).toHaveAttribute(
-        "src",
-        product.imageUrl,
-    );
-    await fireEvent.click(screen.getByRole("button", { name: /add to cart/i }));
-    expect(addToCart).toHaveBeenCalledTimes(1);
-    expect(addToCart).toHaveBeenCalledWith({ item: product });
-});
-test("shows a not-found message when the product does not exist", () => {
-    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
-        swrvResponse<Product>(undefined, new Error("404")),
-    );
-    render(SingleProduct, {
-        global: { components: { "router-link": RouterLink } },
-    });
-    expect(
-        screen.getByRole("heading", { name: "This laptop isn't on the shelf" }),
-    ).toBeInTheDocument();
-});
-test("shows a loading state until the product arrives", () => {
-    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
-        swrvResponse<Product>(undefined),
-    );
-    renderProduct();
-    expect(screen.queryByRole("heading")).toBeNull();
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(swrvKey()).toBe("/api/product/kestrel-pro-14");
-});
-test("uses the first slug segment when the route param is repeated", () => {
-    route.params = { slug: ["kestrel-pro-14", "extra"] };
-    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
-        swrvResponse<Product>(undefined),
-    );
-    renderProduct();
-    expect(swrvKey()).toBe("/api/product/kestrel-pro-14");
-});
-test("names the page after the product and links to checkout once in the cart", async () => {
-    vi.mocked(useSWRV<Product, Error>).mockReturnValue(swrvResponse(product));
-    useCart().addToCart({ item: product });
-    renderProduct();
-    expect(document.title).toBe(`${product.name} · Hyllekant`);
-    expect(screen.getByText("1")).toBeInTheDocument();
-    expect(screen.getByText(/in your cart/)).toBeInTheDocument();
-    expect(
-        screen.getByRole("link", { name: "Go to checkout" }),
-    ).toBeInTheDocument();
-});
-test("skips the aisle crumb and data sheet when the product has neither", () => {
-    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
-        swrvResponse<Product>({ ...product, specs: {}, categories: [] }),
-    );
-    renderProduct();
-    expect(screen.queryByRole("link", { name: "Creator" })).toBeNull();
-    expect(screen.queryByText("Product data sheet")).toBeNull();
-    expect(screen.queryByTestId("spec-summary")).toBeNull();
-    expect(screen.getByText("About this laptop")).toBeInTheDocument();
-    expect(screen.queryByText(/in your cart/)).toBeNull();
-});
-````
-
 ## File: .gitignore
 ````
 /node_modules
@@ -15948,6 +15735,101 @@ yarn-error.log
     "minimum-stability": "stable",
     "prefer-stable": true
 }
+````
+
+## File: resources/js/components/Index/RangeTable.vue
+````vue
+<template>
+    <section
+        class="relative overflow-x-auto border border-ink bg-tag"
+        aria-labelledby="range-heading"
+    >
+        <table class="w-full min-w-[56rem] border-collapse text-left text-sm">
+            <caption class="sr-only">
+                Every laptop in the range with its key specs and price
+            </caption>
+            <thead class="bg-ink text-white">
+                <tr>
+                    <th
+                        scope="col"
+                        class="sticky left-0 bg-ink px-4 py-3 font-semibold"
+                    >
+                        Model
+                    </th>
+                    <th scope="col" class="px-4 py-3 font-semibold">Aisle</th>
+                    <th scope="col" class="px-4 py-3 font-semibold">
+                        Processor
+                    </th>
+                    <th scope="col" class="px-4 py-3 font-semibold">Memory</th>
+                    <th scope="col" class="px-4 py-3 font-semibold">Display</th>
+                    <th scope="col" class="px-4 py-3 font-semibold">Weight</th>
+                    <th scope="col" class="px-4 py-3 text-right font-semibold">
+                        Price
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr
+                    v-for="product in products"
+                    :key="product.id"
+                    class="group border-t border-rule hover:bg-shelf"
+                >
+                    <th
+                        scope="row"
+                        class="sticky left-0 bg-tag px-4 py-3 font-semibold group-hover:bg-shelf"
+                    >
+                        <router-link
+                            :to="{
+                                name: 'single.product',
+                                params: { slug: product.slug },
+                            }"
+                            class="hover:underline"
+                        >
+                            {{ product.name }}
+                        </router-link>
+                    </th>
+                    <td class="px-4 py-3">
+                        <span class="inline-flex items-center gap-2">
+                            <span
+                                class="size-2.5"
+                                :style="{
+                                    background: lineColor(
+                                        primaryCategory(product)?.slug,
+                                    ),
+                                }"
+                                aria-hidden="true"
+                            />
+                            {{ primaryCategory(product)?.name }}
+                        </span>
+                    </td>
+                    <td class="px-4 py-3 text-ink-soft">
+                        {{ product.specs?.processor }}
+                    </td>
+                    <td class="px-4 py-3 text-ink-soft">
+                        {{ product.specs?.memory }}
+                    </td>
+                    <td class="px-4 py-3 text-ink-soft">
+                        {{ product.specs?.display }}
+                    </td>
+                    <td class="px-4 py-3 text-ink-soft">
+                        {{ product.specs?.weight }}
+                    </td>
+                    <td class="px-4 py-2 text-right">
+                        <span class="inline-block bg-price px-2 pt-1 pb-0.5"
+                            ><Price :value="product.price" size="sm"
+                        /></span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </section>
+</template>
+<script setup lang="ts">
+import Price from "../Products/Price.vue";
+import { lineColor, primaryCategory } from "../../data/categories";
+import type { Product } from "../../types/api";
+defineProps<{ products: Product[] }>();
+</script>
 ````
 
 ## File: tests/Browser/ShopTest.php
@@ -16084,6 +15966,124 @@ class ShopTest extends DuskTestCase
 }
 ````
 
+## File: tests/Vue/Products/SingleProduct.spec.ts
+````typescript
+import { fireEvent, render, screen } from "@testing-library/vue";
+import { createPinia, setActivePinia } from "pinia";
+import useSWRV from "swrv";
+import SingleProduct from "../../../resources/js/components/Products/SingleProduct.vue";
+import { useCart } from "../../../resources/js/store/useCart";
+import formatPrice from "../../../resources/js/utils/functions";
+import type { Product } from "../../../resources/js/types/api";
+import { RouterLink, swrvResponse } from "../helpers";
+vi.mock("swrv", () => ({ default: vi.fn() }));
+const route = vi.hoisted(() => ({
+    params: { slug: "kestrel-pro-14" } as { slug: string | string[] },
+}));
+vi.mock("vue-router", () => ({
+    useRoute: vi.fn(() => route),
+}));
+const product: Product = {
+    id: 3,
+    name: "Kestrel Pro 14",
+    price: 24990,
+    slug: "kestrel-pro-14",
+    imageUrl: "/images/products/kestrel-pro-14.jpg",
+    description: "A compact workstation.",
+    specs: { display: "14.5 inch OLED", memory: "32 GB" },
+    categories: [{ id: 2, name: "Creator", slug: "creator" }],
+};
+beforeEach(() => {
+    setActivePinia(createPinia());
+    route.params = { slug: "kestrel-pro-14" };
+});
+const renderProduct = () =>
+    render(SingleProduct, {
+        global: { components: { "router-link": RouterLink } },
+    });
+const swrvKey = (): unknown => {
+    const key = vi.mocked(useSWRV).mock.lastCall?.[0];
+    return typeof key === "function" ? key() : key;
+};
+test("shows the product, its data sheet, and adds it to the cart", async () => {
+    vi.mocked(useSWRV<Product, Error>).mockReturnValue(swrvResponse(product));
+    const addToCart = vi.spyOn(useCart(), "addToCart");
+    render(SingleProduct, {
+        global: { components: { "router-link": RouterLink } },
+    });
+    expect(
+        screen.getByRole("heading", { level: 1, name: product.name }),
+    ).toBeInTheDocument();
+    expect(
+        screen.getByText(formatPrice(product.price).replace(/\s/g, " ")),
+    ).toBeInTheDocument();
+    expect(screen.getByText(product.description)).toBeInTheDocument();
+    expect(screen.getByText("14.5 inch OLED")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Creator" })).toBeInTheDocument();
+    expect(screen.getByText("Item no. 3")).toBeInTheDocument();
+    expect(screen.getByTestId("spec-summary")).toHaveTextContent(
+        "32 GB · 14.5 inch OLED",
+    );
+    expect(screen.getByRole("img", { name: product.name })).toHaveAttribute(
+        "src",
+        product.imageUrl,
+    );
+    await fireEvent.click(screen.getByRole("button", { name: /add to cart/i }));
+    expect(addToCart).toHaveBeenCalledTimes(1);
+    expect(addToCart).toHaveBeenCalledWith({ item: product });
+});
+test("shows a not-found message when the product does not exist", () => {
+    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
+        swrvResponse<Product>(undefined, new Error("404")),
+    );
+    render(SingleProduct, {
+        global: { components: { "router-link": RouterLink } },
+    });
+    expect(
+        screen.getByRole("heading", { name: "This laptop isn't on the shelf" }),
+    ).toBeInTheDocument();
+});
+test("shows a loading state until the product arrives", () => {
+    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
+        swrvResponse<Product>(undefined),
+    );
+    renderProduct();
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(swrvKey()).toBe("/api/product/kestrel-pro-14");
+});
+test("uses the first slug segment when the route param is repeated", () => {
+    route.params = { slug: ["kestrel-pro-14", "extra"] };
+    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
+        swrvResponse<Product>(undefined),
+    );
+    renderProduct();
+    expect(swrvKey()).toBe("/api/product/kestrel-pro-14");
+});
+test("names the page after the product and links to checkout once in the cart", async () => {
+    vi.mocked(useSWRV<Product, Error>).mockReturnValue(swrvResponse(product));
+    useCart().addToCart({ item: product });
+    renderProduct();
+    expect(document.title).toBe(`${product.name} · Hyllekant`);
+    expect(screen.getByText("1")).toBeInTheDocument();
+    expect(screen.getByText(/in your cart/)).toBeInTheDocument();
+    expect(
+        screen.getByRole("link", { name: "Go to checkout" }),
+    ).toBeInTheDocument();
+});
+test("skips the aisle crumb and data sheet when the product has neither", () => {
+    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
+        swrvResponse<Product>({ ...product, specs: {}, categories: [] }),
+    );
+    renderProduct();
+    expect(screen.queryByRole("link", { name: "Creator" })).toBeNull();
+    expect(screen.queryByText("Product data sheet")).toBeNull();
+    expect(screen.queryByTestId("spec-summary")).toBeNull();
+    expect(screen.getByText("About this laptop")).toBeInTheDocument();
+    expect(screen.queryByText(/in your cart/)).toBeNull();
+});
+````
+
 ## File: package.json
 ````json
 {
@@ -16127,7 +16127,7 @@ class ShopTest extends DuskTestCase
         "@vue/tsconfig": "^0.9.1",
         "jsdom": "31.0.1",
         "laravel-vite-plugin": "3.2.1",
-        "prettier": "3.10.1",
+        "prettier": "3.10.2",
         "tailwindcss": "4.3.5",
         "typescript": "^6.0.3",
         "vite": "8.4.1",
