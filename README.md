@@ -117,8 +117,6 @@ More: [all redesign screenshots](DOCS/screenshots/after) · [previous design](DO
 | GET | `/api/categories/{slug}` | Category with its products |
 | POST | `/api/purchase` | Place an order: customer fields, `payment_method_id` and `cart: [{id, quantity}]`. Returns 201, 422 on validation errors or 402 on payment failure |
 
-Product photo credits are in [DOCS/image-credits.md](DOCS/image-credits.md).
-
 ## TODO
 
 -   Consider adding an admin dashboard
