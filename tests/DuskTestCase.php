@@ -11,8 +11,6 @@ use PHPUnit\Framework\Attributes\BeforeClass;
 
 abstract class DuskTestCase extends BaseTestCase
 {
-    use CreatesApplication;
-
     /**
      * Prepare for Dusk test execution.
      */
@@ -42,10 +40,20 @@ abstract class DuskTestCase extends BaseTestCase
         })->all());
 
         return RemoteWebDriver::create(
-            $_ENV['DUSK_DRIVER_URL'] ?? env('DUSK_DRIVER_URL') ?? 'http://localhost:9515',
+            $this->driverUrl(),
             DesiredCapabilities::chrome()->setCapability(
                 ChromeOptions::CAPABILITY, $options
             )
         );
+    }
+
+    /**
+     * Read the WebDriver URL from the real environment, so it still works when config is cached.
+     */
+    private function driverUrl(): string
+    {
+        $url = $_ENV['DUSK_DRIVER_URL'] ?? getenv('DUSK_DRIVER_URL');
+
+        return is_string($url) && $url !== '' ? $url : 'http://localhost:9515';
     }
 }

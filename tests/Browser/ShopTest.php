@@ -29,14 +29,26 @@ class ShopTest extends DuskTestCase
      */
     private function assertNoAppConsoleErrors(Browser $browser): void
     {
-        $errors = collect($browser->driver->manage()->getLog('browser'))
-            ->filter(fn ($entry) => $entry['level'] === 'SEVERE')
-            // External resources (faker image hosts, js.stripe.com) are outside the app's control.
-            ->reject(fn ($entry) => ! str_contains($entry['message'], parse_url(config('app.url'), PHP_URL_HOST)))
-            ->reject(fn ($entry) => str_contains($entry['message'], 'Failed to load resource'))
-            ->pluck('message');
+        $appUrl = config('app.url');
+        $appHost = is_string($appUrl) ? parse_url($appUrl, PHP_URL_HOST) : null;
+        $this->assertIsString($appHost, 'APP_URL must include a host.');
 
-        $this->assertEmpty($errors->all(), "Console errors:\n".$errors->implode("\n"));
+        $errors = [];
+
+        foreach ($browser->driver->manage()->getLog('browser') as $entry) {
+            if (! is_array($entry) || ($entry['level'] ?? null) !== 'SEVERE' || ! is_string($entry['message'] ?? null)) {
+                continue;
+            }
+
+            $message = $entry['message'];
+
+            // External resources (faker image hosts, js.stripe.com) are outside the app's control.
+            if (str_contains($message, $appHost) && ! str_contains($message, 'Failed to load resource')) {
+                $errors[] = $message;
+            }
+        }
+
+        $this->assertEmpty($errors, "Console errors:\n".implode("\n", $errors));
     }
 
     public function test_home_carousel_opens_a_product(): void
