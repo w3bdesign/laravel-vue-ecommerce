@@ -1,7 +1,7 @@
 [![CircleCI](https://dl.circleci.com/status-badge/img/gh/w3bdesign/laravel-vue-ecommerce/tree/main.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/gh/w3bdesign/laravel-vue-ecommerce/tree/main)
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=w3bdesign_laravel-vue&metric=alert_status)](https://sonarcloud.io/dashboard?id=w3bdesign_laravel-vue)
 [![codecov](https://codecov.io/gh/w3bdesign/laravel-vue-ecommerce/graph/badge.svg)](https://codecov.io/gh/w3bdesign/laravel-vue-ecommerce)
-[![PHPStan](https://github.com/w3bdesign/laravel-vue-ecommerce/actions/workflows/phpstan.yml/badge.svg)](https://github.com/w3bdesign/laravel-vue-ecommerce/actions/workflows/phpstan.yml)
+[![PHPStan + Larastan](https://github.com/w3bdesign/laravel-vue-ecommerce/actions/workflows/phpstan.yml/badge.svg)](https://github.com/w3bdesign/laravel-vue-ecommerce/actions/workflows/phpstan.yml)
 [![PHPMD](https://github.com/w3bdesign/laravel-vue-ecommerce/actions/workflows/phpmd.yml/badge.svg)](https://github.com/w3bdesign/laravel-vue-ecommerce/actions/workflows/phpmd.yml)
 
 # Laravel eCommerce
@@ -41,6 +41,8 @@ More: [all redesign screenshots](DOCS/screenshots/after) · [previous design](DO
 -   Easily change currency by setting two environment variables: `CASHIER_CURRENCY` and `CASHIER_CURRENCY_LOCALE`
 
 -   Code linting with Laravel Pint
+
+-   Static analysis with PHPStan and [Larastan](https://github.com/larastan/larastan) at level max (app, config, database, routes and tests), plus PHPMD, both run in GitHub Actions
 
 -   "Hyllekant" shelf-tag design system built on Tailwind CSS 4 `@theme` tokens, self-hosted Archivo variable font and Lucide icons
 
@@ -100,6 +102,8 @@ More: [all redesign screenshots](DOCS/screenshots/after) · [previous design](DO
 -   Add your Stripe test keys (`STRIPE_KEY`, `STRIPE_SECRET`, `VITE_STRIPE_KEY`) to `.env` and pay with test card `4242 4242 4242 4242`
 
 -   Run the tests with `php artisan test`, `npm run type-check` (vue-tsc), `npm test` (Vitest) and `php artisan dusk` (requires Chrome and a running server)
+
+-   Run static analysis with `composer phpstan` (PHPStan + Larastan) and `composer phpmd`
 
 
 

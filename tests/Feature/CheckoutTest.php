@@ -57,6 +57,7 @@ class CheckoutTest extends TestCase
             ->assertJsonMissingPath('data');
 
         $this->assertSame(3097000, $order->total);
+        $this->assertNotNull($order->user);
         $this->assertSame(self::CUSTOMER_EMAIL, $order->user->email);
         $this->assertSame('Jane Doe', $order->user->name);
         $this->assertDatabaseHas('order_product', [
@@ -104,12 +105,12 @@ class CheckoutTest extends TestCase
         ]))->assertCreated();
 
         $this->assertDatabaseCount('users', 1);
-        $this->assertSame('Oslo', $user->fresh()->city);
+        $this->assertSame('Oslo', $user->refresh()->city);
         $this->assertTrue($user->is(Order::sole()->user));
     }
 
     /**
-     * @param  array<int, array{id: int|string, quantity: int}>  $cart  "laptop" is replaced with a real product id.
+     * @param  array<int, array{id: int|'laptop', quantity: int}>  $cart  "laptop" is replaced with a real product id.
      */
     #[DataProvider('invalidCarts')]
     public function test_invalid_carts_are_rejected(array $cart, string $errorKey): void
@@ -129,7 +130,7 @@ class CheckoutTest extends TestCase
     }
 
     /**
-     * @return array<string, array{0: array<int, array{id: int|string, quantity: int}>, 1: string}>
+     * @return array<string, array{0: array<int, array{id: int|'laptop', quantity: int}>, 1: string}>
      */
     public static function invalidCarts(): array
     {
@@ -179,6 +180,9 @@ class CheckoutTest extends TestCase
         $this->assertDatabaseCount('orders', 0);
     }
 
+    /**
+     * @param  callable(): Throwable  $makeException
+     */
     #[DataProvider('paymentFailures')]
     public function test_payment_failures_return_402_without_leaking_details(callable $makeException): void
     {
@@ -192,8 +196,9 @@ class CheckoutTest extends TestCase
             ['id' => $this->laptop->id, 'quantity' => 1],
         ]));
 
-        $response->assertStatus(402)->assertJsonStructure(['message']);
-        $this->assertStringNotContainsString('sk_secret_detail', $response->getContent());
+        $response->assertStatus(402)
+            ->assertJsonStructure(['message'])
+            ->assertDontSee('sk_secret_detail', false);
         $this->assertDatabaseCount('orders', 0);
     }
 
