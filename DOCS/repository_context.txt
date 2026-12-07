@@ -2250,6 +2250,293 @@ class OrderSeeder extends Seeder
 }
 ````
 
+## File: database/seeders/ProductSeeder.php
+````php
+<?php
+namespace Database\Seeders;
+use App\Models\Category;
+use App\Models\Product;
+use Illuminate\Database\Seeder;
+class ProductSeeder extends Seeder
+{
+    /**
+     * @var array<string, string> Category name keyed by slug.
+     */
+    private const CATEGORIES = [
+        'ultrabooks' => 'Ultrabooks',
+        'creator' => 'Creator',
+        'gaming' => 'Gaming',
+        'business' => 'Business',
+        'everyday' => 'Everyday',
+    ];
+    private const MEMORY_16GB_LPDDR5 = '16 GB LPDDR5';
+    private const SSD_512GB = '512 GB NVMe SSD';
+    private const SSD_1TB = '1 TB NVMe SSD';
+    private const INTEGRATED_GRAPHICS = 'Integrated graphics';
+    public function run(): void
+    {
+        $categories = collect(self::CATEGORIES)->map(
+            fn (string $name, string $slug) => Category::updateOrCreate(['slug' => $slug], ['name' => $name])
+        );
+        foreach ($this->catalog() as $item) {
+            $product = Product::updateOrCreate(['slug' => $item['slug']], [
+                'name' => $item['name'],
+                'description' => $item['description'],
+                'price' => $item['price'],
+                'imageUrl' => "/images/products/{$item['slug']}.jpg",
+                'specs' => $item['specs'],
+            ]);
+            $product->categories()->sync([$categories[$item['category']]->id]);
+        }
+    }
+    /**
+     * @return list<array{slug: string, name: string, category: string, price: int, description: string, specs: array<string, string>}>
+     */
+    private function catalog(): array
+    {
+        return [
+            ...$this->ultrabooks(),
+            ...$this->creatorLaptops(),
+            ...$this->gamingLaptops(),
+            ...$this->businessLaptops(),
+            ...$this->everydayLaptops(),
+        ];
+    }
+    /**
+     * @return list<array{slug: string, name: string, category: string, price: int, description: string, specs: array<string, string>}>
+     */
+    private function ultrabooks(): array
+    {
+        return [
+            [
+                'slug' => 'aurora-air-13',
+                'name' => 'Aurora Air 13',
+                'category' => 'ultrabooks',
+                'price' => 12990,
+                'description' => 'A thin aluminium 13-inch laptop built for carrying everywhere. The fanless design keeps it silent during writing, browsing and video calls, and two USB-C ports handle charging and displays.',
+                'specs' => [
+                    'display' => '13.3" IPS, 2560 x 1600, 400 nits',
+                    'processor' => '8-core low-power processor',
+                    'memory' => self::MEMORY_16GB_LPDDR5,
+                    'storage' => self::SSD_512GB,
+                    'graphics' => self::INTEGRATED_GRAPHICS,
+                    'battery' => '54 Wh, up to 15 hours',
+                    'weight' => '1.15 kg',
+                ],
+            ],
+            [
+                'slug' => 'aurora-air-15',
+                'name' => 'Aurora Air 15',
+                'category' => 'ultrabooks',
+                'price' => 15490,
+                'description' => 'The larger Aurora Air adds a 15-inch screen and a full-size keyboard while staying slim enough for a daily commute. A quiet single-fan cooler gives it a little more headroom for longer workloads.',
+                'specs' => [
+                    'display' => '15.3" IPS, 2880 x 1864, 500 nits',
+                    'processor' => '10-core low-power processor',
+                    'memory' => self::MEMORY_16GB_LPDDR5,
+                    'storage' => self::SSD_1TB,
+                    'graphics' => self::INTEGRATED_GRAPHICS,
+                    'battery' => '66 Wh, up to 16 hours',
+                    'weight' => '1.51 kg',
+                ],
+            ],
+        ];
+    }
+    /**
+     * @return list<array{slug: string, name: string, category: string, price: int, description: string, specs: array<string, string>}>
+     */
+    private function creatorLaptops(): array
+    {
+        return [
+            [
+                'slug' => 'kestrel-pro-14',
+                'name' => 'Kestrel Pro 14',
+                'category' => 'creator',
+                'price' => 24990,
+                'description' => 'A compact workstation for photo and video editing on the move. The 14-inch OLED panel covers the full DCI-P3 colour space, and a dedicated graphics chip accelerates exports and timeline playback.',
+                'specs' => [
+                    'display' => '14.5" OLED, 2880 x 1800, 120 Hz, 100% DCI-P3',
+                    'processor' => '14-core performance processor',
+                    'memory' => '32 GB LPDDR5X',
+                    'storage' => self::SSD_1TB,
+                    'graphics' => 'Dedicated GPU, 8 GB GDDR6',
+                    'battery' => '75 Wh, up to 11 hours',
+                    'weight' => '1.65 kg',
+                ],
+            ],
+            [
+                'slug' => 'kestrel-pro-16',
+                'name' => 'Kestrel Pro 16',
+                'category' => 'creator',
+                'price' => 32990,
+                'description' => 'The 16-inch Kestrel Pro gives colour-critical work more room, with a factory-calibrated mini-LED display and plenty of memory for large projects. An SD card reader and HDMI 2.1 make it easy to connect cameras and reference monitors.',
+                'specs' => [
+                    'display' => '16" mini-LED, 3456 x 2160, 120 Hz, 1000 nits peak',
+                    'processor' => '16-core performance processor',
+                    'memory' => '64 GB LPDDR5X',
+                    'storage' => '2 TB NVMe SSD',
+                    'graphics' => 'Dedicated GPU, 12 GB GDDR6',
+                    'battery' => '99.9 Wh, up to 12 hours',
+                    'weight' => '2.10 kg',
+                ],
+            ],
+            [
+                'slug' => 'studio-slate-13',
+                'name' => 'Studio Slate 13',
+                'category' => 'creator',
+                'price' => 14990,
+                'description' => 'A detachable tablet with a keyboard cover and a pressure-sensitive pen in the box. The 3:2 OLED screen suits illustration, handwritten notes and photo retouching.',
+                'specs' => [
+                    'display' => '13" OLED touchscreen, 2880 x 1920, 3:2',
+                    'processor' => '8-core low-power processor',
+                    'memory' => '16 GB LPDDR5X',
+                    'storage' => self::SSD_512GB,
+                    'graphics' => self::INTEGRATED_GRAPHICS,
+                    'battery' => '48 Wh, up to 10 hours',
+                    'weight' => '0.88 kg (tablet only)',
+                ],
+            ],
+        ];
+    }
+    /**
+     * @return list<array{slug: string, name: string, category: string, price: int, description: string, specs: array<string, string>}>
+     */
+    private function gamingLaptops(): array
+    {
+        return [
+            [
+                'slug' => 'vanta-g7',
+                'name' => 'Vanta G7',
+                'category' => 'gaming',
+                'price' => 21990,
+                'description' => 'A 15-inch gaming laptop with a fast 165 Hz display and a dual-fan cooling system. A per-key RGB keyboard and a wide range of ports make it a solid desktop replacement for current titles.',
+                'specs' => [
+                    'display' => '15.6" IPS, 2560 x 1440, 165 Hz',
+                    'processor' => '12-core performance processor',
+                    'memory' => '16 GB DDR5',
+                    'storage' => self::SSD_1TB,
+                    'graphics' => 'Dedicated GPU, 8 GB GDDR6',
+                    'battery' => '80 Wh, up to 6 hours',
+                    'weight' => '2.30 kg',
+                ],
+            ],
+            [
+                'slug' => 'vanta-g9-ultra',
+                'name' => 'Vanta G9 Ultra',
+                'category' => 'gaming',
+                'price' => 38990,
+                'description' => 'The flagship Vanta pairs a high-end graphics chip with a 240 Hz 17-inch screen for high-refresh gaming. Vapour-chamber cooling and a mechanical keyboard are built in, and two internal M.2 slots allow easy storage upgrades.',
+                'specs' => [
+                    'display' => '17.3" IPS, 2560 x 1600, 240 Hz',
+                    'processor' => '24-core performance processor',
+                    'memory' => '32 GB DDR5',
+                    'storage' => '2 TB NVMe SSD (2 x M.2 slots)',
+                    'graphics' => 'Dedicated GPU, 16 GB GDDR7',
+                    'battery' => '99 Wh, up to 5 hours',
+                    'weight' => '3.20 kg',
+                ],
+            ],
+        ];
+    }
+    /**
+     * @return list<array{slug: string, name: string, category: string, price: int, description: string, specs: array<string, string>}>
+     */
+    private function businessLaptops(): array
+    {
+        return [
+            [
+                'slug' => 'ledger-x1',
+                'name' => 'Ledger X1',
+                'category' => 'business',
+                'price' => 17490,
+                'description' => 'A lightweight 14-inch business laptop with a fingerprint reader, IR camera and a privacy shutter. The spill-resistant keyboard and matte display are designed for long days of documents and meetings.',
+                'specs' => [
+                    'display' => '14" IPS anti-glare, 1920 x 1200, 400 nits',
+                    'processor' => '10-core business processor',
+                    'memory' => self::MEMORY_16GB_LPDDR5,
+                    'storage' => self::SSD_512GB,
+                    'graphics' => self::INTEGRATED_GRAPHICS,
+                    'battery' => '57 Wh, up to 14 hours',
+                    'weight' => '1.12 kg',
+                ],
+            ],
+            [
+                'slug' => 'ledger-x5',
+                'name' => 'Ledger X5',
+                'category' => 'business',
+                'price' => 22490,
+                'description' => 'The Ledger X5 adds a sharper display, more memory and optional LTE connectivity to the business line. A Thunderbolt dock connection, smart-card reader and TPM 2.0 chip suit managed corporate fleets.',
+                'specs' => [
+                    'display' => '14" IPS anti-glare, 2880 x 1800, 500 nits',
+                    'processor' => '14-core business processor',
+                    'memory' => '32 GB LPDDR5X',
+                    'storage' => self::SSD_1TB,
+                    'graphics' => self::INTEGRATED_GRAPHICS,
+                    'battery' => '65 Wh, up to 15 hours',
+                    'weight' => '1.25 kg',
+                ],
+            ],
+            [
+                'slug' => 'tundra-rugged-14',
+                'name' => 'Tundra Rugged 14',
+                'category' => 'business',
+                'price' => 27990,
+                'description' => 'A semi-rugged laptop for field work, with a magnesium chassis, sealed ports and a sunlight-readable display. A second, hot-swappable battery lets it keep running while one pack is replaced.',
+                'specs' => [
+                    'display' => '14" IPS touchscreen, 1920 x 1080, 1000 nits',
+                    'processor' => '10-core business processor',
+                    'memory' => '16 GB DDR5',
+                    'storage' => self::SSD_512GB,
+                    'graphics' => self::INTEGRATED_GRAPHICS,
+                    'battery' => '2 x 53 Wh hot-swappable, up to 20 hours',
+                    'weight' => '2.40 kg',
+                ],
+            ],
+        ];
+    }
+    /**
+     * @return list<array{slug: string, name: string, category: string, price: int, description: string, specs: array<string, string>}>
+     */
+    private function everydayLaptops(): array
+    {
+        return [
+            [
+                'slug' => 'pebble-chromebook-14',
+                'name' => 'Pebble Chromebook 14',
+                'category' => 'everyday',
+                'price' => 4990,
+                'description' => 'An affordable Chromebook for browsing, streaming and schoolwork. It starts quickly, updates automatically and stores files in the cloud, with a comfortable keyboard and a full-HD screen.',
+                'specs' => [
+                    'display' => '14" IPS, 1920 x 1080',
+                    'processor' => '4-core efficiency processor',
+                    'memory' => '8 GB LPDDR4X',
+                    'storage' => '128 GB eMMC',
+                    'graphics' => self::INTEGRATED_GRAPHICS,
+                    'battery' => '47 Wh, up to 12 hours',
+                    'weight' => '1.40 kg',
+                ],
+            ],
+            [
+                'slug' => 'pebble-flip-13',
+                'name' => 'Pebble Flip 13',
+                'category' => 'everyday',
+                'price' => 7490,
+                'description' => 'A 2-in-1 convertible with a 360-degree hinge, so it works as a laptop, tent or tablet. The touchscreen supports an active stylus for notes and sketches.',
+                'specs' => [
+                    'display' => '13.3" IPS touchscreen, 1920 x 1080',
+                    'processor' => '6-core efficiency processor',
+                    'memory' => '8 GB LPDDR5',
+                    'storage' => '256 GB NVMe SSD',
+                    'graphics' => self::INTEGRATED_GRAPHICS,
+                    'battery' => '50 Wh, up to 11 hours',
+                    'weight' => '1.30 kg',
+                ],
+            ],
+        ];
+    }
+}
+````
+
 ## File: database/seeders/UserSeeder.php
 ````php
 <?php
@@ -7721,6 +8008,47 @@ class Handler extends ExceptionHandler
 }
 ````
 
+## File: app/Http/Controllers/Api/OrderController.php
+````php
+<?php
+namespace App\Http\Controllers\Api;
+use App\Actions\PlaceOrder;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreOrderRequest;
+use App\Http\Resources\OrderResource;
+use Illuminate\Http\JsonResponse;
+use Laravel\Cashier\Exceptions\IncompletePayment;
+use Stripe\Exception\ApiErrorException;
+use Stripe\Exception\CardException;
+use Throwable;
+class OrderController extends Controller
+{
+    public function store(StoreOrderRequest $request, PlaceOrder $placeOrder): JsonResponse|OrderResource
+    {
+        try {
+            $order = $placeOrder->handle($request->orderData());
+        } catch (IncompletePayment|CardException|ApiErrorException $exception) {
+            return $this->paymentFailed($exception);
+        }
+        return new OrderResource($order);
+    }
+    private function paymentFailed(Throwable $exception): JsonResponse
+    {
+        // CardException extends ApiErrorException, so it must be matched first.
+        $message = match (true) {
+            $exception instanceof IncompletePayment => 'Your payment requires additional confirmation and could not be completed.',
+            $exception instanceof CardException => 'Your card was declined. Please try a different payment method.',
+            default => null,
+        };
+        if ($message === null) {
+            report($exception);
+            $message = 'We could not process your payment. Please try again.';
+        }
+        return response()->json(['message' => $message], 402);
+    }
+}
+````
+
 ## File: app/Http/Controllers/Api/ProductController.php
 ````php
 <?php
@@ -8297,6 +8625,149 @@ return [
 ];
 ````
 
+## File: config/database.php
+````php
+<?php
+use Illuminate\Support\Str;
+use Pdo\Mysql;
+$mysqlSslCaAttribute = PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA;
+return [
+    /*
+    |--------------------------------------------------------------------------
+    | Default Database Connection Name
+    |--------------------------------------------------------------------------
+    |
+    | Here you may specify which of the database connections below you wish
+    | to use as your default connection for all database work. Of course
+    | you may use many connections at once using the Database library.
+    |
+    */
+    'default' => env('DB_CONNECTION', 'sqlite'),
+    /*
+    |--------------------------------------------------------------------------
+    | Database Connections
+    |--------------------------------------------------------------------------
+    |
+    | Here are each of the database connections setup for your application.
+    | Of course, examples of configuring each database platform that is
+    | supported by Laravel is shown below to make development simple.
+    |
+    |
+    | All database work in Laravel is done through the PHP PDO facilities
+    | so make sure you have the driver for your particular database of
+    | choice installed on your machine before you begin development.
+    |
+    */
+    'connections' => [
+        'sqlite' => [
+            'driver' => 'sqlite',
+            'url' => env('DATABASE_URL'),
+            'database' => env('DB_DATABASE', database_path('database.sqlite')),
+            'prefix' => '',
+            'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
+        ],
+        'sqlite_testing' => [
+            'driver' => 'sqlite',
+            'url' => env('DATABASE_URL'),
+            'database' => env('DB_DATABASE', database_path('testing.sqlite')),
+            'prefix' => '',
+            'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
+        ],
+        'mysql' => [
+            'driver' => 'mysql',
+            'url' => env('DATABASE_URL'),
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '3306'),
+            'database' => env('DB_DATABASE', 'forge'),
+            'username' => env('DB_USERNAME', 'forge'),
+            'password' => env('DB_PASSWORD', ''),
+            'unix_socket' => env('DB_SOCKET', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+            'options' => extension_loaded('pdo_mysql') ? array_filter([
+                $mysqlSslCaAttribute => env('MYSQL_ATTR_SSL_CA'),
+            ]) : [],
+        ],
+        'pgsql' => [
+            'driver' => 'pgsql',
+            'url' => env('DATABASE_URL'),
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '5432'),
+            'database' => env('DB_DATABASE', 'forge'),
+            'username' => env('DB_USERNAME', 'forge'),
+            'password' => env('DB_PASSWORD', ''),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => 'prefer',
+        ],
+        'sqlsrv' => [
+            'driver' => 'sqlsrv',
+            'url' => env('DATABASE_URL'),
+            'host' => env('DB_HOST', 'localhost'),
+            'port' => env('DB_PORT', '1433'),
+            'database' => env('DB_DATABASE', 'forge'),
+            'username' => env('DB_USERNAME', 'forge'),
+            'password' => env('DB_PASSWORD', ''),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            // 'encrypt' => env('DB_ENCRYPT', 'yes'),
+            // 'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'false'),
+        ],
+    ],
+    /*
+    |--------------------------------------------------------------------------
+    | Migration Repository Table
+    |--------------------------------------------------------------------------
+    |
+    | This table keeps track of all the migrations that have already run for
+    | your application. Using this information, we can determine which of
+    | the migrations on disk haven't actually been run in the database.
+    |
+    */
+    'migrations' => 'migrations',
+    /*
+    |--------------------------------------------------------------------------
+    | Redis Databases
+    |--------------------------------------------------------------------------
+    |
+    | Redis is an open source, fast, and advanced key-value store that also
+    | provides a richer body of commands than a typical key-value system
+    | such as APC or Memcached. Laravel makes it easy to dig right in.
+    |
+    */
+    'redis' => [
+        'client' => env('REDIS_CLIENT', 'phpredis'),
+        'options' => [
+            'cluster' => env('REDIS_CLUSTER', 'redis'),
+            'prefix' => env('REDIS_PREFIX', Str::slug((string) env('APP_NAME', 'laravel'), '_').'_database_'),
+        ],
+        'default' => [
+            'url' => env('REDIS_URL'),
+            'host' => env('REDIS_HOST', '127.0.0.1'),
+            'username' => env('REDIS_USERNAME'),
+            'password' => env('REDIS_PASSWORD'),
+            'port' => env('REDIS_PORT', '6379'),
+            'database' => env('REDIS_DB', '0'),
+        ],
+        'cache' => [
+            'url' => env('REDIS_URL'),
+            'host' => env('REDIS_HOST', '127.0.0.1'),
+            'username' => env('REDIS_USERNAME'),
+            'password' => env('REDIS_PASSWORD'),
+            'port' => env('REDIS_PORT', '6379'),
+            'database' => env('REDIS_CACHE_DB', '1'),
+        ],
+    ],
+];
+````
+
 ## File: config/sanctum.php
 ````php
 <?php
@@ -8685,293 +9156,6 @@ class DatabaseSeeder extends Seeder
 }
 ````
 
-## File: database/seeders/ProductSeeder.php
-````php
-<?php
-namespace Database\Seeders;
-use App\Models\Category;
-use App\Models\Product;
-use Illuminate\Database\Seeder;
-class ProductSeeder extends Seeder
-{
-    /**
-     * @var array<string, string> Category name keyed by slug.
-     */
-    private const CATEGORIES = [
-        'ultrabooks' => 'Ultrabooks',
-        'creator' => 'Creator',
-        'gaming' => 'Gaming',
-        'business' => 'Business',
-        'everyday' => 'Everyday',
-    ];
-    private const MEMORY_16GB_LPDDR5 = '16 GB LPDDR5';
-    private const SSD_512GB = '512 GB NVMe SSD';
-    private const SSD_1TB = '1 TB NVMe SSD';
-    private const INTEGRATED_GRAPHICS = 'Integrated graphics';
-    public function run(): void
-    {
-        $categories = collect(self::CATEGORIES)->map(
-            fn (string $name, string $slug) => Category::updateOrCreate(['slug' => $slug], ['name' => $name])
-        );
-        foreach ($this->catalog() as $item) {
-            $product = Product::updateOrCreate(['slug' => $item['slug']], [
-                'name' => $item['name'],
-                'description' => $item['description'],
-                'price' => $item['price'],
-                'imageUrl' => "/images/products/{$item['slug']}.jpg",
-                'specs' => $item['specs'],
-            ]);
-            $product->categories()->sync([$categories[$item['category']]->id]);
-        }
-    }
-    /**
-     * @return list<array{slug: string, name: string, category: string, price: int, description: string, specs: array<string, string>}>
-     */
-    private function catalog(): array
-    {
-        return [
-            ...$this->ultrabooks(),
-            ...$this->creatorLaptops(),
-            ...$this->gamingLaptops(),
-            ...$this->businessLaptops(),
-            ...$this->everydayLaptops(),
-        ];
-    }
-    /**
-     * @return list<array{slug: string, name: string, category: string, price: int, description: string, specs: array<string, string>}>
-     */
-    private function ultrabooks(): array
-    {
-        return [
-            [
-                'slug' => 'aurora-air-13',
-                'name' => 'Aurora Air 13',
-                'category' => 'ultrabooks',
-                'price' => 12990,
-                'description' => 'A thin aluminium 13-inch laptop built for carrying everywhere. The fanless design keeps it silent during writing, browsing and video calls, and two USB-C ports handle charging and displays.',
-                'specs' => [
-                    'display' => '13.3" IPS, 2560 x 1600, 400 nits',
-                    'processor' => '8-core low-power processor',
-                    'memory' => self::MEMORY_16GB_LPDDR5,
-                    'storage' => self::SSD_512GB,
-                    'graphics' => self::INTEGRATED_GRAPHICS,
-                    'battery' => '54 Wh, up to 15 hours',
-                    'weight' => '1.15 kg',
-                ],
-            ],
-            [
-                'slug' => 'aurora-air-15',
-                'name' => 'Aurora Air 15',
-                'category' => 'ultrabooks',
-                'price' => 15490,
-                'description' => 'The larger Aurora Air adds a 15-inch screen and a full-size keyboard while staying slim enough for a daily commute. A quiet single-fan cooler gives it a little more headroom for longer workloads.',
-                'specs' => [
-                    'display' => '15.3" IPS, 2880 x 1864, 500 nits',
-                    'processor' => '10-core low-power processor',
-                    'memory' => self::MEMORY_16GB_LPDDR5,
-                    'storage' => self::SSD_1TB,
-                    'graphics' => self::INTEGRATED_GRAPHICS,
-                    'battery' => '66 Wh, up to 16 hours',
-                    'weight' => '1.51 kg',
-                ],
-            ],
-        ];
-    }
-    /**
-     * @return list<array{slug: string, name: string, category: string, price: int, description: string, specs: array<string, string>}>
-     */
-    private function creatorLaptops(): array
-    {
-        return [
-            [
-                'slug' => 'kestrel-pro-14',
-                'name' => 'Kestrel Pro 14',
-                'category' => 'creator',
-                'price' => 24990,
-                'description' => 'A compact workstation for photo and video editing on the move. The 14-inch OLED panel covers the full DCI-P3 colour space, and a dedicated graphics chip accelerates exports and timeline playback.',
-                'specs' => [
-                    'display' => '14.5" OLED, 2880 x 1800, 120 Hz, 100% DCI-P3',
-                    'processor' => '14-core performance processor',
-                    'memory' => '32 GB LPDDR5X',
-                    'storage' => self::SSD_1TB,
-                    'graphics' => 'Dedicated GPU, 8 GB GDDR6',
-                    'battery' => '75 Wh, up to 11 hours',
-                    'weight' => '1.65 kg',
-                ],
-            ],
-            [
-                'slug' => 'kestrel-pro-16',
-                'name' => 'Kestrel Pro 16',
-                'category' => 'creator',
-                'price' => 32990,
-                'description' => 'The 16-inch Kestrel Pro gives colour-critical work more room, with a factory-calibrated mini-LED display and plenty of memory for large projects. An SD card reader and HDMI 2.1 make it easy to connect cameras and reference monitors.',
-                'specs' => [
-                    'display' => '16" mini-LED, 3456 x 2160, 120 Hz, 1000 nits peak',
-                    'processor' => '16-core performance processor',
-                    'memory' => '64 GB LPDDR5X',
-                    'storage' => '2 TB NVMe SSD',
-                    'graphics' => 'Dedicated GPU, 12 GB GDDR6',
-                    'battery' => '99.9 Wh, up to 12 hours',
-                    'weight' => '2.10 kg',
-                ],
-            ],
-            [
-                'slug' => 'studio-slate-13',
-                'name' => 'Studio Slate 13',
-                'category' => 'creator',
-                'price' => 14990,
-                'description' => 'A detachable tablet with a keyboard cover and a pressure-sensitive pen in the box. The 3:2 OLED screen suits illustration, handwritten notes and photo retouching.',
-                'specs' => [
-                    'display' => '13" OLED touchscreen, 2880 x 1920, 3:2',
-                    'processor' => '8-core low-power processor',
-                    'memory' => '16 GB LPDDR5X',
-                    'storage' => self::SSD_512GB,
-                    'graphics' => self::INTEGRATED_GRAPHICS,
-                    'battery' => '48 Wh, up to 10 hours',
-                    'weight' => '0.88 kg (tablet only)',
-                ],
-            ],
-        ];
-    }
-    /**
-     * @return list<array{slug: string, name: string, category: string, price: int, description: string, specs: array<string, string>}>
-     */
-    private function gamingLaptops(): array
-    {
-        return [
-            [
-                'slug' => 'vanta-g7',
-                'name' => 'Vanta G7',
-                'category' => 'gaming',
-                'price' => 21990,
-                'description' => 'A 15-inch gaming laptop with a fast 165 Hz display and a dual-fan cooling system. A per-key RGB keyboard and a wide range of ports make it a solid desktop replacement for current titles.',
-                'specs' => [
-                    'display' => '15.6" IPS, 2560 x 1440, 165 Hz',
-                    'processor' => '12-core performance processor',
-                    'memory' => '16 GB DDR5',
-                    'storage' => self::SSD_1TB,
-                    'graphics' => 'Dedicated GPU, 8 GB GDDR6',
-                    'battery' => '80 Wh, up to 6 hours',
-                    'weight' => '2.30 kg',
-                ],
-            ],
-            [
-                'slug' => 'vanta-g9-ultra',
-                'name' => 'Vanta G9 Ultra',
-                'category' => 'gaming',
-                'price' => 38990,
-                'description' => 'The flagship Vanta pairs a high-end graphics chip with a 240 Hz 17-inch screen for high-refresh gaming. Vapour-chamber cooling and a mechanical keyboard are built in, and two internal M.2 slots allow easy storage upgrades.',
-                'specs' => [
-                    'display' => '17.3" IPS, 2560 x 1600, 240 Hz',
-                    'processor' => '24-core performance processor',
-                    'memory' => '32 GB DDR5',
-                    'storage' => '2 TB NVMe SSD (2 x M.2 slots)',
-                    'graphics' => 'Dedicated GPU, 16 GB GDDR7',
-                    'battery' => '99 Wh, up to 5 hours',
-                    'weight' => '3.20 kg',
-                ],
-            ],
-        ];
-    }
-    /**
-     * @return list<array{slug: string, name: string, category: string, price: int, description: string, specs: array<string, string>}>
-     */
-    private function businessLaptops(): array
-    {
-        return [
-            [
-                'slug' => 'ledger-x1',
-                'name' => 'Ledger X1',
-                'category' => 'business',
-                'price' => 17490,
-                'description' => 'A lightweight 14-inch business laptop with a fingerprint reader, IR camera and a privacy shutter. The spill-resistant keyboard and matte display are designed for long days of documents and meetings.',
-                'specs' => [
-                    'display' => '14" IPS anti-glare, 1920 x 1200, 400 nits',
-                    'processor' => '10-core business processor',
-                    'memory' => self::MEMORY_16GB_LPDDR5,
-                    'storage' => self::SSD_512GB,
-                    'graphics' => self::INTEGRATED_GRAPHICS,
-                    'battery' => '57 Wh, up to 14 hours',
-                    'weight' => '1.12 kg',
-                ],
-            ],
-            [
-                'slug' => 'ledger-x5',
-                'name' => 'Ledger X5',
-                'category' => 'business',
-                'price' => 22490,
-                'description' => 'The Ledger X5 adds a sharper display, more memory and optional LTE connectivity to the business line. A Thunderbolt dock connection, smart-card reader and TPM 2.0 chip suit managed corporate fleets.',
-                'specs' => [
-                    'display' => '14" IPS anti-glare, 2880 x 1800, 500 nits',
-                    'processor' => '14-core business processor',
-                    'memory' => '32 GB LPDDR5X',
-                    'storage' => self::SSD_1TB,
-                    'graphics' => self::INTEGRATED_GRAPHICS,
-                    'battery' => '65 Wh, up to 15 hours',
-                    'weight' => '1.25 kg',
-                ],
-            ],
-            [
-                'slug' => 'tundra-rugged-14',
-                'name' => 'Tundra Rugged 14',
-                'category' => 'business',
-                'price' => 27990,
-                'description' => 'A semi-rugged laptop for field work, with a magnesium chassis, sealed ports and a sunlight-readable display. A second, hot-swappable battery lets it keep running while one pack is replaced.',
-                'specs' => [
-                    'display' => '14" IPS touchscreen, 1920 x 1080, 1000 nits',
-                    'processor' => '10-core business processor',
-                    'memory' => '16 GB DDR5',
-                    'storage' => self::SSD_512GB,
-                    'graphics' => self::INTEGRATED_GRAPHICS,
-                    'battery' => '2 x 53 Wh hot-swappable, up to 20 hours',
-                    'weight' => '2.40 kg',
-                ],
-            ],
-        ];
-    }
-    /**
-     * @return list<array{slug: string, name: string, category: string, price: int, description: string, specs: array<string, string>}>
-     */
-    private function everydayLaptops(): array
-    {
-        return [
-            [
-                'slug' => 'pebble-chromebook-14',
-                'name' => 'Pebble Chromebook 14',
-                'category' => 'everyday',
-                'price' => 4990,
-                'description' => 'An affordable Chromebook for browsing, streaming and schoolwork. It starts quickly, updates automatically and stores files in the cloud, with a comfortable keyboard and a full-HD screen.',
-                'specs' => [
-                    'display' => '14" IPS, 1920 x 1080',
-                    'processor' => '4-core efficiency processor',
-                    'memory' => '8 GB LPDDR4X',
-                    'storage' => '128 GB eMMC',
-                    'graphics' => self::INTEGRATED_GRAPHICS,
-                    'battery' => '47 Wh, up to 12 hours',
-                    'weight' => '1.40 kg',
-                ],
-            ],
-            [
-                'slug' => 'pebble-flip-13',
-                'name' => 'Pebble Flip 13',
-                'category' => 'everyday',
-                'price' => 7490,
-                'description' => 'A 2-in-1 convertible with a 360-degree hinge, so it works as a laptop, tent or tablet. The touchscreen supports an active stylus for notes and sketches.',
-                'specs' => [
-                    'display' => '13.3" IPS touchscreen, 1920 x 1080',
-                    'processor' => '6-core efficiency processor',
-                    'memory' => '8 GB LPDDR5',
-                    'storage' => '256 GB NVMe SSD',
-                    'graphics' => self::INTEGRATED_GRAPHICS,
-                    'battery' => '50 Wh, up to 11 hours',
-                    'weight' => '1.30 kg',
-                ],
-            ],
-        ];
-    }
-}
-````
-
 ## File: resources/js/components/base/BaseButton.vue
 ````vue
 <template>
@@ -9003,6 +9187,38 @@ const {
     type?: "button" | "submit" | "reset";
     to?: RouteLocationRaw | null;
     block?: boolean;
+}>();
+</script>
+````
+
+## File: resources/js/components/base/BaseLoadingSpinner.vue
+````vue
+<template>
+    <div
+        class="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4"
+    >
+        <output class="sr-only">{{ label }}</output>
+        <div
+            v-for="n in count"
+            :key="n"
+            aria-hidden="true"
+            class="animate-pulse"
+        >
+            <div class="aspect-4/3 bg-shelf-deep" />
+            <div class="rail h-2" />
+            <div class="mx-3 border border-t-0 border-rule bg-tag p-4">
+                <div class="h-4 w-2/3 bg-shelf-deep" />
+                <div class="mt-3 h-3 w-5/6 bg-shelf" />
+                <div class="mt-2 h-3 w-1/2 bg-shelf" />
+                <div class="mt-4 h-10 w-1/2 bg-price/50" />
+            </div>
+        </div>
+    </div>
+</template>
+<script setup lang="ts">
+const { label = "Loading products ...", count = 4 } = defineProps<{
+    label?: string;
+    count?: number;
 }>();
 </script>
 ````
@@ -9052,6 +9268,122 @@ export const buttonClass = (
     variant: ButtonVariant = "primary",
     size: ButtonSize = "md",
 ): string => [buttonBase, buttonVariants[variant], buttonSizes[size]].join(" ");
+````
+
+## File: resources/js/components/Checkout/CartSummary.vue
+````vue
+<template>
+    <section aria-labelledby="cart-heading" class="border border-rule bg-tag">
+        <h2
+            id="cart-heading"
+            class="border-b border-rule px-5 py-4 font-expanded text-lg font-black"
+        >
+            Cart summary
+        </h2>
+        <ul class="divide-y divide-rule">
+            <li
+                v-for="item in items"
+                :key="item.slug"
+                class="grid grid-cols-[4.5rem_1fr] gap-4 px-5 py-4"
+            >
+                <div class="aspect-4/3 overflow-hidden bg-shelf">
+                    <ProductImage :src="item.imageUrl" alt="" />
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-start justify-between gap-3">
+                        <router-link
+                            :to="{
+                                name: 'single.product',
+                                params: { slug: item.slug },
+                            }"
+                            class="font-semibold hover:underline"
+                        >
+                            {{ item.name }}
+                        </router-link>
+                        <span class="shrink-0 font-semibold">{{
+                            formatPrice(item.price * item.quantity)
+                        }}</span>
+                    </div>
+                    <p class="text-sm text-ink-soft">
+                        {{ formatPrice(item.price) }} each
+                    </p>
+                    <div class="mt-2 flex items-center justify-between">
+                        <fieldset
+                            class="inline-flex items-center border border-ink-faint"
+                        >
+                            <legend class="sr-only">
+                                Quantity of {{ item.name }}
+                            </legend>
+                            <button
+                                type="button"
+                                class="grid size-9 place-content-center hover:bg-shelf"
+                                :aria-label="`Decrease quantity of ${item.name}`"
+                                @click="
+                                    store.setQuantity({
+                                        item,
+                                        quantity: item.quantity - 1,
+                                    })
+                                "
+                            >
+                                <Minus :size="16" aria-hidden="true" />
+                            </button>
+                            <output
+                                class="w-8 text-center font-semibold"
+                                aria-live="polite"
+                                >{{ item.quantity }}</output
+                            >
+                            <button
+                                type="button"
+                                class="grid size-9 place-content-center hover:bg-shelf disabled:opacity-40"
+                                :disabled="item.quantity >= MAX_QUANTITY"
+                                :aria-label="`Increase quantity of ${item.name}`"
+                                @click="
+                                    store.setQuantity({
+                                        item,
+                                        quantity: item.quantity + 1,
+                                    })
+                                "
+                            >
+                                <Plus :size="16" aria-hidden="true" />
+                            </button>
+                        </fieldset>
+                        <button
+                            type="button"
+                            class="inline-flex min-h-9 items-center gap-1.5 px-2 text-sm text-ink-soft hover:text-signal-deep"
+                            @click="store.removeProductFromCart({ item })"
+                        >
+                            <Trash2 :size="16" aria-hidden="true" />
+                            Remove<span class="sr-only"> {{ item.name }}</span>
+                        </button>
+                    </div>
+                </div>
+            </li>
+        </ul>
+        <div
+            class="flex items-end justify-between gap-4 border-t-2 border-ink px-5 py-4"
+        >
+            <div>
+                <p class="font-semibold">Total</p>
+                <p class="text-xs text-ink-soft">
+                    Confirmed by the server at payment
+                </p>
+            </div>
+            <span class="bg-price px-2.5 pt-2 pb-1.5"
+                ><Price :value="total" size="md"
+            /></span>
+        </div>
+    </section>
+</template>
+<script setup lang="ts">
+import { storeToRefs } from "pinia";
+import { Minus, Plus, Trash2 } from "@lucide/vue";
+import Price from "../Products/Price.vue";
+import ProductImage from "../Products/ProductImage.vue";
+import { formatPrice } from "../../utils/functions";
+import { MAX_QUANTITY, useCart } from "../../store/useCart";
+const store = useCart();
+const { getCartContent: items, getCartTotal: total } = storeToRefs(store);
+</script>
 ````
 
 ## File: resources/js/components/Checkout/CustomerDetails.vue
@@ -9524,6 +9856,147 @@ const announcement = ref("");
 watch(quantity, (now, before) => {
     announcement.value =
         now > before ? `Added to cart. ${label.value}` : label.value;
+});
+</script>
+````
+
+## File: resources/js/components/Header/MobileMenu.vue
+````vue
+<template>
+    <button
+        ref="toggle"
+        type="button"
+        class="inline-flex size-11 items-center justify-center rounded-tag text-white hover:bg-white/10"
+        :aria-expanded="open"
+        aria-controls="mobile-menu"
+        :aria-label="open ? 'Close menu' : 'Open menu'"
+        @click="open ? close() : (open = true)"
+    >
+        <X v-if="open" :size="24" aria-hidden="true" />
+        <Menu v-else :size="24" aria-hidden="true" />
+    </button>
+    <Teleport to="body">
+        <Transition
+            enter-active-class="transition duration-300 ease-out-expo"
+            enter-from-class="opacity-0 -translate-y-2"
+            leave-active-class="transition duration-150 ease-in"
+            leave-to-class="opacity-0"
+            @after-leave="restoreFocus"
+        >
+            <dialog
+                v-if="open"
+                id="mobile-menu"
+                ref="panel"
+                aria-label="Menu"
+                class="on-rail fixed inset-x-0 top-0 bottom-auto m-0 h-auto max-h-none w-full max-w-none border-0 bg-rail p-0 text-white shadow-[0_16px_40px_rgb(0_0_0/0.35)] backdrop:bg-ink/50 lg:hidden"
+                @keydown.esc.prevent="close"
+                @cancel.prevent="close"
+                @click="onDialogClick"
+            >
+                <div class="px-4 pt-4 pb-8">
+                    <div class="flex items-center justify-between">
+                        <span class="font-expanded text-xl font-black"
+                            >Hyllekant</span
+                        >
+                        <button
+                            type="button"
+                            class="inline-flex size-11 items-center justify-center rounded-tag hover:bg-white/10"
+                            aria-label="Close menu"
+                            @click="close"
+                        >
+                            <X :size="24" aria-hidden="true" />
+                        </button>
+                    </div>
+                    <nav aria-label="Mobile">
+                        <ul
+                            class="mt-6 divide-y divide-rail-edge border-y border-rail-edge"
+                        >
+                            <li v-for="link in navLinks" :key="link.to">
+                                <router-link
+                                    :to="link.to"
+                                    class="flex min-h-14 items-center justify-between font-expanded text-lg font-bold no-underline"
+                                    exact-active-class="text-price"
+                                    @click="close"
+                                >
+                                    {{ link.label }}
+                                    <ArrowRight :size="20" aria-hidden="true" />
+                                </router-link>
+                            </li>
+                        </ul>
+                    </nav>
+                </div>
+            </dialog>
+        </Transition>
+    </Teleport>
+</template>
+<script setup lang="ts">
+import {
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    useTemplateRef,
+    watch,
+} from "vue";
+import { useRoute } from "vue-router";
+import { ArrowRight, Menu, X } from "@lucide/vue";
+import { navLinks } from "../../data/navigation";
+const open = ref(false);
+const toggle = useTemplateRef<HTMLButtonElement>("toggle");
+const panel = useTemplateRef<HTMLDialogElement>("panel");
+const route = useRoute();
+const focusables = (): HTMLElement[] => [
+    ...(panel.value?.querySelectorAll<HTMLElement>("a[href], button") ?? []),
+];
+let returnFocus = false;
+const close = () => {
+    returnFocus = true;
+    open.value = false;
+};
+// The page stays inert until the modal dialog leaves the DOM, so the toggle
+// can only take focus back once the leave transition has finished.
+const restoreFocus = () => {
+    if (returnFocus) {
+        toggle.value?.focus();
+    }
+    returnFocus = false;
+};
+// Clicks on the ::backdrop are dispatched to the <dialog> element itself.
+const onDialogClick = (event: MouseEvent) => {
+    if (event.target === panel.value) {
+        close();
+    }
+};
+watch(open, async (isOpen) => {
+    document.documentElement.style.overflow = isOpen ? "hidden" : "";
+    if (isOpen) {
+        returnFocus = false;
+        await nextTick();
+        panel.value?.showModal();
+        focusables()[1]?.focus();
+    }
+});
+watch(
+    () => route.fullPath,
+    () => {
+        open.value = false;
+    },
+);
+// The dialog is hidden from lg up, but a modal dialog keeps the page inert
+// even while hidden, so close it if the viewport grows (e.g. tablet rotation).
+let desktop: MediaQueryList | undefined;
+const onViewportChange = (event: MediaQueryListEvent) => {
+    if (event.matches) {
+        open.value = false;
+    }
+};
+onMounted(() => {
+    desktop = window.matchMedia("(min-width: 64rem)");
+    desktop.addEventListener("change", onViewportChange);
+});
+onBeforeUnmount(() => {
+    desktop?.removeEventListener("change", onViewportChange);
+    document.documentElement.style.overflow = "";
 });
 </script>
 ````
@@ -10589,6 +11062,241 @@ class ApiTest extends TestCase
                 'payment_method_id', 'cart',
             ])
             ->assertJsonMissingValidationErrors(['amount']);
+    }
+}
+````
+
+## File: tests/Feature/CheckoutTest.php
+````php
+<?php
+namespace Tests\Feature;
+use App\Actions\PlaceOrder;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Cashier\Exceptions\IncompletePayment;
+use Laravel\Cashier\Payment;
+use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Stripe\Exception\ApiConnectionException;
+use Stripe\Exception\CardException;
+use Stripe\PaymentIntent;
+use Tests\TestCase;
+use Throwable;
+class CheckoutTest extends TestCase
+{
+    use RefreshDatabase;
+    private const PURCHASE_URL = '/api/purchase';
+    private const CUSTOMER_EMAIL = 'jane@example.com';
+    private Product $laptop;
+    private Product $chromebook;
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->laptop = Product::factory()->create(['price' => 12990]);
+        $this->chromebook = Product::factory()->create(['price' => 4990]);
+    }
+    public function test_order_is_placed_and_charged_the_server_computed_total(): void
+    {
+        $this->expectCharge(12990 * 2 * 100 + 4990 * 100);
+        $response = $this->postJson(self::PURCHASE_URL, $this->payload([
+            ['id' => $this->laptop->id, 'quantity' => 2],
+            ['id' => $this->chromebook->id, 'quantity' => 1],
+        ]));
+        $order = Order::sole();
+        $response->assertCreated()
+            ->assertJsonPath('id', $order->id)
+            ->assertJsonPath('transaction_id', 'pi_test')
+            ->assertJsonPath('total', 3097000)
+            ->assertJsonCount(2, 'products')
+            ->assertJsonFragment(['id' => $this->laptop->id, 'quantity' => 2, 'unit_price' => 12990])
+            ->assertJsonMissingPath('data');
+        $this->assertSame(3097000, $order->total);
+        $this->assertNotNull($order->user);
+        $this->assertSame(self::CUSTOMER_EMAIL, $order->user->email);
+        $this->assertSame('Jane Doe', $order->user->name);
+        $this->assertDatabaseHas('order_product', [
+            'order_id' => $order->id,
+            'product_id' => $this->laptop->id,
+            'quantity' => 2,
+            'unit_price' => 12990,
+        ]);
+    }
+    public function test_client_supplied_amount_and_prices_are_ignored(): void
+    {
+        $this->expectCharge(12990 * 100);
+        $this->postJson(self::PURCHASE_URL, $this->payload([
+            ['id' => $this->laptop->id, 'quantity' => 1, 'price' => 1],
+        ]) + ['amount' => 100])
+            ->assertCreated()
+            ->assertJsonPath('total', 1299000)
+            ->assertJsonPath('products.0.unit_price', 12990);
+    }
+    public function test_duplicate_cart_lines_are_merged(): void
+    {
+        $this->expectCharge(12990 * 5 * 100);
+        $this->postJson(self::PURCHASE_URL, $this->payload([
+            ['id' => $this->laptop->id, 'quantity' => 2],
+            ['id' => $this->laptop->id, 'quantity' => 3],
+        ]))
+            ->assertCreated()
+            ->assertJsonCount(1, 'products')
+            ->assertJsonPath('products.0.quantity', 5);
+        $this->assertDatabaseCount('order_product', 1);
+    }
+    public function test_existing_customer_is_reused_and_address_updated(): void
+    {
+        $user = User::factory()->create(['email' => self::CUSTOMER_EMAIL, 'city' => 'Bergen']);
+        $this->expectCharge(12990 * 100);
+        $this->postJson(self::PURCHASE_URL, $this->payload([
+            ['id' => $this->laptop->id, 'quantity' => 1],
+        ]))->assertCreated();
+        $this->assertDatabaseCount('users', 1);
+        $this->assertSame('Oslo', $user->refresh()->city);
+        $this->assertTrue($user->is(Order::sole()->user));
+    }
+    /**
+     * @param  array<int, array{id: int|'laptop', quantity: int}>  $cart  "laptop" is replaced with a real product id.
+     */
+    #[DataProvider('invalidCarts')]
+    public function test_invalid_carts_are_rejected(array $cart, string $errorKey): void
+    {
+        $this->expectNoCharge();
+        $cart = array_map(
+            fn (array $line) => ['id' => $line['id'] === 'laptop' ? $this->laptop->id : $line['id']] + $line,
+            $cart
+        );
+        $this->postJson(self::PURCHASE_URL, $this->payload($cart))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors($errorKey);
+        $this->assertDatabaseCount('orders', 0);
+    }
+    /**
+     * @return array<string, array{0: array<int, array{id: int|'laptop', quantity: int}>, 1: string}>
+     */
+    public static function invalidCarts(): array
+    {
+        return [
+            'empty cart' => [[], 'cart'],
+            'unknown product' => [[['id' => 999, 'quantity' => 1]], 'cart.0.id'],
+            'zero quantity' => [[['id' => 'laptop', 'quantity' => 0]], 'cart.0.quantity'],
+            'quantity above ten' => [[['id' => 'laptop', 'quantity' => 11]], 'cart.0.quantity'],
+            'merged quantity above ten' => [[['id' => 'laptop', 'quantity' => 6], ['id' => 'laptop', 'quantity' => 5]], 'cart'],
+        ];
+    }
+    public function test_required_fields_are_validated(): void
+    {
+        $this->expectNoCharge();
+        $this->postJson(self::PURCHASE_URL, [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'firstName', 'lastName', 'email', 'address', 'city', 'state',
+                'zipcode', 'payment_method_id', 'cart',
+            ])
+            ->assertJsonMissingValidationErrors('amount');
+    }
+    public function test_cart_sent_as_json_string_is_rejected(): void
+    {
+        $this->expectNoCharge();
+        $this->postJson(self::PURCHASE_URL, [
+            ...$this->payload([]),
+            'cart' => json_encode([['id' => $this->laptop->id, 'quantity' => 1]]),
+        ])->assertUnprocessable()->assertJsonValidationErrors('cart');
+    }
+    public function test_order_below_the_stripe_minimum_is_rejected(): void
+    {
+        $cheap = Product::factory()->create(['price' => 2]);
+        $this->expectNoCharge();
+        $this->postJson(self::PURCHASE_URL, $this->payload([
+            ['id' => $cheap->id, 'quantity' => 1],
+        ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('cart');
+        $this->assertDatabaseCount('orders', 0);
+    }
+    /**
+     * @param  callable(): Throwable  $makeException
+     */
+    #[DataProvider('paymentFailures')]
+    public function test_payment_failures_return_402_without_leaking_details(callable $makeException): void
+    {
+        $exception = $makeException();
+        $this->partialMock(PlaceOrder::class, function (MockInterface $mock) use ($exception) {
+            $mock->shouldReceive('charge')->once()->andThrow($exception);
+        });
+        $response = $this->postJson(self::PURCHASE_URL, $this->payload([
+            ['id' => $this->laptop->id, 'quantity' => 1],
+        ]));
+        $response->assertStatus(402)
+            ->assertJsonStructure(['message'])
+            ->assertDontSee('sk_secret_detail', false);
+        $this->assertDatabaseCount('orders', 0);
+    }
+    /**
+     * @return array<string, array{0: callable(): Throwable}>
+     */
+    public static function paymentFailures(): array
+    {
+        return [
+            'card declined' => [fn () => CardException::factory('Card declined sk_secret_detail', 402)],
+            'stripe api error' => [fn () => ApiConnectionException::factory('Network failure sk_secret_detail')],
+            'incomplete payment' => [fn () => new IncompletePayment(
+                self::fakePayment(1299000),
+                'Requires action sk_secret_detail'
+            )],
+        ];
+    }
+    public function test_checkout_is_rate_limited(): void
+    {
+        $this->expectNoCharge();
+        foreach (range(1, 10) as $_) {
+            $this->postJson(self::PURCHASE_URL, [])->assertUnprocessable();
+        }
+        $this->postJson(self::PURCHASE_URL, [])->assertTooManyRequests();
+    }
+    private function expectCharge(int $expectedAmount): void
+    {
+        $this->partialMock(PlaceOrder::class, function (MockInterface $mock) use ($expectedAmount) {
+            $mock->shouldReceive('charge')
+                ->once()
+                ->withArgs(fn (User $user, int $amount, string $paymentMethod) => $amount === $expectedAmount
+                    && $paymentMethod === 'pm_card_visa')
+                ->andReturn(self::fakePayment($expectedAmount));
+        });
+    }
+    private function expectNoCharge(): void
+    {
+        $this->partialMock(PlaceOrder::class, function (MockInterface $mock) {
+            $mock->shouldReceive('charge')->never();
+        });
+    }
+    private static function fakePayment(int $amount): Payment
+    {
+        return new Payment(PaymentIntent::constructFrom([
+            'id' => 'pi_test',
+            'amount' => $amount,
+            'currency' => 'nok',
+            'status' => 'succeeded',
+        ]));
+    }
+    /**
+     * @param  array<int, array<string, int>>  $cart
+     * @return array<string, mixed>
+     */
+    private function payload(array $cart): array
+    {
+        return [
+            'firstName' => 'Jane',
+            'lastName' => 'Doe',
+            'email' => self::CUSTOMER_EMAIL,
+            'address' => 'Karl Johans gate 1',
+            'city' => 'Oslo',
+            'state' => 'Oslo',
+            'zipcode' => '0154',
+            'payment_method_id' => 'pm_card_visa',
+            'cart' => $cart,
+        ];
     }
 }
 ````
@@ -12944,338 +13652,6 @@ jobs:
         run: composer phpmd -- --format github --no-progress
 ````
 
-## File: app/Http/Controllers/Api/OrderController.php
-````php
-<?php
-namespace App\Http\Controllers\Api;
-use App\Actions\PlaceOrder;
-use App\Http\Controllers\Controller;
-use App\Http\Requests\StoreOrderRequest;
-use App\Http\Resources\OrderResource;
-use Illuminate\Http\JsonResponse;
-use Laravel\Cashier\Exceptions\IncompletePayment;
-use Stripe\Exception\ApiErrorException;
-use Stripe\Exception\CardException;
-use Throwable;
-class OrderController extends Controller
-{
-    public function store(StoreOrderRequest $request, PlaceOrder $placeOrder): JsonResponse|OrderResource
-    {
-        try {
-            $order = $placeOrder->handle($request->orderData());
-        } catch (IncompletePayment|CardException|ApiErrorException $exception) {
-            return $this->paymentFailed($exception);
-        }
-        return new OrderResource($order);
-    }
-    private function paymentFailed(Throwable $exception): JsonResponse
-    {
-        // CardException extends ApiErrorException, so it must be matched first.
-        $message = match (true) {
-            $exception instanceof IncompletePayment => 'Your payment requires additional confirmation and could not be completed.',
-            $exception instanceof CardException => 'Your card was declined. Please try a different payment method.',
-            default => null,
-        };
-        if ($message === null) {
-            report($exception);
-            $message = 'We could not process your payment. Please try again.';
-        }
-        return response()->json(['message' => $message], 402);
-    }
-}
-````
-
-## File: config/database.php
-````php
-<?php
-use Illuminate\Support\Str;
-use Pdo\Mysql;
-$mysqlSslCaAttribute = PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA;
-return [
-    /*
-    |--------------------------------------------------------------------------
-    | Default Database Connection Name
-    |--------------------------------------------------------------------------
-    |
-    | Here you may specify which of the database connections below you wish
-    | to use as your default connection for all database work. Of course
-    | you may use many connections at once using the Database library.
-    |
-    */
-    'default' => env('DB_CONNECTION', 'sqlite'),
-    /*
-    |--------------------------------------------------------------------------
-    | Database Connections
-    |--------------------------------------------------------------------------
-    |
-    | Here are each of the database connections setup for your application.
-    | Of course, examples of configuring each database platform that is
-    | supported by Laravel is shown below to make development simple.
-    |
-    |
-    | All database work in Laravel is done through the PHP PDO facilities
-    | so make sure you have the driver for your particular database of
-    | choice installed on your machine before you begin development.
-    |
-    */
-    'connections' => [
-        'sqlite' => [
-            'driver' => 'sqlite',
-            'url' => env('DATABASE_URL'),
-            'database' => env('DB_DATABASE', database_path('database.sqlite')),
-            'prefix' => '',
-            'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-        ],
-        'sqlite_testing' => [
-            'driver' => 'sqlite',
-            'url' => env('DATABASE_URL'),
-            'database' => env('DB_DATABASE', database_path('testing.sqlite')),
-            'prefix' => '',
-            'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-        ],
-        'mysql' => [
-            'driver' => 'mysql',
-            'url' => env('DATABASE_URL'),
-            'host' => env('DB_HOST', '127.0.0.1'),
-            'port' => env('DB_PORT', '3306'),
-            'database' => env('DB_DATABASE', 'forge'),
-            'username' => env('DB_USERNAME', 'forge'),
-            'password' => env('DB_PASSWORD', ''),
-            'unix_socket' => env('DB_SOCKET', ''),
-            'charset' => 'utf8mb4',
-            'collation' => 'utf8mb4_unicode_ci',
-            'prefix' => '',
-            'prefix_indexes' => true,
-            'strict' => true,
-            'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? array_filter([
-                $mysqlSslCaAttribute => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
-        ],
-        'pgsql' => [
-            'driver' => 'pgsql',
-            'url' => env('DATABASE_URL'),
-            'host' => env('DB_HOST', '127.0.0.1'),
-            'port' => env('DB_PORT', '5432'),
-            'database' => env('DB_DATABASE', 'forge'),
-            'username' => env('DB_USERNAME', 'forge'),
-            'password' => env('DB_PASSWORD', ''),
-            'charset' => 'utf8',
-            'prefix' => '',
-            'prefix_indexes' => true,
-            'search_path' => 'public',
-            'sslmode' => 'prefer',
-        ],
-        'sqlsrv' => [
-            'driver' => 'sqlsrv',
-            'url' => env('DATABASE_URL'),
-            'host' => env('DB_HOST', 'localhost'),
-            'port' => env('DB_PORT', '1433'),
-            'database' => env('DB_DATABASE', 'forge'),
-            'username' => env('DB_USERNAME', 'forge'),
-            'password' => env('DB_PASSWORD', ''),
-            'charset' => 'utf8',
-            'prefix' => '',
-            'prefix_indexes' => true,
-            // 'encrypt' => env('DB_ENCRYPT', 'yes'),
-            // 'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'false'),
-        ],
-    ],
-    /*
-    |--------------------------------------------------------------------------
-    | Migration Repository Table
-    |--------------------------------------------------------------------------
-    |
-    | This table keeps track of all the migrations that have already run for
-    | your application. Using this information, we can determine which of
-    | the migrations on disk haven't actually been run in the database.
-    |
-    */
-    'migrations' => 'migrations',
-    /*
-    |--------------------------------------------------------------------------
-    | Redis Databases
-    |--------------------------------------------------------------------------
-    |
-    | Redis is an open source, fast, and advanced key-value store that also
-    | provides a richer body of commands than a typical key-value system
-    | such as APC or Memcached. Laravel makes it easy to dig right in.
-    |
-    */
-    'redis' => [
-        'client' => env('REDIS_CLIENT', 'phpredis'),
-        'options' => [
-            'cluster' => env('REDIS_CLUSTER', 'redis'),
-            'prefix' => env('REDIS_PREFIX', Str::slug((string) env('APP_NAME', 'laravel'), '_').'_database_'),
-        ],
-        'default' => [
-            'url' => env('REDIS_URL'),
-            'host' => env('REDIS_HOST', '127.0.0.1'),
-            'username' => env('REDIS_USERNAME'),
-            'password' => env('REDIS_PASSWORD'),
-            'port' => env('REDIS_PORT', '6379'),
-            'database' => env('REDIS_DB', '0'),
-        ],
-        'cache' => [
-            'url' => env('REDIS_URL'),
-            'host' => env('REDIS_HOST', '127.0.0.1'),
-            'username' => env('REDIS_USERNAME'),
-            'password' => env('REDIS_PASSWORD'),
-            'port' => env('REDIS_PORT', '6379'),
-            'database' => env('REDIS_CACHE_DB', '1'),
-        ],
-    ],
-];
-````
-
-## File: resources/js/components/base/BaseLoadingSpinner.vue
-````vue
-<template>
-    <div
-        class="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4"
-    >
-        <output class="sr-only">{{ label }}</output>
-        <div
-            v-for="n in count"
-            :key="n"
-            aria-hidden="true"
-            class="animate-pulse"
-        >
-            <div class="aspect-4/3 bg-shelf-deep" />
-            <div class="rail h-2" />
-            <div class="mx-3 border border-t-0 border-rule bg-tag p-4">
-                <div class="h-4 w-2/3 bg-shelf-deep" />
-                <div class="mt-3 h-3 w-5/6 bg-shelf" />
-                <div class="mt-2 h-3 w-1/2 bg-shelf" />
-                <div class="mt-4 h-10 w-1/2 bg-price/50" />
-            </div>
-        </div>
-    </div>
-</template>
-<script setup lang="ts">
-const { label = "Loading products ...", count = 4 } = defineProps<{
-    label?: string;
-    count?: number;
-}>();
-</script>
-````
-
-## File: resources/js/components/Checkout/CartSummary.vue
-````vue
-<template>
-    <section aria-labelledby="cart-heading" class="border border-rule bg-tag">
-        <h2
-            id="cart-heading"
-            class="border-b border-rule px-5 py-4 font-expanded text-lg font-black"
-        >
-            Cart summary
-        </h2>
-        <ul class="divide-y divide-rule">
-            <li
-                v-for="item in items"
-                :key="item.slug"
-                class="grid grid-cols-[4.5rem_1fr] gap-4 px-5 py-4"
-            >
-                <div class="aspect-4/3 overflow-hidden bg-shelf">
-                    <ProductImage :src="item.imageUrl" alt="" />
-                </div>
-                <div class="min-w-0">
-                    <div class="flex items-start justify-between gap-3">
-                        <router-link
-                            :to="{
-                                name: 'single.product',
-                                params: { slug: item.slug },
-                            }"
-                            class="font-semibold hover:underline"
-                        >
-                            {{ item.name }}
-                        </router-link>
-                        <span class="shrink-0 font-semibold">{{
-                            formatPrice(item.price * item.quantity)
-                        }}</span>
-                    </div>
-                    <p class="text-sm text-ink-soft">
-                        {{ formatPrice(item.price) }} each
-                    </p>
-                    <div class="mt-2 flex items-center justify-between">
-                        <fieldset
-                            class="inline-flex items-center border border-ink-faint"
-                        >
-                            <legend class="sr-only">
-                                Quantity of {{ item.name }}
-                            </legend>
-                            <button
-                                type="button"
-                                class="grid size-9 place-content-center hover:bg-shelf"
-                                :aria-label="`Decrease quantity of ${item.name}`"
-                                @click="
-                                    store.setQuantity({
-                                        item,
-                                        quantity: item.quantity - 1,
-                                    })
-                                "
-                            >
-                                <Minus :size="16" aria-hidden="true" />
-                            </button>
-                            <output
-                                class="w-8 text-center font-semibold"
-                                aria-live="polite"
-                                >{{ item.quantity }}</output
-                            >
-                            <button
-                                type="button"
-                                class="grid size-9 place-content-center hover:bg-shelf disabled:opacity-40"
-                                :disabled="item.quantity >= MAX_QUANTITY"
-                                :aria-label="`Increase quantity of ${item.name}`"
-                                @click="
-                                    store.setQuantity({
-                                        item,
-                                        quantity: item.quantity + 1,
-                                    })
-                                "
-                            >
-                                <Plus :size="16" aria-hidden="true" />
-                            </button>
-                        </fieldset>
-                        <button
-                            type="button"
-                            class="inline-flex min-h-9 items-center gap-1.5 px-2 text-sm text-ink-soft hover:text-signal-deep"
-                            @click="store.removeProductFromCart({ item })"
-                        >
-                            <Trash2 :size="16" aria-hidden="true" />
-                            Remove<span class="sr-only"> {{ item.name }}</span>
-                        </button>
-                    </div>
-                </div>
-            </li>
-        </ul>
-        <div
-            class="flex items-end justify-between gap-4 border-t-2 border-ink px-5 py-4"
-        >
-            <div>
-                <p class="font-semibold">Total</p>
-                <p class="text-xs text-ink-soft">
-                    Confirmed by the server at payment
-                </p>
-            </div>
-            <span class="bg-price px-2.5 pt-2 pb-1.5"
-                ><Price :value="total" size="md"
-            /></span>
-        </div>
-    </section>
-</template>
-<script setup lang="ts">
-import { storeToRefs } from "pinia";
-import { Minus, Plus, Trash2 } from "@lucide/vue";
-import Price from "../Products/Price.vue";
-import ProductImage from "../Products/ProductImage.vue";
-import { formatPrice } from "../../utils/functions";
-import { MAX_QUANTITY, useCart } from "../../store/useCart";
-const store = useCart();
-const { getCartContent: items, getCartTotal: total } = storeToRefs(store);
-</script>
-````
-
 ## File: resources/js/components/Header/Search.vue
 ````vue
 <template>
@@ -13846,241 +14222,6 @@ export const formatPriceParts = (amount: number | string): PriceParts => {
     return { number, symbol, currencyFirst };
 };
 export default formatPrice;
-````
-
-## File: tests/Feature/CheckoutTest.php
-````php
-<?php
-namespace Tests\Feature;
-use App\Actions\PlaceOrder;
-use App\Models\Order;
-use App\Models\Product;
-use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Cashier\Exceptions\IncompletePayment;
-use Laravel\Cashier\Payment;
-use Mockery\MockInterface;
-use PHPUnit\Framework\Attributes\DataProvider;
-use Stripe\Exception\ApiConnectionException;
-use Stripe\Exception\CardException;
-use Stripe\PaymentIntent;
-use Tests\TestCase;
-use Throwable;
-class CheckoutTest extends TestCase
-{
-    use RefreshDatabase;
-    private const PURCHASE_URL = '/api/purchase';
-    private const CUSTOMER_EMAIL = 'jane@example.com';
-    private Product $laptop;
-    private Product $chromebook;
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->laptop = Product::factory()->create(['price' => 12990]);
-        $this->chromebook = Product::factory()->create(['price' => 4990]);
-    }
-    public function test_order_is_placed_and_charged_the_server_computed_total(): void
-    {
-        $this->expectCharge(12990 * 2 * 100 + 4990 * 100);
-        $response = $this->postJson(self::PURCHASE_URL, $this->payload([
-            ['id' => $this->laptop->id, 'quantity' => 2],
-            ['id' => $this->chromebook->id, 'quantity' => 1],
-        ]));
-        $order = Order::sole();
-        $response->assertCreated()
-            ->assertJsonPath('id', $order->id)
-            ->assertJsonPath('transaction_id', 'pi_test')
-            ->assertJsonPath('total', 3097000)
-            ->assertJsonCount(2, 'products')
-            ->assertJsonFragment(['id' => $this->laptop->id, 'quantity' => 2, 'unit_price' => 12990])
-            ->assertJsonMissingPath('data');
-        $this->assertSame(3097000, $order->total);
-        $this->assertNotNull($order->user);
-        $this->assertSame(self::CUSTOMER_EMAIL, $order->user->email);
-        $this->assertSame('Jane Doe', $order->user->name);
-        $this->assertDatabaseHas('order_product', [
-            'order_id' => $order->id,
-            'product_id' => $this->laptop->id,
-            'quantity' => 2,
-            'unit_price' => 12990,
-        ]);
-    }
-    public function test_client_supplied_amount_and_prices_are_ignored(): void
-    {
-        $this->expectCharge(12990 * 100);
-        $this->postJson(self::PURCHASE_URL, $this->payload([
-            ['id' => $this->laptop->id, 'quantity' => 1, 'price' => 1],
-        ]) + ['amount' => 100])
-            ->assertCreated()
-            ->assertJsonPath('total', 1299000)
-            ->assertJsonPath('products.0.unit_price', 12990);
-    }
-    public function test_duplicate_cart_lines_are_merged(): void
-    {
-        $this->expectCharge(12990 * 5 * 100);
-        $this->postJson(self::PURCHASE_URL, $this->payload([
-            ['id' => $this->laptop->id, 'quantity' => 2],
-            ['id' => $this->laptop->id, 'quantity' => 3],
-        ]))
-            ->assertCreated()
-            ->assertJsonCount(1, 'products')
-            ->assertJsonPath('products.0.quantity', 5);
-        $this->assertDatabaseCount('order_product', 1);
-    }
-    public function test_existing_customer_is_reused_and_address_updated(): void
-    {
-        $user = User::factory()->create(['email' => self::CUSTOMER_EMAIL, 'city' => 'Bergen']);
-        $this->expectCharge(12990 * 100);
-        $this->postJson(self::PURCHASE_URL, $this->payload([
-            ['id' => $this->laptop->id, 'quantity' => 1],
-        ]))->assertCreated();
-        $this->assertDatabaseCount('users', 1);
-        $this->assertSame('Oslo', $user->refresh()->city);
-        $this->assertTrue($user->is(Order::sole()->user));
-    }
-    /**
-     * @param  array<int, array{id: int|'laptop', quantity: int}>  $cart  "laptop" is replaced with a real product id.
-     */
-    #[DataProvider('invalidCarts')]
-    public function test_invalid_carts_are_rejected(array $cart, string $errorKey): void
-    {
-        $this->expectNoCharge();
-        $cart = array_map(
-            fn (array $line) => ['id' => $line['id'] === 'laptop' ? $this->laptop->id : $line['id']] + $line,
-            $cart
-        );
-        $this->postJson(self::PURCHASE_URL, $this->payload($cart))
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors($errorKey);
-        $this->assertDatabaseCount('orders', 0);
-    }
-    /**
-     * @return array<string, array{0: array<int, array{id: int|'laptop', quantity: int}>, 1: string}>
-     */
-    public static function invalidCarts(): array
-    {
-        return [
-            'empty cart' => [[], 'cart'],
-            'unknown product' => [[['id' => 999, 'quantity' => 1]], 'cart.0.id'],
-            'zero quantity' => [[['id' => 'laptop', 'quantity' => 0]], 'cart.0.quantity'],
-            'quantity above ten' => [[['id' => 'laptop', 'quantity' => 11]], 'cart.0.quantity'],
-            'merged quantity above ten' => [[['id' => 'laptop', 'quantity' => 6], ['id' => 'laptop', 'quantity' => 5]], 'cart'],
-        ];
-    }
-    public function test_required_fields_are_validated(): void
-    {
-        $this->expectNoCharge();
-        $this->postJson(self::PURCHASE_URL, [])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors([
-                'firstName', 'lastName', 'email', 'address', 'city', 'state',
-                'zipcode', 'payment_method_id', 'cart',
-            ])
-            ->assertJsonMissingValidationErrors('amount');
-    }
-    public function test_cart_sent_as_json_string_is_rejected(): void
-    {
-        $this->expectNoCharge();
-        $this->postJson(self::PURCHASE_URL, [
-            ...$this->payload([]),
-            'cart' => json_encode([['id' => $this->laptop->id, 'quantity' => 1]]),
-        ])->assertUnprocessable()->assertJsonValidationErrors('cart');
-    }
-    public function test_order_below_the_stripe_minimum_is_rejected(): void
-    {
-        $cheap = Product::factory()->create(['price' => 2]);
-        $this->expectNoCharge();
-        $this->postJson(self::PURCHASE_URL, $this->payload([
-            ['id' => $cheap->id, 'quantity' => 1],
-        ]))
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('cart');
-        $this->assertDatabaseCount('orders', 0);
-    }
-    /**
-     * @param  callable(): Throwable  $makeException
-     */
-    #[DataProvider('paymentFailures')]
-    public function test_payment_failures_return_402_without_leaking_details(callable $makeException): void
-    {
-        $exception = $makeException();
-        $this->partialMock(PlaceOrder::class, function (MockInterface $mock) use ($exception) {
-            $mock->shouldReceive('charge')->once()->andThrow($exception);
-        });
-        $response = $this->postJson(self::PURCHASE_URL, $this->payload([
-            ['id' => $this->laptop->id, 'quantity' => 1],
-        ]));
-        $response->assertStatus(402)
-            ->assertJsonStructure(['message'])
-            ->assertDontSee('sk_secret_detail', false);
-        $this->assertDatabaseCount('orders', 0);
-    }
-    /**
-     * @return array<string, array{0: callable(): Throwable}>
-     */
-    public static function paymentFailures(): array
-    {
-        return [
-            'card declined' => [fn () => CardException::factory('Card declined sk_secret_detail', 402)],
-            'stripe api error' => [fn () => ApiConnectionException::factory('Network failure sk_secret_detail')],
-            'incomplete payment' => [fn () => new IncompletePayment(
-                self::fakePayment(1299000),
-                'Requires action sk_secret_detail'
-            )],
-        ];
-    }
-    public function test_checkout_is_rate_limited(): void
-    {
-        $this->expectNoCharge();
-        foreach (range(1, 10) as $_) {
-            $this->postJson(self::PURCHASE_URL, [])->assertUnprocessable();
-        }
-        $this->postJson(self::PURCHASE_URL, [])->assertTooManyRequests();
-    }
-    private function expectCharge(int $expectedAmount): void
-    {
-        $this->partialMock(PlaceOrder::class, function (MockInterface $mock) use ($expectedAmount) {
-            $mock->shouldReceive('charge')
-                ->once()
-                ->withArgs(fn (User $user, int $amount, string $paymentMethod) => $amount === $expectedAmount
-                    && $paymentMethod === 'pm_card_visa')
-                ->andReturn(self::fakePayment($expectedAmount));
-        });
-    }
-    private function expectNoCharge(): void
-    {
-        $this->partialMock(PlaceOrder::class, function (MockInterface $mock) {
-            $mock->shouldReceive('charge')->never();
-        });
-    }
-    private static function fakePayment(int $amount): Payment
-    {
-        return new Payment(PaymentIntent::constructFrom([
-            'id' => 'pi_test',
-            'amount' => $amount,
-            'currency' => 'nok',
-            'status' => 'succeeded',
-        ]));
-    }
-    /**
-     * @param  array<int, array<string, int>>  $cart
-     * @return array<string, mixed>
-     */
-    private function payload(array $cart): array
-    {
-        return [
-            'firstName' => 'Jane',
-            'lastName' => 'Doe',
-            'email' => self::CUSTOMER_EMAIL,
-            'address' => 'Karl Johans gate 1',
-            'city' => 'Oslo',
-            'state' => 'Oslo',
-            'zipcode' => '0154',
-            'payment_method_id' => 'pm_card_visa',
-            'cart' => $cart,
-        ];
-    }
-}
 ````
 
 ## File: tests/Vue/Header/MobileMenu.spec.ts
@@ -14855,144 +14996,98 @@ jobs:
         run: composer phpstan -- --no-progress
 ````
 
-## File: resources/js/components/Header/MobileMenu.vue
+## File: resources/js/components/Index/RangeTable.vue
 ````vue
 <template>
-    <button
-        ref="toggle"
-        type="button"
-        class="inline-flex size-11 items-center justify-center rounded-tag text-white hover:bg-white/10"
-        :aria-expanded="open"
-        aria-controls="mobile-menu"
-        :aria-label="open ? 'Close menu' : 'Open menu'"
-        @click="open ? close() : (open = true)"
+    <section
+        class="relative overflow-x-auto border border-ink bg-tag"
+        aria-labelledby="range-heading"
     >
-        <X v-if="open" :size="24" aria-hidden="true" />
-        <Menu v-else :size="24" aria-hidden="true" />
-    </button>
-    <Teleport to="body">
-        <Transition
-            enter-active-class="transition duration-300 ease-out-expo"
-            enter-from-class="opacity-0 -translate-y-2"
-            leave-active-class="transition duration-150 ease-in"
-            leave-to-class="opacity-0"
-            @after-leave="restoreFocus"
-        >
-            <dialog
-                v-if="open"
-                id="mobile-menu"
-                ref="panel"
-                aria-label="Menu"
-                class="on-rail fixed inset-x-0 top-0 bottom-auto m-0 h-auto max-h-none w-full max-w-none border-0 bg-rail p-0 text-white shadow-[0_16px_40px_rgb(0_0_0/0.35)] backdrop:bg-ink/50 lg:hidden"
-                @keydown.esc.prevent="close"
-                @cancel.prevent="close"
-                @click="onDialogClick"
-            >
-                <div class="px-4 pt-4 pb-8">
-                    <div class="flex items-center justify-between">
-                        <span class="font-expanded text-xl font-black"
-                            >Hyllekant</span
+        <table class="w-full min-w-[56rem] border-collapse text-left text-sm">
+            <caption class="sr-only">
+                Every laptop in the range with its key specs and price
+            </caption>
+            <thead class="bg-ink text-white">
+                <tr>
+                    <th
+                        scope="col"
+                        class="sticky left-0 bg-ink px-4 py-3 font-semibold"
+                    >
+                        Model
+                    </th>
+                    <th scope="col" class="px-4 py-3 font-semibold">Aisle</th>
+                    <th scope="col" class="px-4 py-3 font-semibold">
+                        Processor
+                    </th>
+                    <th scope="col" class="px-4 py-3 font-semibold">Memory</th>
+                    <th scope="col" class="px-4 py-3 font-semibold">Display</th>
+                    <th scope="col" class="px-4 py-3 font-semibold">Weight</th>
+                    <th scope="col" class="px-4 py-3 text-right font-semibold">
+                        Price
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr
+                    v-for="product in products"
+                    :key="product.id"
+                    class="group border-t border-rule hover:bg-shelf"
+                >
+                    <th
+                        scope="row"
+                        class="sticky left-0 bg-tag px-4 py-3 font-semibold group-hover:bg-shelf"
+                    >
+                        <router-link
+                            :to="{
+                                name: 'single.product',
+                                params: { slug: product.slug },
+                            }"
+                            class="hover:underline"
                         >
-                        <button
-                            type="button"
-                            class="inline-flex size-11 items-center justify-center rounded-tag hover:bg-white/10"
-                            aria-label="Close menu"
-                            @click="close"
-                        >
-                            <X :size="24" aria-hidden="true" />
-                        </button>
-                    </div>
-                    <nav aria-label="Mobile">
-                        <ul
-                            class="mt-6 divide-y divide-rail-edge border-y border-rail-edge"
-                        >
-                            <li v-for="link in navLinks" :key="link.to">
-                                <router-link
-                                    :to="link.to"
-                                    class="flex min-h-14 items-center justify-between font-expanded text-lg font-bold no-underline"
-                                    exact-active-class="text-price"
-                                    @click="close"
-                                >
-                                    {{ link.label }}
-                                    <ArrowRight :size="20" aria-hidden="true" />
-                                </router-link>
-                            </li>
-                        </ul>
-                    </nav>
-                </div>
-            </dialog>
-        </Transition>
-    </Teleport>
+                            {{ product.name }}
+                        </router-link>
+                    </th>
+                    <td class="px-4 py-3">
+                        <span class="inline-flex items-center gap-2">
+                            <span
+                                class="size-2.5"
+                                :style="{
+                                    background: lineColor(
+                                        primaryCategory(product)?.slug,
+                                    ),
+                                }"
+                                aria-hidden="true"
+                            />
+                            {{ primaryCategory(product)?.name }}
+                        </span>
+                    </td>
+                    <td class="px-4 py-3 text-ink-soft">
+                        {{ product.specs?.processor }}
+                    </td>
+                    <td class="px-4 py-3 text-ink-soft">
+                        {{ product.specs?.memory }}
+                    </td>
+                    <td class="px-4 py-3 text-ink-soft">
+                        {{ product.specs?.display }}
+                    </td>
+                    <td class="px-4 py-3 text-ink-soft">
+                        {{ product.specs?.weight }}
+                    </td>
+                    <td class="px-4 py-2 text-right">
+                        <span class="inline-block bg-price px-2 pt-1 pb-0.5"
+                            ><Price :value="product.price" size="sm"
+                        /></span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </section>
 </template>
 <script setup lang="ts">
-import {
-    nextTick,
-    onBeforeUnmount,
-    onMounted,
-    ref,
-    useTemplateRef,
-    watch,
-} from "vue";
-import { useRoute } from "vue-router";
-import { ArrowRight, Menu, X } from "@lucide/vue";
-import { navLinks } from "../../data/navigation";
-const open = ref(false);
-const toggle = useTemplateRef<HTMLButtonElement>("toggle");
-const panel = useTemplateRef<HTMLDialogElement>("panel");
-const route = useRoute();
-const focusables = (): HTMLElement[] => [
-    ...(panel.value?.querySelectorAll<HTMLElement>("a[href], button") ?? []),
-];
-let returnFocus = false;
-const close = () => {
-    returnFocus = true;
-    open.value = false;
-};
-// The page stays inert until the modal dialog leaves the DOM, so the toggle
-// can only take focus back once the leave transition has finished.
-const restoreFocus = () => {
-    if (returnFocus) {
-        toggle.value?.focus();
-    }
-    returnFocus = false;
-};
-// Clicks on the ::backdrop are dispatched to the <dialog> element itself.
-const onDialogClick = (event: MouseEvent) => {
-    if (event.target === panel.value) {
-        close();
-    }
-};
-watch(open, async (isOpen) => {
-    document.documentElement.style.overflow = isOpen ? "hidden" : "";
-    if (isOpen) {
-        returnFocus = false;
-        await nextTick();
-        panel.value?.showModal();
-        focusables()[1]?.focus();
-    }
-});
-watch(
-    () => route.fullPath,
-    () => {
-        open.value = false;
-    },
-);
-// The dialog is hidden from lg up, but a modal dialog keeps the page inert
-// even while hidden, so close it if the viewport grows (e.g. tablet rotation).
-let desktop: MediaQueryList | undefined;
-const onViewportChange = (event: MediaQueryListEvent) => {
-    if (event.matches) {
-        open.value = false;
-    }
-};
-onMounted(() => {
-    desktop = window.matchMedia("(min-width: 64rem)");
-    desktop.addEventListener("change", onViewportChange);
-});
-onBeforeUnmount(() => {
-    desktop?.removeEventListener("change", onViewportChange);
-    document.documentElement.style.overflow = "";
-});
+import Price from "../Products/Price.vue";
+import { lineColor, primaryCategory } from "../../data/categories";
+import type { Product } from "../../types/api";
+defineProps<{ products: Product[] }>();
 </script>
 ````
 
@@ -15546,99 +15641,146 @@ Tokens are defined in `resources/css/app.css` (`@theme`). Follow `DESIGN.md` whe
 }
 ````
 
-## File: resources/js/components/Index/RangeTable.vue
-````vue
-<template>
-    <section
-        class="relative overflow-x-auto border border-ink bg-tag"
-        aria-labelledby="range-heading"
-    >
-        <table class="w-full min-w-[56rem] border-collapse text-left text-sm">
-            <caption class="sr-only">
-                Every laptop in the range with its key specs and price
-            </caption>
-            <thead class="bg-ink text-white">
-                <tr>
-                    <th
-                        scope="col"
-                        class="sticky left-0 bg-ink px-4 py-3 font-semibold"
-                    >
-                        Model
-                    </th>
-                    <th scope="col" class="px-4 py-3 font-semibold">Aisle</th>
-                    <th scope="col" class="px-4 py-3 font-semibold">
-                        Processor
-                    </th>
-                    <th scope="col" class="px-4 py-3 font-semibold">Memory</th>
-                    <th scope="col" class="px-4 py-3 font-semibold">Display</th>
-                    <th scope="col" class="px-4 py-3 font-semibold">Weight</th>
-                    <th scope="col" class="px-4 py-3 text-right font-semibold">
-                        Price
-                    </th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr
-                    v-for="product in products"
-                    :key="product.id"
-                    class="group border-t border-rule hover:bg-shelf"
-                >
-                    <th
-                        scope="row"
-                        class="sticky left-0 bg-tag px-4 py-3 font-semibold group-hover:bg-shelf"
-                    >
-                        <router-link
-                            :to="{
-                                name: 'single.product',
-                                params: { slug: product.slug },
-                            }"
-                            class="hover:underline"
-                        >
-                            {{ product.name }}
-                        </router-link>
-                    </th>
-                    <td class="px-4 py-3">
-                        <span class="inline-flex items-center gap-2">
-                            <span
-                                class="size-2.5"
-                                :style="{
-                                    background: lineColor(
-                                        primaryCategory(product)?.slug,
-                                    ),
-                                }"
-                                aria-hidden="true"
-                            />
-                            {{ primaryCategory(product)?.name }}
-                        </span>
-                    </td>
-                    <td class="px-4 py-3 text-ink-soft">
-                        {{ product.specs?.processor }}
-                    </td>
-                    <td class="px-4 py-3 text-ink-soft">
-                        {{ product.specs?.memory }}
-                    </td>
-                    <td class="px-4 py-3 text-ink-soft">
-                        {{ product.specs?.display }}
-                    </td>
-                    <td class="px-4 py-3 text-ink-soft">
-                        {{ product.specs?.weight }}
-                    </td>
-                    <td class="px-4 py-2 text-right">
-                        <span class="inline-block bg-price px-2 pt-1 pb-0.5"
-                            ><Price :value="product.price" size="sm"
-                        /></span>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
-    </section>
-</template>
-<script setup lang="ts">
-import Price from "../Products/Price.vue";
-import { lineColor, primaryCategory } from "../../data/categories";
-import type { Product } from "../../types/api";
-defineProps<{ products: Product[] }>();
-</script>
+## File: tests/Browser/ShopTest.php
+````php
+<?php
+namespace Tests\Browser;
+use App\Models\Product;
+use Laravel\Dusk\Browser;
+use Tests\DuskTestCase;
+class ShopTest extends DuskTestCase
+{
+    private const CART_COUNT = '[dusk=cart-count]';
+    private const SITE_SEARCH = '#site-search';
+    private const MENU_TOGGLE = '[aria-controls=mobile-menu]';
+    private const MOBILE_MENU = '#mobile-menu';
+    private const ADD_TO_CART = 'Add To Cart';
+    private function product(): Product
+    {
+        return Product::query()->orderBy('id')->first()
+            ?? Product::factory()->create(['price' => 500]);
+    }
+    /**
+     * Fail on JavaScript errors originating from our own bundle.
+     */
+    private function assertNoAppConsoleErrors(Browser $browser): void
+    {
+        $appUrl = config('app.url');
+        $appHost = is_string($appUrl) ? parse_url($appUrl, PHP_URL_HOST) : null;
+        $this->assertIsString($appHost, 'APP_URL must include a host.');
+        $errors = [];
+        foreach ($browser->driver->manage()->getLog('browser') as $entry) {
+            if (! is_array($entry) || ($entry['level'] ?? null) !== 'SEVERE' || ! is_string($entry['message'] ?? null)) {
+                continue;
+            }
+            $message = $entry['message'];
+            // External resources (faker image hosts, js.stripe.com) are outside the app's control.
+            if (str_contains($message, $appHost) && ! str_contains($message, 'Failed to load resource')) {
+                $errors[] = $message;
+            }
+        }
+        $this->assertEmpty($errors, "Console errors:\n".implode("\n", $errors));
+    }
+    public function test_home_carousel_opens_a_product(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $browser->visit('/')
+                ->waitFor('#hero-carousel')
+                ->assertSee('Shop by aisle')
+                ->assertSee('Compare the range')
+                ->click('[aria-label^="Show slide 2:"]')
+                ->waitFor('[aria-label^="Show slide 2:"][aria-current=true]')
+                ->click('[aria-label="Next laptop"]')
+                ->waitFor('[aria-label^="Show slide 3:"][aria-current=true]')
+                ->screenshot('home')
+                ->click('#hero-carousel > article:nth-child(3) a')
+                ->waitUntil("window.location.hash.startsWith('#/product/')")
+                ->waitFor('#spec-heading')
+                ->assertSee(self::ADD_TO_CART);
+            $this->assertNoAppConsoleErrors($browser);
+        });
+    }
+    public function test_search_opens_a_product(): void
+    {
+        $product = $this->product();
+        $this->browse(function (Browser $browser) use ($product) {
+            $browser->visit('/')
+                ->waitFor(self::SITE_SEARCH)
+                ->type(self::SITE_SEARCH, substr($product->name, 0, 6))
+                ->waitFor('#search-results [role=option]')
+                ->assertSeeIn('#search-results', $product->name)
+                ->keys(self::SITE_SEARCH, '{arrow_down}', '{enter}')
+                ->waitUntil("window.location.hash === '#/product/{$product->slug}'")
+                ->waitFor('#spec-heading');
+            $this->assertNoAppConsoleErrors($browser);
+        });
+    }
+    public function test_mobile_menu_opens_and_closes_with_escape(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $browser->resize(390, 844)
+                ->visit('/')
+                ->waitFor(self::MENU_TOGGLE)
+                ->click(self::MENU_TOGGLE)
+                ->waitFor(self::MOBILE_MENU)
+                ->assertSeeIn(self::MOBILE_MENU, 'All laptops')
+                ->keys(self::MOBILE_MENU.' a', '{escape}')
+                ->waitUntilMissing(self::MOBILE_MENU)
+                ->assertFocused(self::MENU_TOGGLE);
+            $browser->resize(1440, 900);
+        });
+    }
+    public function test_products_page_lists_products(): void
+    {
+        $product = $this->product();
+        $this->browse(function (Browser $browser) use ($product) {
+            $browser->visit('/#/products')
+                ->waitForText($product->name)
+                ->assertPresent('a[href="#/product/'.$product->slug.'"]')
+                ->screenshot('products');
+            $this->assertNoAppConsoleErrors($browser);
+        });
+    }
+    public function test_product_can_be_added_to_cart_and_checked_out(): void
+    {
+        $product = $this->product();
+        $this->browse(function (Browser $browser) use ($product) {
+            $browser->visit('/')
+                ->script('window.localStorage.clear();');
+            $browser->refresh()
+                ->visit('/#/product/'.$product->slug)
+                ->waitForText(self::ADD_TO_CART)
+                ->assertSee($product->name)
+                ->press(self::ADD_TO_CART)
+                ->press(self::ADD_TO_CART)
+                ->waitForTextIn(self::CART_COUNT, '2')
+                ->assertSee('2 in your cart')
+                ->screenshot('product')
+                ->click('[dusk=cart-link]');
+            $browser
+                ->waitForText('Cart summary')
+                ->assertSee($product->name)
+                ->type('input[name=firstName]', 'Ola')
+                ->type('input[name=lastName]', 'Nordmann')
+                ->type('input[name=address]', 'Karl Johans gate 1')
+                ->type('input[name=zipcode]', '0154')
+                ->type('input[name=city]', 'Oslo')
+                ->type('input[name=state]', 'Oslo')
+                ->type('input[name=email]', 'ola@example.com')
+                ->press('Save details')
+                ->waitForText('Ola Nordmann')
+                ->assertSee('Stripe payment')
+                ->assertSee('ola@example.com')
+                ->assertPresent('#card-element')
+                ->assertSee('Submit order')
+                ->screenshot('checkout')
+                ->press('Remove')
+                ->waitForText('Cart is currently empty')
+                ->assertSeeIn(self::CART_COUNT, '0');
+            $this->assertNoAppConsoleErrors($browser);
+        });
+    }
+}
 ````
 
 ## File: tests/Vue/Products/ShowallProducts.spec.ts
@@ -15797,148 +15939,6 @@ yarn-error.log
 /.phpunit.cache
 *.tsbuildinfo
 /coverage
-````
-
-## File: tests/Browser/ShopTest.php
-````php
-<?php
-namespace Tests\Browser;
-use App\Models\Product;
-use Laravel\Dusk\Browser;
-use Tests\DuskTestCase;
-class ShopTest extends DuskTestCase
-{
-    private const CART_COUNT = '[dusk=cart-count]';
-    private const SITE_SEARCH = '#site-search';
-    private const MENU_TOGGLE = '[aria-controls=mobile-menu]';
-    private const MOBILE_MENU = '#mobile-menu';
-    private const ADD_TO_CART = 'Add To Cart';
-    private function product(): Product
-    {
-        return Product::query()->orderBy('id')->first()
-            ?? Product::factory()->create(['price' => 500]);
-    }
-    /**
-     * Fail on JavaScript errors originating from our own bundle.
-     */
-    private function assertNoAppConsoleErrors(Browser $browser): void
-    {
-        $appUrl = config('app.url');
-        $appHost = is_string($appUrl) ? parse_url($appUrl, PHP_URL_HOST) : null;
-        $this->assertIsString($appHost, 'APP_URL must include a host.');
-        $errors = [];
-        foreach ($browser->driver->manage()->getLog('browser') as $entry) {
-            if (! is_array($entry) || ($entry['level'] ?? null) !== 'SEVERE' || ! is_string($entry['message'] ?? null)) {
-                continue;
-            }
-            $message = $entry['message'];
-            // External resources (faker image hosts, js.stripe.com) are outside the app's control.
-            if (str_contains($message, $appHost) && ! str_contains($message, 'Failed to load resource')) {
-                $errors[] = $message;
-            }
-        }
-        $this->assertEmpty($errors, "Console errors:\n".implode("\n", $errors));
-    }
-    public function test_home_carousel_opens_a_product(): void
-    {
-        $this->browse(function (Browser $browser) {
-            $browser->visit('/')
-                ->waitFor('#hero-carousel')
-                ->assertSee('Shop by aisle')
-                ->assertSee('Compare the range')
-                ->click('[aria-label^="Show slide 2:"]')
-                ->waitFor('[aria-label^="Show slide 2:"][aria-current=true]')
-                ->click('[aria-label="Next laptop"]')
-                ->waitFor('[aria-label^="Show slide 3:"][aria-current=true]')
-                ->screenshot('home')
-                ->click('#hero-carousel > article:nth-child(3) a')
-                ->waitUntil("window.location.hash.startsWith('#/product/')")
-                ->waitFor('#spec-heading')
-                ->assertSee(self::ADD_TO_CART);
-            $this->assertNoAppConsoleErrors($browser);
-        });
-    }
-    public function test_search_opens_a_product(): void
-    {
-        $product = $this->product();
-        $this->browse(function (Browser $browser) use ($product) {
-            $browser->visit('/')
-                ->waitFor(self::SITE_SEARCH)
-                ->type(self::SITE_SEARCH, substr($product->name, 0, 6))
-                ->waitFor('#search-results [role=option]')
-                ->assertSeeIn('#search-results', $product->name)
-                ->keys(self::SITE_SEARCH, '{arrow_down}', '{enter}')
-                ->waitUntil("window.location.hash === '#/product/{$product->slug}'")
-                ->waitFor('#spec-heading');
-            $this->assertNoAppConsoleErrors($browser);
-        });
-    }
-    public function test_mobile_menu_opens_and_closes_with_escape(): void
-    {
-        $this->browse(function (Browser $browser) {
-            $browser->resize(390, 844)
-                ->visit('/')
-                ->waitFor(self::MENU_TOGGLE)
-                ->click(self::MENU_TOGGLE)
-                ->waitFor(self::MOBILE_MENU)
-                ->assertSeeIn(self::MOBILE_MENU, 'All laptops')
-                ->keys(self::MOBILE_MENU.' a', '{escape}')
-                ->waitUntilMissing(self::MOBILE_MENU)
-                ->assertFocused(self::MENU_TOGGLE);
-            $browser->resize(1440, 900);
-        });
-    }
-    public function test_products_page_lists_products(): void
-    {
-        $product = $this->product();
-        $this->browse(function (Browser $browser) use ($product) {
-            $browser->visit('/#/products')
-                ->waitForText($product->name)
-                ->assertPresent('a[href="#/product/'.$product->slug.'"]')
-                ->screenshot('products');
-            $this->assertNoAppConsoleErrors($browser);
-        });
-    }
-    public function test_product_can_be_added_to_cart_and_checked_out(): void
-    {
-        $product = $this->product();
-        $this->browse(function (Browser $browser) use ($product) {
-            $browser->visit('/')
-                ->script('window.localStorage.clear();');
-            $browser->refresh()
-                ->visit('/#/product/'.$product->slug)
-                ->waitForText(self::ADD_TO_CART)
-                ->assertSee($product->name)
-                ->press(self::ADD_TO_CART)
-                ->press(self::ADD_TO_CART)
-                ->waitForTextIn(self::CART_COUNT, '2')
-                ->assertSee('2 in your cart')
-                ->screenshot('product')
-                ->click('[dusk=cart-link]');
-            $browser
-                ->waitForText('Cart summary')
-                ->assertSee($product->name)
-                ->type('input[name=firstName]', 'Ola')
-                ->type('input[name=lastName]', 'Nordmann')
-                ->type('input[name=address]', 'Karl Johans gate 1')
-                ->type('input[name=zipcode]', '0154')
-                ->type('input[name=city]', 'Oslo')
-                ->type('input[name=state]', 'Oslo')
-                ->type('input[name=email]', 'ola@example.com')
-                ->press('Save details')
-                ->waitForText('Ola Nordmann')
-                ->assertSee('Stripe payment')
-                ->assertSee('ola@example.com')
-                ->assertPresent('#card-element')
-                ->assertSee('Submit order')
-                ->screenshot('checkout')
-                ->press('Remove')
-                ->waitForText('Cart is currently empty')
-                ->assertSeeIn(self::CART_COUNT, '0');
-            $this->assertNoAppConsoleErrors($browser);
-        });
-    }
-}
 ````
 
 ## File: tests/Vue/Products/SingleProduct.spec.ts
