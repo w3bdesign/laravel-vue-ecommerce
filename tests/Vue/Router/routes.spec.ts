@@ -13,6 +13,11 @@ test.each([
     ["/checkout", "/checkout"],
     ["/categories", "/categories"],
     ["/success", "/success"],
+    ["/login", "/login"],
+    ["/register", "/register"],
+    ["/forgot-password", "/forgot-password"],
+    ["/reset-password/abc123", "/reset-password/:token"],
+    ["/account", "/account"],
     ["/no/such/page", "/:pathMatch(.*)*"],
 ])("%s resolves to the %s route", (path, pattern) => {
     const resolved = memoryRouter().resolve(path);
@@ -39,6 +44,11 @@ test("every route loads its page component on navigation", async () => {
         "/checkout",
         "/categories",
         "/success",
+        "/login",
+        "/register",
+        "/forgot-password",
+        "/reset-password/abc123",
+        "/account",
         "/missing",
     ]) {
         await router.push(path);
@@ -65,4 +75,19 @@ test("the app router uses hash history and scrolls sensibly", async () => {
         left: 0,
         top: 240,
     });
+});
+
+test("account pages are for customers, sign-in pages for visitors", () => {
+    const router = memoryRouter();
+
+    expect(router.resolve("/account").meta).toEqual({ auth: true });
+    for (const path of [
+        "/login",
+        "/register",
+        "/forgot-password",
+        "/reset-password/x",
+    ]) {
+        expect(router.resolve(path).meta).toEqual({ guest: true });
+    }
+    expect(router.resolve("/checkout").meta).toEqual({});
 });

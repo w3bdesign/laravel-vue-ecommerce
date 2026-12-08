@@ -31,10 +31,19 @@
 </template>
 
 <script setup lang="ts">
-import { useTemplateRef } from "vue";
+import { onMounted, useTemplateRef } from "vue";
 import AppHeader from "../components/Header/AppHeader.vue";
 import AppFooter from "../components/Footer/Footer.vue";
+import { useAuth } from "../store/useAuth";
 
 const main = useTemplateRef<HTMLElement>("main");
 const focusMain = () => main.value?.focus();
+
+// Learn who is signed in once per page load; the header waits on this.
+const auth = useAuth();
+onMounted(() => {
+    auth.ensureLoaded().catch(() => {
+        auth.ready = true;
+    });
+});
 </script>

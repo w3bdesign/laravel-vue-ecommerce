@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/vue";
 import { nextTick } from "vue";
+import { createPinia, setActivePinia } from "pinia";
 
 import MobileMenu from "../../../resources/js/components/Header/MobileMenu.vue";
 import { makeRouter, stubBrowserApis } from "./testRouter";
@@ -8,6 +9,7 @@ import { makeRouter, stubBrowserApis } from "./testRouter";
 let browser: ReturnType<typeof stubBrowserApis>;
 
 beforeEach(() => {
+    setActivePinia(createPinia());
     browser = stubBrowserApis();
 });
 
@@ -160,4 +162,28 @@ test("unmounting while the menu is opening skips the modal and focus", async () 
 
     expect(HTMLDialogElement.prototype.showModal).not.toHaveBeenCalled();
     expect(document.documentElement.style.overflow).toBe("");
+});
+
+test("offers sign-in, or the account once signed in", async () => {
+    const { router } = await renderMenu();
+    router.addRoute({ path: "/login", component: { template: "<div />" } });
+    router.addRoute({ path: "/account", component: { template: "<div />" } });
+    await openMenu();
+
+    expect(
+        screen.getByRole("link", { name: "Sign in", hidden: true }),
+    ).toHaveAttribute("href", "/login");
+
+    const { useAuth } = await import("../../../resources/js/store/useAuth");
+    useAuth().user = {
+        id: 1,
+        name: "Kari",
+        email: "k@example.com",
+        emailVerified: true,
+    };
+    await nextTick();
+
+    expect(
+        screen.getByRole("link", { name: "Your account", hidden: true }),
+    ).toHaveAttribute("href", "/account");
 });

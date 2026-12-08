@@ -18,12 +18,13 @@ A real end-to-end shop rather than a static mock. It has a server-validated cart
 ## Operating Context
 - The demo catalog is laptops: about 12 fictional models from fictional product lines (Aurora Air, Kestrel Pro, Vanta, Ledger, Pebble, Tundra Rugged, Studio Slate) in the categories Ultrabooks, Creator, Gaming, Business and Everyday.
 - Prices are in NOK (nb-NO formatting, no decimals). The currency is set by `CASHIER_CURRENCY`/`CASHIER_CURRENCY_LOCALE`.
-- Checkout is guest-only: customer details (name, address, zip, city, state, email), then the Stripe card element. Stripe test card 4242 4242 4242 4242 is shown on the checkout page.
-- Hash routing (`/#/products`, `/#/product/:slug`, `/#/checkout`, `/#/categories`, `/#/success`).
+- Checkout stays guest-style (no sign-in required): customer details (name, address, zip, city, state, email), then the Stripe card element. Stripe test card 4242 4242 4242 4242 is shown on the checkout page.
+- Optional customer accounts: register, sign in, password reset and email verification, plus an account page with order history. A past guest customer claims their account by resetting the password for that email.
+- Hash routing (`/#/products`, `/#/product/:slug`, `/#/checkout`, `/#/categories`, `/#/success`, `/#/login`, `/#/register`, `/#/forgot-password`, `/#/reset-password/:token`, `/#/account`).
 
 ## Capabilities and Constraints
 - **Capabilities:** product list, category browsing, product search, product detail with a specs list, a persisted cart (localStorage), checkout, and an order confirmation page.
-- **No accounts:** there are no user accounts, wishlists, reviews, stock levels or shipping options. Do not design UI for features that don't exist.
+- **Not built:** wishlists, reviews, stock levels, shipping options, saved addresses, profile editing and social sign-in. Do not design UI for features that don't exist.
 - **Stack:** Vue 3 SFCs, Tailwind CSS 4 (CSS-first `@theme`), FormKit for forms, Stripe Elements for card entry, Vite.
 - **Checkout requirement:** the form must work with Stripe test keys.
 - **Shop name:** "Hyllekant" (Norwegian for "shelf edge"), a fictional demo name.
