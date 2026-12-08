@@ -5,20 +5,25 @@ namespace Tests\Feature\Auth;
 use App\Models\User;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class EmailVerificationTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * The exact link the verification email carries, built by the framework's
+     * own notification rather than re-implemented here.
+     */
     private function verificationUrl(User $user): string
     {
-        return URL::temporarySignedRoute('verification.verify', now()->addHour(), [
-            'id' => $user->id,
-            'hash' => sha1($user->email),
-        ]);
+        $mail = (new VerifyEmail)->toMail($user);
+        $this->assertInstanceOf(MailMessage::class, $mail);
+        $this->assertIsString($mail->actionUrl);
+
+        return $mail->actionUrl;
     }
 
     public function test_the_emailed_link_verifies_and_returns_to_the_account_page(): void
