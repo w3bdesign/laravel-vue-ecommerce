@@ -30,8 +30,8 @@ export const useAuthForm = <T>(
 
         try {
             await action(data);
-        } catch (thrown) {
-            const failure = toRequestFailure(thrown);
+        } catch (error_) {
+            const failure = toRequestFailure(error_);
             error.value = failure.message;
 
             if (fieldErrors && Object.keys(failure.fields).length > 0) {

@@ -25,7 +25,7 @@
             <PasswordField
                 name="password"
                 label="New password"
-                autocomplete="new-password"
+                purpose="new"
                 validation="required|length:8,72"
                 help="At least 8 characters. A few random words work well."
             />

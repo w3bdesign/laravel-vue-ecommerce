@@ -22,14 +22,13 @@
             Couldn't sign out. {{ signOutError }}
         </p>
 
-        <p
+        <output
             v-if="notice"
-            role="status"
             class="mb-6 flex items-center gap-2 border border-ok bg-ok/5 px-4 py-3 text-sm font-medium text-ok"
         >
             <CircleCheck :size="18" aria-hidden="true" />
             {{ notice }}
-        </p>
+        </output>
 
         <div class="grid gap-8 lg:grid-cols-12 lg:items-start">
             <div class="space-y-6 lg:col-span-4">
@@ -50,15 +49,14 @@
                             user.email
                         }}</strong>. Open it to unlock your order history.
                     </p>
-                    <p
-                        role="status"
-                        class="text-sm font-medium"
+                    <output
+                        class="block text-sm font-medium"
                         :class="resendError ? 'text-signal-deep' : 'text-ok'"
                     >
                         <span v-if="resendMessage" class="mt-3 block">{{
                             resendMessage
                         }}</span>
-                    </p>
+                    </output>
                     <base-button
                         variant="secondary"
                         class="mt-4"

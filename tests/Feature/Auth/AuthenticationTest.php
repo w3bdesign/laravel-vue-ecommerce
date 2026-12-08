@@ -10,11 +10,13 @@ class AuthenticationTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const LOGIN = '/auth/login';
+
     public function test_a_customer_can_sign_in_and_out(): void
     {
         $user = User::factory()->create();
 
-        $this->postJson('/auth/login', ['email' => $user->email, 'password' => 'password'])->assertOk();
+        $this->postJson(self::LOGIN, ['email' => $user->email, 'password' => 'password'])->assertOk();
         $this->assertAuthenticatedAs($user);
 
         $this->postJson('/auth/logout')->assertNoContent();
@@ -25,11 +27,11 @@ class AuthenticationTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $this->postJson('/auth/login', ['email' => $user->email, 'password' => 'wrong'])
+        $this->postJson(self::LOGIN, ['email' => $user->email, 'password' => 'wrong'])
             ->assertUnprocessable()
             ->assertJsonPath('errors.email.0', __('auth.failed'));
 
-        $this->postJson('/auth/login', ['email' => 'nobody@example.com', 'password' => 'wrong'])
+        $this->postJson(self::LOGIN, ['email' => 'nobody@example.com', 'password' => 'wrong'])
             ->assertJsonPath('errors.email.0', __('auth.failed'));
 
         $this->assertGuest();
@@ -40,10 +42,10 @@ class AuthenticationTest extends TestCase
         $user = User::factory()->create();
 
         for ($i = 0; $i < 5; $i++) {
-            $this->postJson('/auth/login', ['email' => $user->email, 'password' => 'wrong'])->assertUnprocessable();
+            $this->postJson(self::LOGIN, ['email' => $user->email, 'password' => 'wrong'])->assertUnprocessable();
         }
 
-        $this->postJson('/auth/login', ['email' => $user->email, 'password' => 'password'])->assertTooManyRequests();
+        $this->postJson(self::LOGIN, ['email' => $user->email, 'password' => 'password'])->assertTooManyRequests();
         $this->assertGuest();
     }
 

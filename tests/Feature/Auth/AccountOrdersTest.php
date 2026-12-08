@@ -12,6 +12,8 @@ class AccountOrdersTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const ORDERS = '/api/account/orders';
+
     public function test_a_verified_customer_sees_only_their_own_orders_newest_first(): void
     {
         $user = User::factory()->create();
@@ -24,7 +26,7 @@ class AccountOrdersTest extends TestCase
 
         User::factory()->create()->orders()->create(['transaction_id' => 'pi_other', 'total' => 5]);
 
-        $this->actingAs($user)->getJson('/api/account/orders')
+        $this->actingAs($user)->getJson(self::ORDERS)
             ->assertOk()
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('data.0.id', $newer->id)
@@ -35,11 +37,11 @@ class AccountOrdersTest extends TestCase
 
     public function test_orders_need_a_verified_email(): void
     {
-        $this->getJson('/api/account/orders')->assertUnauthorized();
+        $this->getJson(self::ORDERS)->assertUnauthorized();
 
         $user = User::factory()->unverified()->create();
         Order::factory()->for($user)->create();
 
-        $this->actingAs($user)->getJson('/api/account/orders')->assertForbidden();
+        $this->actingAs($user)->getJson(self::ORDERS)->assertForbidden();
     }
 }

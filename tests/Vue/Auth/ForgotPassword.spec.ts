@@ -18,8 +18,12 @@ test("confirms without saying whether the account exists, and can start over", a
     );
 
     const status = await screen.findByRole("status");
-    expect(status).toHaveTextContent("Check your inbox");
     expect(status).toHaveTextContent("If an account exists");
+    await waitFor(() =>
+        expect(
+            screen.getByRole("heading", { name: "Check your inbox" }),
+        ).toHaveFocus(),
+    );
 
     await fireEvent.click(
         screen.getByRole("button", { name: "try another email" }),

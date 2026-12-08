@@ -21,11 +21,7 @@
                 validation="required|email"
                 validation-visibility="blur"
             />
-            <PasswordField
-                name="password"
-                label="Password"
-                autocomplete="current-password"
-            />
+            <PasswordField name="password" label="Password" purpose="current" />
             <p class="-mt-2 mb-5 text-right text-sm">
                 <router-link
                     :to="{ path: '/forgot-password', query: route.query }"

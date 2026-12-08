@@ -14,12 +14,18 @@ class PasswordResetTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const FORGOT = '/auth/forgot-password';
+
+    private const RESET = '/auth/reset-password';
+
+    private const NEW_PASSPHRASE = 'a brand new passphrase';
+
     public function test_the_reset_link_points_at_the_spa(): void
     {
         Notification::fake();
         $user = User::factory()->create(['email' => 'kari+shop@example.com']);
 
-        $this->postJson('/auth/forgot-password', ['email' => $user->email])
+        $this->postJson(self::FORGOT, ['email' => $user->email])
             ->assertOk()
             ->assertJsonPath('message', __('passwords.sent'));
 
@@ -34,7 +40,7 @@ class PasswordResetTest extends TestCase
     {
         Notification::fake();
 
-        $this->postJson('/auth/forgot-password', ['email' => 'nobody@example.com'])
+        $this->postJson(self::FORGOT, ['email' => 'nobody@example.com'])
             ->assertOk()
             ->assertJsonPath('message', __('passwords.sent'));
 
@@ -46,20 +52,20 @@ class PasswordResetTest extends TestCase
         Notification::fake();
         $guest = User::factory()->unverified()->create();
 
-        $this->postJson('/auth/forgot-password', ['email' => $guest->email]);
+        $this->postJson(self::FORGOT, ['email' => $guest->email]);
 
         Notification::assertSentTo($guest, ResetPassword::class, function (ResetPassword $notification) use ($guest) {
-            $this->postJson('/auth/reset-password', [
+            $this->postJson(self::RESET, [
                 'token' => $notification->token,
                 'email' => $guest->email,
-                'password' => 'a brand new passphrase',
+                'password' => self::NEW_PASSPHRASE,
             ])->assertOk();
 
             return true;
         });
 
         $guest->refresh();
-        $this->assertTrue(Hash::check('a brand new passphrase', $guest->password));
+        $this->assertTrue(Hash::check(self::NEW_PASSPHRASE, $guest->password));
         $this->assertTrue($guest->hasVerifiedEmail());
     }
 
@@ -67,10 +73,10 @@ class PasswordResetTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $this->postJson('/auth/reset-password', [
+        $this->postJson(self::RESET, [
             'token' => 'nope',
             'email' => $user->email,
-            'password' => 'a brand new passphrase',
+            'password' => self::NEW_PASSPHRASE,
         ])->assertUnprocessable()->assertJsonPath('errors.email.0', __('passwords.token'));
     }
 }

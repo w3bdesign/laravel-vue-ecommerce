@@ -9,7 +9,7 @@ test("shows and hides what was typed", async () => {
         props: {
             name: "password",
             label: "Password",
-            autocomplete: "new-password",
+            purpose: "new",
             help: "At least 8 characters.",
         },
         global: { plugins: [[formKit, defaultConfig()]] },

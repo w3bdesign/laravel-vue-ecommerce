@@ -4,9 +4,15 @@
             >Use the email from your account or from a past checkout.</template
         >
 
-        <div v-if="sent" role="status">
-            <h2 class="font-expanded text-lg font-black">Check your inbox</h2>
-            <p class="mt-2 text-ink-soft">{{ sent }}</p>
+        <div v-if="sent">
+            <h2
+                ref="sentHeading"
+                tabindex="-1"
+                class="font-expanded text-lg font-black focus:outline-none"
+            >
+                Check your inbox
+            </h2>
+            <output class="mt-2 block text-ink-soft">{{ sent }}</output>
             <p class="mt-2 text-ink-soft">
                 The link works for 60 minutes. Nothing there? Check spam, or
                 <button
@@ -73,7 +79,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { nextTick, ref, useTemplateRef } from "vue";
 import { useRoute } from "vue-router";
 import { LoaderCircle } from "@lucide/vue";
 
@@ -86,10 +92,14 @@ import { useAuth } from "../../store/useAuth";
 const route = useRoute();
 const auth = useAuth();
 const sent = ref<string | null>(null);
+const sentHeading = useTemplateRef<HTMLHeadingElement>("sentHeading");
 
 const { busy, error, submit } = useAuthForm<{ email: string }>(
     async ({ email }) => {
         sent.value = await auth.forgotPassword(email);
+        // The form (and its focused button) is gone; move focus to the result.
+        await nextTick();
+        sentHeading.value?.focus();
     },
 );
 </script>

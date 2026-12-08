@@ -3,7 +3,7 @@
         type="password"
         :name="name"
         :label="label"
-        :autocomplete="autocomplete"
+        :autocomplete="`${purpose}-password`"
         :validation="validation"
         :help="help"
         validation-visibility="blur"
@@ -35,7 +35,8 @@ import { Eye, EyeOff } from "@lucide/vue";
 const { validation = "required", help = undefined } = defineProps<{
     name: string;
     label: string;
-    autocomplete: "current-password" | "new-password";
+    /** Sets autocomplete to current-password or new-password for password managers. */
+    purpose: "current" | "new";
     validation?: string;
     help?: string;
 }>();

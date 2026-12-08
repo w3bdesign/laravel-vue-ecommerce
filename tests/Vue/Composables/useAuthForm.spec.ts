@@ -4,9 +4,9 @@ import {
 } from "../../../resources/js/composables/useAuthForm";
 import { axiosError } from "../Auth/fixtures";
 
-const fakeNode = () => {
+const fakeNode = (props: { id?: string } = { id: "missing-form" }) => {
     const node: FormNode = {
-        props: { id: "missing-form" } as FormNode["props"],
+        props: props as FormNode["props"],
         clearErrors: vi.fn(),
         setErrors: vi.fn(),
     };
@@ -48,6 +48,18 @@ test("keeps field errors in the summary when asked to", async () => {
 
 test("survives the form having left the page", async () => {
     const node = fakeNode();
+    const { error, submit } = useAuthForm(() =>
+        Promise.reject(axiosError(422, { errors: { email: ["Nope."] } })),
+    );
+
+    submit({}, node);
+
+    await vi.waitFor(() => expect(error.value).toBe("Nope."));
+    expect(node.setErrors).toHaveBeenCalledWith([], { email: ["Nope."] });
+});
+
+test("copes with a form node that has no id", async () => {
+    const node = fakeNode({});
     const { error, submit } = useAuthForm(() =>
         Promise.reject(axiosError(422, { errors: { email: ["Nope."] } })),
     );
