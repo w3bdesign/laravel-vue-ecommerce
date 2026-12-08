@@ -22,7 +22,7 @@ Live storefront: **Hyllekant**, a fictional Norwegian laptop shop (demo catalog,
 
 | Sign in | Account and order history |
 | --- | --- |
-| <img src="DOCS/screenshots/accounts/desktop-login.png" alt="Sign in page: email, password with Show toggle, forgot password link, keep me signed in checkbox and a red Sign in button" /> | <img src="DOCS/screenshots/accounts/desktop-account.png" alt="Account page: details card with confirmed email, and an order list with dates, product lines and yellow total price fields" /> |
+| <img src="DOCS/screenshots/accounts/desktop-login.png" alt="Sign in page: email, password with Show toggle, forgot password link, keep me signed in checkbox and a red Sign in button" /> | <img src="DOCS/screenshots/accounts/desktop-account.png" alt="Account page: details card with confirmed email, and an order list with dates, product lines (with the unit price when more than one was bought) and yellow total price fields" /> |
 
 | Register | Reset link sent (mobile) | New password (mobile) |
 | --- | --- | --- |

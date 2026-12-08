@@ -31,23 +31,66 @@
         </output>
 
         <div class="grid gap-8 lg:grid-cols-12 lg:items-start">
-            <div class="space-y-6 lg:col-span-4">
+            <section aria-labelledby="details-heading" class="lg:col-span-4">
+                <h2
+                    id="details-heading"
+                    class="font-expanded text-2xl font-black"
+                >
+                    Details
+                </h2>
+                <dl class="mt-4 space-y-3 border border-rule bg-tag p-5 sm:p-6">
+                    <div>
+                        <dt class="text-sm text-ink-soft">Name</dt>
+                        <dd class="font-semibold">{{ user.name }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-sm text-ink-soft">Email</dt>
+                        <dd class="font-semibold break-all">
+                            {{ user.email }}
+                            <span
+                                class="ml-1 text-sm font-medium whitespace-nowrap"
+                                :class="
+                                    user.emailVerified
+                                        ? 'text-ok'
+                                        : 'text-ink-soft'
+                                "
+                                >{{
+                                    user.emailVerified
+                                        ? "Confirmed"
+                                        : "Not confirmed yet"
+                                }}</span
+                            >
+                        </dd>
+                    </div>
+                </dl>
+            </section>
+
+            <section aria-labelledby="orders-heading" class="lg:col-span-8">
+                <h2
+                    id="orders-heading"
+                    class="font-expanded text-2xl font-black"
+                >
+                    Orders
+                </h2>
+
                 <section
                     v-if="!user.emailVerified"
                     aria-labelledby="verify-heading"
-                    class="border border-ink bg-tag p-5 sm:p-6"
+                    class="mt-4 border border-ink bg-tag p-5 sm:p-6"
                 >
-                    <h2
+                    <h3
                         id="verify-heading"
                         class="font-expanded text-lg font-black"
                     >
                         Confirm your email
-                    </h2>
+                    </h3>
                     <p class="mt-2 text-ink-soft">
                         We sent a link to
                         <strong class="font-semibold text-ink">{{
                             user.email
-                        }}</strong>. Open it to unlock your order history.
+                        }}</strong>. Your orders appear here once it's
+                        confirmed, so nobody else can see them by signing up
+                        with your address.
                     </p>
                     <output
                         class="block text-sm font-medium"
@@ -66,60 +109,6 @@
                         {{ resending ? "Sending…" : "Send the link again" }}
                     </base-button>
                 </section>
-
-                <section
-                    aria-labelledby="details-heading"
-                    class="border border-rule bg-tag p-5 sm:p-6"
-                >
-                    <h2
-                        id="details-heading"
-                        class="font-expanded text-lg font-black"
-                    >
-                        Details
-                    </h2>
-                    <dl class="mt-4 space-y-3">
-                        <div>
-                            <dt class="text-sm text-ink-soft">Name</dt>
-                            <dd class="font-semibold">{{ user.name }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-sm text-ink-soft">Email</dt>
-                            <dd class="font-semibold break-all">
-                                {{ user.email }}
-                                <span
-                                    class="ml-1 text-sm font-medium whitespace-nowrap"
-                                    :class="
-                                        user.emailVerified
-                                            ? 'text-ok'
-                                            : 'text-ink-soft'
-                                    "
-                                    >{{
-                                        user.emailVerified
-                                            ? "Confirmed"
-                                            : "Not confirmed yet"
-                                    }}</span
-                                >
-                            </dd>
-                        </div>
-                    </dl>
-                </section>
-            </div>
-
-            <section aria-labelledby="orders-heading" class="lg:col-span-8">
-                <h2
-                    id="orders-heading"
-                    class="font-expanded text-2xl font-black"
-                >
-                    Orders
-                </h2>
-
-                <p
-                    v-if="!user.emailVerified"
-                    class="mt-4 border border-rule bg-tag p-5 text-ink-soft"
-                >
-                    Your orders appear here once your email is confirmed, so
-                    nobody else can see them by signing up with your address.
-                </p>
 
                 <AccountOrders v-else :user-id="user.id" :email="user.email" />
             </section>

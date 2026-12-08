@@ -59,11 +59,7 @@
                         class="flex flex-wrap items-end justify-between gap-4 px-5 py-4"
                     >
                         <ul class="min-w-0 space-y-1">
-                            <li
-                                v-for="line in order.products"
-                                :key="line.id"
-                                class="truncate"
-                            >
+                            <li v-for="line in order.products" :key="line.id">
                                 {{ line.quantity }} ×
                                 <router-link
                                     :to="{
@@ -72,9 +68,20 @@
                                     }"
                                     >{{ line.name }}</router-link
                                 >
+                                <!-- Orders from before unit prices were stored have 0. -->
+                                <span
+                                    v-if="
+                                        line.quantity > 1 && line.unit_price > 0
+                                    "
+                                    class="text-sm whitespace-nowrap text-ink-soft"
+                                >
+                                    ·
+                                    {{ formatPrice(line.unit_price) }}
+                                    each</span
+                                >
                             </li>
                         </ul>
-                        <span class="bg-price px-2.5 pt-2 pb-1.5"
+                        <span class="ml-auto bg-price px-2.5 pt-2 pb-1.5"
                             ><span class="sr-only">Total </span
                             ><Price :value="order.total / 100"
                         /></span>
@@ -115,7 +122,7 @@ import { ref } from "vue";
 import BaseButton from "../base/BaseButton.vue";
 import Price from "../Products/Price.vue";
 import { useAccountOrders } from "../../composables/useApi";
-import { formatDate } from "../../utils/functions";
+import { formatDate, formatPrice } from "../../utils/functions";
 
 const props = defineProps<{ userId: number; email: string }>();
 
