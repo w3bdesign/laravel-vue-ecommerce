@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/vue";
 
 import Login from "../../../resources/js/pages/auth/Login.vue";
 import { useAuth } from "../../../resources/js/store/useAuth";
-import { axiosError, kari } from "./fixtures";
+import { axiosError, kari, passphrase } from "./fixtures";
 import { renderPage } from "./renderPage";
 
 const fill = async (email: string, password: string) => {
@@ -38,7 +38,7 @@ test("signs in and continues to the page that asked for it", async () => {
     const { router } = await renderPage(Login, "/login?redirect=/checkout");
     const login = vi.spyOn(useAuth(), "login").mockResolvedValue(kari);
 
-    await fill(kari.email, "secret");
+    await fill(kari.email, passphrase);
     await fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
     await waitFor(() =>
@@ -46,7 +46,7 @@ test("signs in and continues to the page that asked for it", async () => {
     );
     expect(login).toHaveBeenCalledWith({
         email: kari.email,
-        password: "secret",
+        password: passphrase,
         remember: false,
     });
 });
@@ -55,7 +55,7 @@ test("goes to /account by default and keeps ?redirect on the side links", async 
     const { router } = await renderPage(Login, "/login");
     vi.spyOn(useAuth(), "login").mockResolvedValue(kari);
 
-    await fill(kari.email, "secret");
+    await fill(kari.email, passphrase);
     await fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
     await waitFor(() =>
@@ -69,7 +69,7 @@ test("the emailed verification link resumes with a full page load", async () => 
     await renderPage(Login, "/login?redirect=/auth/email/verify/7/abc");
     vi.spyOn(useAuth(), "login").mockResolvedValue(kari);
 
-    await fill(kari.email, "secret");
+    await fill(kari.email, passphrase);
     await fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
     await waitFor(() =>
@@ -102,14 +102,14 @@ test("a failed sign-in is announced once, without blaming a field", async () => 
 
 test("shows progress while the request runs", async () => {
     await renderPage(Login, "/login");
-    let finish: (value: null) => void = () => undefined;
+    let finish!: (value: null) => void;
     vi.spyOn(useAuth(), "login").mockReturnValue(
         new Promise((resolve) => {
             finish = resolve;
         }),
     );
 
-    await fill(kari.email, "secret");
+    await fill(kari.email, passphrase);
     await fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
     const busy = await screen.findByRole("button", { name: "Signing in…" });

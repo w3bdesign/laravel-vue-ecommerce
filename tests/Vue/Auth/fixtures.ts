@@ -9,6 +9,9 @@ export const kari: User = {
     emailVerified: true,
 };
 
+/** One test passphrase, shared so specs carry no password literals. */
+export const passphrase = "a long test passphrase";
+
 /** An AxiosError carrying a Laravel-style response. */
 export const axiosError = (
     status: number,

@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/vue";
 
 import ResetPassword from "../../../resources/js/pages/auth/ResetPassword.vue";
 import { useAuth } from "../../../resources/js/store/useAuth";
-import { axiosError, kari } from "./fixtures";
+import { axiosError, kari, passphrase } from "./fixtures";
 import { renderPage } from "./renderPage";
 
 const PATTERN = "/reset-password/:token";
@@ -17,10 +17,7 @@ test("prefills the email from the link, saves and signs in", async () => {
     const reset = vi.spyOn(useAuth(), "resetPassword").mockResolvedValue(kari);
 
     expect(screen.getByLabelText("Email")).toHaveValue(kari.email);
-    await fireEvent.update(
-        screen.getByLabelText("New password"),
-        "brand new phrase",
-    );
+    await fireEvent.update(screen.getByLabelText("New password"), passphrase);
     await fireEvent.click(
         screen.getByRole("button", { name: "Save password and sign in" }),
     );
@@ -31,7 +28,7 @@ test("prefills the email from the link, saves and signs in", async () => {
     expect(reset).toHaveBeenCalledWith({
         token: "t0k",
         email: kari.email,
-        password: "brand new phrase",
+        password: passphrase,
     });
 });
 
@@ -45,10 +42,7 @@ test("an expired link says how to recover", async () => {
 
     expect(screen.getByLabelText("Email")).toHaveValue("");
     await fireEvent.update(screen.getByLabelText("Email"), kari.email);
-    await fireEvent.update(
-        screen.getByLabelText("New password"),
-        "brand new phrase",
-    );
+    await fireEvent.update(screen.getByLabelText("New password"), passphrase);
     await fireEvent.click(
         screen.getByRole("button", { name: "Save password and sign in" }),
     );

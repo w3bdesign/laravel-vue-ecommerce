@@ -3,16 +3,13 @@ import { fireEvent, screen, waitFor } from "@testing-library/vue";
 
 import Register from "../../../resources/js/pages/auth/Register.vue";
 import { useAuth } from "../../../resources/js/store/useAuth";
-import { axiosError, kari } from "./fixtures";
+import { axiosError, kari, passphrase } from "./fixtures";
 import { renderPage } from "./renderPage";
 
 const fill = async () => {
     await fireEvent.update(screen.getByLabelText("Name"), kari.name);
     await fireEvent.update(screen.getByLabelText("Email"), kari.email);
-    await fireEvent.update(
-        screen.getByLabelText("Password"),
-        "long passphrase",
-    );
+    await fireEvent.update(screen.getByLabelText("Password"), passphrase);
 };
 
 test("asks for three fields, with no password confirmation", async () => {
@@ -50,7 +47,7 @@ test("creates the account and lands on /account", async () => {
     expect(register).toHaveBeenCalledWith({
         name: kari.name,
         email: kari.email,
-        password: "long passphrase",
+        password: passphrase,
     });
 });
 

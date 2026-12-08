@@ -3,7 +3,7 @@ import type { MockInstance } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 
 import { useAuth } from "../../../resources/js/store/useAuth";
-import { axiosError, kari } from "../Auth/fixtures";
+import { axiosError, kari, passphrase } from "../Auth/fixtures";
 
 let get: MockInstance<typeof axios.get>;
 let post: MockInstance<typeof axios.post>;
@@ -62,12 +62,16 @@ test("ensureLoaded asks the server once, however many callers", async () => {
 test("login fetches the CSRF cookie, posts, then loads the user", async () => {
     const auth = useAuth();
 
-    await auth.login({ email: kari.email, password: "secret", remember: true });
+    await auth.login({
+        email: kari.email,
+        password: passphrase,
+        remember: true,
+    });
 
     expect(get).toHaveBeenNthCalledWith(1, "/sanctum/csrf-cookie");
     expect(post).toHaveBeenCalledWith("/auth/login", {
         email: kari.email,
-        password: "secret",
+        password: passphrase,
         remember: true,
     });
     expect(get).toHaveBeenLastCalledWith("/api/user");
@@ -79,7 +83,7 @@ test("register posts the details and signs in", async () => {
     const details = {
         name: kari.name,
         email: kari.email,
-        password: "x".repeat(8),
+        password: passphrase,
     };
 
     await auth.register(details);
@@ -115,17 +119,17 @@ test("resetPassword sets the password then signs in with it", async () => {
     await auth.resetPassword({
         token: "t0k",
         email: kari.email,
-        password: "new pass",
+        password: passphrase,
     });
 
     expect(post).toHaveBeenNthCalledWith(1, "/auth/reset-password", {
         token: "t0k",
         email: kari.email,
-        password: "new pass",
+        password: passphrase,
     });
     expect(post).toHaveBeenNthCalledWith(2, "/auth/login", {
         email: kari.email,
-        password: "new pass",
+        password: passphrase,
     });
     expect(auth.user).toEqual(kari);
 });
