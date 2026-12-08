@@ -1,8 +1,8 @@
 <template>
-    <base-button :size="size" :block="block" @click="add">
+    <BaseButton :size="size" :block="block" @click="add">
         <ShoppingBag :size="18" aria-hidden="true" />
         Add To Cart
-    </base-button>
+    </BaseButton>
 </template>
 
 <script setup lang="ts">

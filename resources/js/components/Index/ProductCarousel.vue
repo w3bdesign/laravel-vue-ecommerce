@@ -22,7 +22,7 @@
                 :aria-label="`${index + 1} of ${products.length}`"
                 class="w-full shrink-0 snap-center"
             >
-                <router-link
+                <RouterLink
                     :to="{
                         name: 'single.product',
                         params: { slug: product.slug },
@@ -59,7 +59,7 @@
                             <Price :value="product.price" size="md" />
                         </span>
                     </div>
-                </router-link>
+                </RouterLink>
             </article>
         </div>
 
@@ -118,21 +118,27 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
+import {
+    computed,
+    onBeforeUnmount,
+    shallowRef,
+    useTemplateRef,
+    watch,
+} from "vue";
 import { ChevronLeft, ChevronRight } from "@lucide/vue";
 import Price from "../Products/Price.vue";
 import ProductStage from "../Products/ProductStage.vue";
 import { lineColor, primaryCategory } from "../../data/categories";
 import type { Product } from "../../types/api";
 
-const props = defineProps<{ products: Product[] }>();
+const { products } = defineProps<{ products: Product[] }>();
 
 /** Quiet time after the last scroll event before tracking resumes without `scrollend`. */
 const SETTLE_FALLBACK_MS = 1000;
 
 const track = useTemplateRef<HTMLElement>("track");
-const active = ref(0);
-const browsable = computed(() => props.products.length > 1);
+const active = shallowRef(0);
+const browsable = computed(() => products.length > 1);
 
 /**
  * The slide a programmatic scroll is heading for. While set, intermediate
@@ -159,12 +165,12 @@ const prefersReducedMotion = () =>
 
 const indexAt = (el: HTMLElement) =>
     Math.min(
-        props.products.length - 1,
+        products.length - 1,
         Math.max(0, Math.round(el.scrollLeft / el.clientWidth)),
     );
 
 const goTo = (index: number) => {
-    const count = props.products.length;
+    const count = products.length;
     if (!track.value || count === 0) {
         return;
     }
@@ -205,7 +211,7 @@ const settle = () => {
 };
 
 watch(
-    () => props.products.length,
+    () => products.length,
     (count) => {
         clearPending();
         active.value = Math.min(active.value, Math.max(0, count - 1));

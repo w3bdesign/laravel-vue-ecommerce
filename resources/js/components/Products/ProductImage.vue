@@ -14,25 +14,27 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { shallowRef, watch } from "vue";
 import fallbackImage from "../../../img/jpg/product-image.jpg";
 
-const props = withDefaults(
-    defineProps<{
-        src?: string | null;
-        alt?: string;
-        eager?: boolean;
-        fit?: "cover" | "contain";
-    }>(),
-    { src: "", alt: "", eager: false, fit: "cover" },
-);
+const {
+    src = "",
+    alt = "",
+    eager = false,
+    fit = "cover",
+} = defineProps<{
+    src?: string | null;
+    alt?: string;
+    eager?: boolean;
+    fit?: "cover" | "contain";
+}>();
 
-const currentSrc = ref<string>(props.src || fallbackImage);
+const currentSrc = shallowRef<string>(src || fallbackImage);
 
 watch(
-    () => props.src,
-    (src) => {
-        currentSrc.value = src || fallbackImage;
+    () => src,
+    (next) => {
+        currentSrc.value = next || fallbackImage;
     },
 );
 

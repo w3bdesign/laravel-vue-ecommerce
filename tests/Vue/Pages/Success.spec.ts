@@ -51,7 +51,7 @@ beforeEach(() => {
 
 const renderSuccess = () =>
     render(Success, {
-        global: { components: { "router-link": RouterLink } },
+        global: { components: { RouterLink } },
     });
 
 test("confirms the last order with its lines, total and reference", () => {

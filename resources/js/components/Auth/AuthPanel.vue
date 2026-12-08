@@ -1,8 +1,8 @@
 <template>
     <div class="mx-auto max-w-md">
-        <base-page-title :title="title"
+        <BasePageTitle :title="title"
             ><template v-if="$slots.lead"><slot name="lead" /></template
-        ></base-page-title>
+        ></BasePageTitle>
 
         <div class="border border-rule bg-tag p-5 sm:p-8">
             <slot />

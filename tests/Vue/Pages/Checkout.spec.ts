@@ -12,7 +12,7 @@ beforeEach(() => setActivePinia(createPinia()));
 
 test("renders the checkout page title and the order flow", () => {
     render(Checkout, {
-        global: { components: { "router-link": RouterLink } },
+        global: { components: { RouterLink } },
     });
 
     expect(

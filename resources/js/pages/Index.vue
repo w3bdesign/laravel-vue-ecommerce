@@ -8,17 +8,17 @@
                 Laptops, priced at the shelf edge.
             </h1>
             <div class="flex items-center gap-2">
-                <base-button
+                <BaseButton
                     to="/products"
                     variant="secondary"
                     class="hidden! sm:inline-flex!"
                 >
                     Browse all <ArrowRight :size="18" aria-hidden="true" />
-                </base-button>
+                </BaseButton>
             </div>
         </div>
 
-        <base-loading-spinner v-if="!products && !error" class="mt-6" />
+        <BaseLoadingSpinner v-if="!products && !error" class="mt-6" />
         <p
             v-else-if="error"
             role="alert"
@@ -32,14 +32,14 @@
             :products="slides"
             class="mt-6"
         />
-        <base-button
+        <BaseButton
             to="/products"
             variant="secondary"
             block
             class="mt-4 sm:hidden!"
         >
             Browse all laptops <ArrowRight :size="18" aria-hidden="true" />
-        </base-button>
+        </BaseButton>
     </section>
 
     <section
@@ -55,7 +55,7 @@
         </h2>
         <ul class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
             <li v-for="category in categories" :key="category.slug">
-                <router-link
+                <RouterLink
                     :to="{
                         path: '/products',
                         query: { category: category.slug },
@@ -83,7 +83,7 @@
                             aria-hidden="true"
                         />
                     </span>
-                </router-link>
+                </RouterLink>
             </li>
         </ul>
     </section>

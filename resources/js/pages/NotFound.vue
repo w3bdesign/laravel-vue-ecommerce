@@ -4,8 +4,8 @@
         <p class="mt-2 text-ink-soft">
             The page you asked for isn't part of the shop.
         </p>
-        <base-button to="/" variant="secondary" class="mt-6"
-            >Back to the shop</base-button
+        <BaseButton to="/" variant="secondary" class="mt-6"
+            >Back to the shop</BaseButton
         >
     </div>
 </template>

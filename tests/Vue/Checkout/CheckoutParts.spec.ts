@@ -25,7 +25,7 @@ beforeEach(() => setActivePinia(createPinia()));
 describe("CartSummary", () => {
     const renderSummary = () =>
         render(CartSummary, {
-            global: { components: { "router-link": RouterLink } },
+            global: { components: { RouterLink } },
         });
 
     test("lists each line with its line total and the cart total", () => {

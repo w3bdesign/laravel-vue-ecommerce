@@ -2,19 +2,20 @@ import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/vue";
 import { createPinia, setActivePinia } from "pinia";
 import { plugin as formKit, defaultConfig } from "@formkit/vue";
-import { loadStripe, type Stripe } from "@stripe/stripe-js";
+import type { Stripe } from "@stripe/stripe-js";
 import axios, { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
 
 import OrderCheckout from "../../../resources/js/components/Checkout/OrderCheckout.vue";
 import { useCart } from "../../../resources/js/store/useCart";
 import type { Customer } from "../../../resources/js/types/cart";
 import type { Order } from "../../../resources/js/types/api";
+import { getStripe } from "../../../resources/js/utils/stripe";
 import { RouterLink } from "../helpers";
 
 const push = vi.hoisted(() => vi.fn());
 
 vi.mock("vue-router", () => ({ useRouter: () => ({ push }) }));
-vi.mock("@stripe/stripe-js", () => ({ loadStripe: vi.fn() }));
+vi.mock("../../../resources/js/utils/stripe", () => ({ getStripe: vi.fn() }));
 
 const customer: Customer = {
     firstName: "Kari",
@@ -36,7 +37,7 @@ const laptop = {
 
 const order: Order = { id: 9, transaction_id: "pi_9", total: 2598000 };
 
-const card = { mount: vi.fn() };
+const card = { mount: vi.fn(), destroy: vi.fn() };
 const createPaymentMethod = vi.fn();
 const create = vi.fn(() => card);
 
@@ -80,7 +81,7 @@ const renderCheckout = () =>
     render(OrderCheckout, {
         global: {
             plugins: [[formKit, defaultConfig()]],
-            components: { "router-link": RouterLink },
+            components: { RouterLink },
         },
     });
 
@@ -89,13 +90,41 @@ const submitButton = () =>
 
 beforeEach(() => {
     setActivePinia(createPinia());
-    vi.mocked(loadStripe).mockResolvedValue(fakeStripe as Stripe);
+    vi.mocked(getStripe).mockResolvedValue(fakeStripe as Stripe);
     createPaymentMethod.mockResolvedValue({ paymentMethod: { id: "pm_1" } });
 });
 
 afterEach(() => {
     vi.restoreAllMocks();
     vi.clearAllMocks();
+});
+
+test("destroys the card element when leaving checkout", async () => {
+    fillStore();
+    const { unmount } = renderCheckout();
+    await waitFor(() => expect(card.mount).toHaveBeenCalled());
+
+    unmount();
+
+    expect(card.destroy).toHaveBeenCalledOnce();
+});
+
+test("does not mount a card if checkout closed while Stripe was loading", async () => {
+    let finish!: (value: Stripe) => void;
+    vi.mocked(getStripe).mockReturnValue(
+        new Promise((resolve) => {
+            finish = resolve;
+        }),
+    );
+    fillStore();
+    const { unmount } = renderCheckout();
+
+    unmount();
+    finish(fakeStripe as Stripe);
+    await Promise.resolve();
+
+    expect(create).not.toHaveBeenCalled();
+    expect(card.mount).not.toHaveBeenCalled();
 });
 
 test("shows an empty-cart message and skips Stripe when the cart is empty", () => {
@@ -107,7 +136,7 @@ test("shows an empty-cart message and skips Stripe when the cart is empty", () =
     expect(
         screen.getByRole("link", { name: "Browse laptops" }),
     ).toBeInTheDocument();
-    expect(loadStripe).not.toHaveBeenCalled();
+    expect(getStripe).not.toHaveBeenCalled();
 });
 
 test("asks for details before payment, then lets the customer edit them", async () => {
@@ -195,10 +224,10 @@ test("shows a processing state while the payment is in flight", async () => {
 });
 
 test("explains that the payment form is still loading when Stripe is unavailable", async () => {
-    vi.mocked(loadStripe).mockResolvedValue(null);
+    vi.mocked(getStripe).mockResolvedValue(null);
     fillStore();
     renderCheckout();
-    await waitFor(() => expect(loadStripe).toHaveBeenCalled());
+    await waitFor(() => expect(getStripe).toHaveBeenCalled());
 
     await fireEvent.click(submitButton());
 

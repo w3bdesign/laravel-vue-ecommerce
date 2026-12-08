@@ -35,8 +35,8 @@
                 </p>
             </div>
         </div>
-        <base-button to="/products" variant="secondary" class="mt-6"
-            >Keep browsing</base-button
+        <BaseButton to="/products" variant="secondary" class="mt-6"
+            >Keep browsing</BaseButton
         >
     </div>
 
@@ -48,8 +48,8 @@
         <p class="mt-2 text-ink-soft">
             Completed orders show up here right after checkout.
         </p>
-        <base-button to="/products" variant="secondary" class="mt-6"
-            >Browse laptops</base-button
+        <BaseButton to="/products" variant="secondary" class="mt-6"
+            >Browse laptops</BaseButton
         >
     </div>
 </template>

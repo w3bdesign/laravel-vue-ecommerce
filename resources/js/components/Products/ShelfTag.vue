@@ -1,6 +1,6 @@
 <template>
     <article class="group relative flex h-full flex-col">
-        <router-link
+        <RouterLink
             :to="productLink"
             tabindex="-1"
             aria-hidden="true"
@@ -12,7 +12,7 @@
                 :eager="featured"
                 class="transition-transform duration-500 ease-out group-hover:scale-[1.03]"
             />
-        </router-link>
+        </RouterLink>
 
         <div class="rail h-2.5 shrink-0" aria-hidden="true" />
 
@@ -39,12 +39,12 @@
                         class="pt-1 font-bold leading-tight"
                         :class="featured ? 'text-2xl sm:text-3xl' : 'text-lg'"
                     >
-                        <router-link
+                        <RouterLink
                             :to="productLink"
                             class="no-underline hover:underline focus-visible:underline"
                         >
                             {{ product.name }}
-                        </router-link>
+                        </RouterLink>
                     </component>
 
                     <ul
@@ -105,23 +105,25 @@ import { lineColor, primaryCategory } from "../../data/categories";
 import { specSummary } from "../../utils/specs";
 import type { Product } from "../../types/api";
 
-const props = withDefaults(
-    defineProps<{
-        product: Product;
-        featured?: boolean;
-        photoClass?: string;
-        headingLevel?: number;
-    }>(),
-    { featured: false, photoClass: "", headingLevel: 3 },
-);
+const {
+    product,
+    featured = false,
+    photoClass = "",
+    headingLevel = 3,
+} = defineProps<{
+    product: Product;
+    featured?: boolean;
+    photoClass?: string;
+    headingLevel?: number;
+}>();
 
 const store = useCart();
 
 const productLink = computed(() => ({
     name: "single.product",
-    params: { slug: props.product.slug },
+    params: { slug: product.slug },
 }));
-const category = computed(() => primaryCategory(props.product));
-const specLines = computed(() => specSummary(props.product.specs));
-const inCart = computed(() => store.quantityOf(props.product.slug));
+const category = computed(() => primaryCategory(product));
+const specLines = computed(() => specSummary(product.specs));
+const inCart = computed(() => store.quantityOf(product.slug));
 </script>

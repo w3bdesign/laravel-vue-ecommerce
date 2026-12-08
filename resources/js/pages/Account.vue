@@ -1,18 +1,18 @@
 <template>
     <template v-if="user">
-        <base-page-title title="Your account">
+        <BasePageTitle title="Your account">
             Signed in as {{ user.email }}
             <template #actions>
-                <base-button
+                <BaseButton
                     variant="outline"
                     :disabled="signingOut"
                     @click="signOut"
                 >
                     <LogOut :size="18" aria-hidden="true" />
                     {{ signingOut ? "Signing out…" : "Sign out" }}
-                </base-button>
+                </BaseButton>
             </template>
-        </base-page-title>
+        </BasePageTitle>
 
         <p
             v-if="signOutError"
@@ -100,14 +100,14 @@
                             resendMessage
                         }}</span>
                     </output>
-                    <base-button
+                    <BaseButton
                         variant="secondary"
                         class="mt-4"
                         :disabled="resending"
                         @click="resend"
                     >
                         {{ resending ? "Sending…" : "Send the link again" }}
-                    </base-button>
+                    </BaseButton>
                 </section>
 
                 <AccountOrders v-else :user-id="user.id" :email="user.email" />
@@ -117,7 +117,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, shallowRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import { CircleCheck, LogOut } from "@lucide/vue";
@@ -143,8 +143,8 @@ const notice = computed(() => {
     return null;
 });
 
-const signingOut = ref(false);
-const signOutError = ref<string | null>(null);
+const signingOut = shallowRef(false);
+const signOutError = shallowRef<string | null>(null);
 const signOut = async () => {
     signingOut.value = true;
     signOutError.value = null;
@@ -158,9 +158,9 @@ const signOut = async () => {
     }
 };
 
-const resending = ref(false);
-const resendMessage = ref<string | null>(null);
-const resendError = ref(false);
+const resending = shallowRef(false);
+const resendMessage = shallowRef<string | null>(null);
+const resendError = shallowRef(false);
 const resend = async () => {
     resending.value = true;
     resendMessage.value = null;

@@ -83,7 +83,7 @@ import {
     computed,
     onBeforeUnmount,
     onMounted,
-    ref,
+    shallowRef,
     useTemplateRef,
     watch,
 } from "vue";
@@ -96,10 +96,10 @@ import { useProducts } from "../../composables/useApi";
 const router = useRouter();
 const root = useTemplateRef<HTMLElement>("root");
 const input = useTemplateRef<HTMLInputElement>("input");
-const term = ref("");
-const debounced = ref("");
-const focused = ref(false);
-const activeIndex = ref(-1);
+const term = shallowRef("");
+const debounced = shallowRef("");
+const focused = shallowRef(false);
+const activeIndex = shallowRef(-1);
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 watch(term, (value) => {

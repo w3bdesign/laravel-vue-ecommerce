@@ -43,7 +43,7 @@ const page = (
 const renderOrders = () =>
     render(AccountOrders, {
         props: { userId: 7, email: "kari@example.com" },
-        global: { components: { "router-link": RouterLink } },
+        global: { components: { RouterLink } },
     });
 
 /** The cache key useSWRV was last given, resolved. */

@@ -18,7 +18,7 @@
                 </div>
                 <div class="min-w-0">
                     <div class="flex items-start justify-between gap-3">
-                        <router-link
+                        <RouterLink
                             :to="{
                                 name: 'single.product',
                                 params: { slug: item.slug },
@@ -26,7 +26,7 @@
                             class="font-semibold hover:underline"
                         >
                             {{ item.name }}
-                        </router-link>
+                        </RouterLink>
                         <span class="shrink-0 font-semibold">{{
                             formatPrice(item.price * item.quantity)
                         }}</span>

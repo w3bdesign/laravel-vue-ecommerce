@@ -124,6 +124,17 @@ More: [all redesign screenshots](DOCS/screenshots/after) · [account screenshots
 
 -   Run static analysis with `composer phpstan` (PHPStan + Larastan) and `composer phpmd`
 
+### AI agent tooling (optional)
+
+The repo is set up for Claude Code with:
+
+-   [Impeccable](https://impeccable.style/) design skill: `npx impeccable install --project --providers=claude`, then `/impeccable init` and `/impeccable hooks on`
+-   [agent-browser](https://github.com/vercel-labs/agent-browser) for in-browser verification: `npm i -g agent-browser && agent-browser install --with-deps`. The project skill is in `.agents/skills/agent-browser`
+    -   On Ubuntu 23.10+ Chrome fails with "No usable sandbox" because AppArmor restricts unprivileged user namespaces. Keep the sandbox and allow it just for that Chrome with a profile in `/etc/apparmor.d/agent-browser-chrome`: `profile agent-browser-chrome /home/<you>/.agent-browser/browsers/chrome-<version>/chrome flags=(unconfined) { userns, }` (with `abi <abi/4.0>,` and `include <tunables/global>` above it), then `sudo apparmor_parser -r /etc/apparmor.d/agent-browser-chrome`. Avoid `--no-sandbox`
+    -   Impeccable's live scan (`impeccable detect http://127.0.0.1:8000/#/login`) can reuse that Chrome via `IMPECCABLE_BROWSER=<path to that chrome>`
+-   [Laravel agent skills](https://github.com/laravel/agent-skills): `/plugin marketplace add laravel/agent-skills`, then `/plugin install laravel@laravel`
+
+
 ## API
 
 | Method | Endpoint | Description |

@@ -37,7 +37,7 @@
                         scope="row"
                         class="sticky left-0 bg-tag px-4 py-3 font-semibold group-hover:bg-shelf"
                     >
-                        <router-link
+                        <RouterLink
                             :to="{
                                 name: 'single.product',
                                 params: { slug: product.slug },
@@ -45,7 +45,7 @@
                             class="hover:underline"
                         >
                             {{ product.name }}
-                        </router-link>
+                        </RouterLink>
                     </th>
                     <td class="px-4 py-3">
                         <span class="inline-flex items-center gap-2">

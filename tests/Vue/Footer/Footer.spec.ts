@@ -5,19 +5,18 @@ import Footer from "../../../resources/js/components/Footer/Footer.vue";
 import { repositoryUrl } from "../../../resources/js/data/navigation";
 import { RouterLink } from "../helpers";
 
-test("labels the store as a demo and links the source, credits and year", () => {
+test("labels the store as a demo and links the source and shows the year", () => {
     render(Footer, {
-        global: { components: { "router-link": RouterLink } },
+        global: { components: { RouterLink } },
     });
 
     expect(screen.getByText(/A demo store\./)).toBeInTheDocument();
     expect(
         screen.getByRole("link", { name: /source on github/i }),
     ).toHaveAttribute("href", repositoryUrl);
-    expect(screen.getByRole("link", { name: "Photo credits" })).toHaveAttribute(
-        "href",
-        `${repositoryUrl}/blob/main/DOCS/image-credits.md`,
-    );
+    expect(
+        screen.queryByRole("link", { name: /credits/i }),
+    ).not.toBeInTheDocument();
     expect(
         screen.getByText(`© ${new Date().getFullYear()}`),
     ).toBeInTheDocument();

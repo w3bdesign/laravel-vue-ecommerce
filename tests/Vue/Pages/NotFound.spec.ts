@@ -6,7 +6,7 @@ import { RouterLink } from "../helpers";
 
 test("explains the page is missing and links back to the shop", () => {
     render(NotFound, {
-        global: { components: { "router-link": RouterLink } },
+        global: { components: { RouterLink } },
     });
 
     expect(

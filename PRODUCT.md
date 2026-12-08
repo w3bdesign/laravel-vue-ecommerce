@@ -33,7 +33,7 @@ A real end-to-end shop rather than a static mock. It has a server-validated cart
 None. The previous Laravel-red logo was a placeholder and is not binding.
 
 ## Evidence on Hand
-- Product photos: free-licensed laptop photography in `public/images/products/` (credits in `DOCS/image-credits.md`).
+- Product photos: Pexels-licensed laptop photography in `public/images/products/` (no attribution required).
 - **The catalog is synthetic:** product names, specs and prices are invented demo data and must be labeled as a demo store.
 - **No real proof exists:** no real customers, reviews, ratings, sales figures, delivery promises, warranties or press. Never fabricate them.
 

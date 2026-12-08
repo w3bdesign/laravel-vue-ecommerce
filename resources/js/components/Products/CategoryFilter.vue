@@ -2,16 +2,16 @@
     <nav aria-label="Filter by aisle">
         <ul class="flex flex-wrap gap-2">
             <li>
-                <router-link
+                <RouterLink
                     :to="linkTo('')"
                     :class="chip"
                     :aria-current="!active ? 'page' : undefined"
                 >
                     All
-                </router-link>
+                </RouterLink>
             </li>
             <li v-for="category in categories" :key="category.slug">
-                <router-link
+                <RouterLink
                     :to="linkTo(category.slug)"
                     :class="chip"
                     :aria-current="
@@ -27,7 +27,7 @@
                     <span class="text-ink-faint">{{
                         category.products_count
                     }}</span>
-                </router-link>
+                </RouterLink>
             </li>
         </ul>
     </nav>
