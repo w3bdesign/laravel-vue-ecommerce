@@ -93,7 +93,7 @@ test("an unconfirmed email locks orders and can resend the link", async () => {
     expect(screen.getByText("Not confirmed yet")).toBeInTheDocument();
     expect(
         screen.getByText(
-            /Your orders appear here once your email is confirmed/,
+            /Your orders appear here once it.s confirmed/,
         ),
     ).toBeInTheDocument();
     expect(useSWRV).not.toHaveBeenCalled();
