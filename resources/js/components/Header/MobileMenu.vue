@@ -49,7 +49,7 @@
                             class="mt-6 divide-y divide-rail-edge border-y border-rail-edge"
                         >
                             <li v-for="link in navLinks" :key="link.to">
-                                <router-link
+                                <RouterLink
                                     :to="link.to"
                                     class="flex min-h-14 items-center justify-between font-expanded text-lg font-bold no-underline"
                                     exact-active-class="text-price"
@@ -57,10 +57,10 @@
                                 >
                                     {{ link.label }}
                                     <ArrowRight :size="20" aria-hidden="true" />
-                                </router-link>
+                                </RouterLink>
                             </li>
                             <li>
-                                <router-link
+                                <RouterLink
                                     :to="auth.signedIn ? '/account' : '/login'"
                                     class="flex min-h-14 items-center justify-between font-expanded text-lg font-bold no-underline"
                                     active-class="text-price"
@@ -72,7 +72,7 @@
                                             : "Sign in"
                                     }}
                                     <UserRound :size="20" aria-hidden="true" />
-                                </router-link>
+                                </RouterLink>
                             </li>
                         </ul>
                     </nav>
@@ -87,7 +87,7 @@ import {
     nextTick,
     onBeforeUnmount,
     onMounted,
-    ref,
+    shallowRef,
     useTemplateRef,
     watch,
 } from "vue";
@@ -98,7 +98,7 @@ import { useAuth } from "../../store/useAuth";
 
 const auth = useAuth();
 
-const open = ref(false);
+const open = shallowRef(false);
 const toggle = useTemplateRef<HTMLButtonElement>("toggle");
 const panel = useTemplateRef<HTMLDialogElement>("panel");
 const route = useRoute();

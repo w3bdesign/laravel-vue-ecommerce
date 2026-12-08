@@ -1,5 +1,5 @@
 <template>
-    <router-link
+    <RouterLink
         to="/checkout"
         dusk="cart-link"
         class="relative inline-flex min-h-11 items-center gap-2.5 rounded-tag bg-tag px-3 text-ink no-underline transition-colors hover:bg-price"
@@ -17,12 +17,12 @@
             aria-hidden="true"
             >{{ formatPrice(total) }}</span
         >
-    </router-link>
+    </RouterLink>
     <span class="sr-only" aria-live="polite">{{ announcement }}</span>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, shallowRef, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { ShoppingBag } from "@lucide/vue";
 import { useCart } from "../../store/useCart";
@@ -36,7 +36,7 @@ const label = computed(
         `Cart: ${quantity.value} ${quantity.value === 1 ? "item" : "items"}, ${formatPrice(total.value)}`,
 );
 
-const announcement = ref("");
+const announcement = shallowRef("");
 watch(quantity, (now, before) => {
     announcement.value =
         now > before ? `Added to cart. ${label.value}` : label.value;

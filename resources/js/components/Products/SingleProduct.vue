@@ -8,12 +8,12 @@
         <p class="mt-2 text-ink-soft">
             It may have been moved or the link is wrong.
         </p>
-        <base-button to="/products" variant="secondary" class="mt-6"
-            >Browse all laptops</base-button
+        <BaseButton to="/products" variant="secondary" class="mt-6"
+            >Browse all laptops</BaseButton
         >
     </div>
 
-    <base-loading-spinner
+    <BaseLoadingSpinner
         v-else-if="!data"
         label="Loading product ..."
         :count="1"
@@ -23,16 +23,14 @@
         <nav aria-label="Breadcrumb" class="mb-6 text-sm text-ink-soft">
             <ol class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                 <li>
-                    <router-link to="/" class="hover:text-ink"
-                        >Home</router-link
-                    >
+                    <RouterLink to="/" class="hover:text-ink">Home</RouterLink>
                 </li>
                 <li aria-hidden="true">
                     <ChevronRight :size="14" />
                 </li>
                 <li>
-                    <router-link to="/products" class="hover:text-ink"
-                        >All laptops</router-link
+                    <RouterLink to="/products" class="hover:text-ink"
+                        >All laptops</RouterLink
                     >
                 </li>
                 <template v-if="category">
@@ -40,13 +38,13 @@
                         <ChevronRight :size="14" />
                     </li>
                     <li>
-                        <router-link
+                        <RouterLink
                             :to="{
                                 path: '/products',
                                 query: { category: category.slug },
                             }"
                             class="hover:text-ink"
-                            >{{ category.name }}</router-link
+                            >{{ category.name }}</RouterLink
                         >
                     </li>
                 </template>
@@ -137,8 +135,8 @@
                         ><strong>{{ store.quantityOf(data.slug) }}</strong> in
                         your cart</span
                     >
-                    <router-link to="/checkout" class="font-semibold underline"
-                        >Go to checkout</router-link
+                    <RouterLink to="/checkout" class="font-semibold underline"
+                        >Go to checkout</RouterLink
                     >
                 </p>
             </div>

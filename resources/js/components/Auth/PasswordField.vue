@@ -28,7 +28,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { shallowRef } from "vue";
 import type { FormKitNode } from "@formkit/core";
 import { Eye, EyeOff } from "@lucide/vue";
 
@@ -41,7 +41,7 @@ const { validation = "required", help = undefined } = defineProps<{
     help?: string;
 }>();
 
-const visible = ref(false);
+const visible = shallowRef(false);
 
 /** Swap the input between password and text so the customer can check what they typed. */
 const toggle = (node: FormKitNode) => {

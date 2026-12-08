@@ -1,4 +1,4 @@
-import { nextTick, ref } from "vue";
+import { nextTick, shallowRef } from "vue";
 import type { FormKitNode } from "@formkit/core";
 
 import { toRequestFailure } from "../utils/http";
@@ -20,8 +20,8 @@ export const useAuthForm = <T>(
     action: (data: T) => Promise<unknown>,
     { fieldErrors = true }: Options = {},
 ) => {
-    const busy = ref(false);
-    const error = ref<string | null>(null);
+    const busy = shallowRef(false);
+    const error = shallowRef<string | null>(null);
 
     const run = async (data: T, node: FormNode): Promise<void> => {
         busy.value = true;

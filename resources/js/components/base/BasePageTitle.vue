@@ -17,7 +17,7 @@
 <script setup lang="ts">
 import { usePageTitle } from "../../composables/usePageTitle";
 
-const props = defineProps<{ title: string }>();
+const { title } = defineProps<{ title: string }>();
 
-usePageTitle(() => props.title);
+usePageTitle(() => title);
 </script>

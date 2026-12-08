@@ -35,7 +35,7 @@ const renderPage = (cats: Category[] | null = categories) => {
     return render(ProductsPage, {
         global: {
             plugins: [createPinia()],
-            components: { "router-link": RouterLink },
+            components: { RouterLink },
         },
     });
 };

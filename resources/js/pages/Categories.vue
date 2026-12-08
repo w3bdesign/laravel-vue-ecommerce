@@ -1,9 +1,9 @@
 <template>
-    <base-page-title title="Aisles"
-        >Each aisle groups laptops built for one kind of work.</base-page-title
+    <BasePageTitle title="Aisles"
+        >Each aisle groups laptops built for one kind of work.</BasePageTitle
     >
 
-    <base-loading-spinner
+    <BaseLoadingSpinner
         v-if="!categories && !error"
         label="Loading aisles ..."
     />
@@ -30,7 +30,7 @@
                     />
                     {{ category.name }}
                 </h2>
-                <router-link
+                <RouterLink
                     :to="{
                         path: '/products',
                         query: { category: category.slug },
@@ -38,7 +38,7 @@
                     class="text-sm font-semibold underline"
                 >
                     Open the {{ category.name }} aisle
-                </router-link>
+                </RouterLink>
             </div>
             <ShowAllProducts :category="category.slug" :heading-level="3" />
         </section>

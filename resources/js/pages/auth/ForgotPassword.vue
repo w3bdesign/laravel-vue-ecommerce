@@ -48,7 +48,7 @@
                     validation-visibility="blur"
                 />
 
-                <base-button type="submit" size="lg" block :disabled="busy">
+                <BaseButton type="submit" size="lg" block :disabled="busy">
                     <LoaderCircle
                         v-if="busy"
                         :size="18"
@@ -56,16 +56,16 @@
                         aria-hidden="true"
                     />
                     {{ busy ? "Sending link…" : "Email me a reset link" }}
-                </base-button>
+                </BaseButton>
             </form-kit>
         </template>
 
         <template #footer>
             Remembered it?
-            <router-link
+            <RouterLink
                 :to="{ path: '/login', query: route.query }"
                 class="font-semibold"
-                >Back to sign in</router-link
+                >Back to sign in</RouterLink
             >
         </template>
 
@@ -79,7 +79,7 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef } from "vue";
+import { nextTick, shallowRef, useTemplateRef } from "vue";
 import { useRoute } from "vue-router";
 import { LoaderCircle } from "@lucide/vue";
 
@@ -91,7 +91,7 @@ import { useAuth } from "../../store/useAuth";
 
 const route = useRoute();
 const auth = useAuth();
-const sent = ref<string | null>(null);
+const sent = shallowRef<string | null>(null);
 const sentHeading = useTemplateRef<HTMLHeadingElement>("sentHeading");
 
 const { busy, error, submit } = useAuthForm<{ email: string }>(

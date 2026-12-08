@@ -23,10 +23,10 @@
             />
             <PasswordField name="password" label="Password" purpose="current" />
             <p class="-mt-2 mb-5 text-right text-sm">
-                <router-link
+                <RouterLink
                     :to="{ path: '/forgot-password', query: route.query }"
                     class="font-semibold"
-                    >Forgot your password?</router-link
+                    >Forgot your password?</RouterLink
                 >
             </p>
             <form-kit
@@ -36,7 +36,7 @@
                 :value="false"
             />
 
-            <base-button type="submit" size="lg" block :disabled="busy">
+            <BaseButton type="submit" size="lg" block :disabled="busy">
                 <LoaderCircle
                     v-if="busy"
                     :size="18"
@@ -44,15 +44,15 @@
                     aria-hidden="true"
                 />
                 {{ busy ? "Signing in…" : "Sign in" }}
-            </base-button>
+            </BaseButton>
         </form-kit>
 
         <template #footer>
             New to Hyllekant?
-            <router-link
+            <RouterLink
                 :to="{ path: '/register', query: route.query }"
                 class="font-semibold"
-                >Create an account</router-link
+                >Create an account</RouterLink
             >
         </template>
     </AuthPanel>

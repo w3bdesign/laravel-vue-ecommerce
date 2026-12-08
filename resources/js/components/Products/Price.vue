@@ -20,15 +20,12 @@ import { formatPrice, formatPriceParts } from "../../utils/functions";
 
 type PriceSize = "sm" | "md" | "lg" | "xl";
 
-const props = withDefaults(
-    defineProps<{
-        value: number;
-        size?: PriceSize;
-    }>(),
-    { size: "md" },
-);
+const { value, size = "md" } = defineProps<{
+    value: number;
+    size?: PriceSize;
+}>();
 
-const parts = computed(() => formatPriceParts(props.value));
+const parts = computed(() => formatPriceParts(value));
 const number = computed(() => parts.value.number);
 const symbol = computed(() => parts.value.symbol);
 const currencyFirst = computed(() => parts.value.currencyFirst);
@@ -40,7 +37,7 @@ const numberSize = computed(
             md: "text-[2rem]",
             lg: "text-5xl",
             xl: "text-6xl sm:text-7xl",
-        })[props.size],
+        })[size],
 );
 
 const symbolSize = computed(
@@ -50,6 +47,6 @@ const symbolSize = computed(
             md: "text-base",
             lg: "text-xl",
             xl: "text-2xl",
-        })[props.size],
+        })[size],
 );
 </script>

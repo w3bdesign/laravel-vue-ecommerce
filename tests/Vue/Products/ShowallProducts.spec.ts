@@ -42,7 +42,7 @@ const renderList = (props: { category?: string; sort?: string } = {}) =>
         props,
         global: {
             plugins: [createPinia()],
-            components: { "router-link": RouterLink },
+            components: { RouterLink },
         },
     });
 

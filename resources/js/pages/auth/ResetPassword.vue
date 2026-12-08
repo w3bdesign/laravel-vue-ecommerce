@@ -30,7 +30,7 @@
                 help="At least 8 characters. A few random words work well."
             />
 
-            <base-button type="submit" size="lg" block :disabled="busy">
+            <BaseButton type="submit" size="lg" block :disabled="busy">
                 <LoaderCircle
                     v-if="busy"
                     :size="18"
@@ -38,13 +38,13 @@
                     aria-hidden="true"
                 />
                 {{ busy ? "Saving…" : "Save password and sign in" }}
-            </base-button>
+            </BaseButton>
         </form-kit>
 
         <template #footer>
             Link expired?
-            <router-link to="/forgot-password" class="font-semibold"
-                >Request a new one</router-link
+            <RouterLink to="/forgot-password" class="font-semibold"
+                >Request a new one</RouterLink
             >
         </template>
     </AuthPanel>

@@ -26,22 +26,23 @@
  * is shown (object-contain) over a blurred, cover-cropped copy of itself, so
  * portrait and landscape shots fill the same box without being cut off.
  */
-import { ref, watch } from "vue";
+import { shallowRef, watch } from "vue";
 import ProductImage from "./ProductImage.vue";
 
-const props = withDefaults(
-    defineProps<{
-        src?: string | null;
-        alt?: string;
-        eager?: boolean;
-    }>(),
-    { src: "", alt: "", eager: false },
-);
+const {
+    src = "",
+    alt = "",
+    eager = false,
+} = defineProps<{
+    src?: string | null;
+    alt?: string;
+    eager?: boolean;
+}>();
 
 /** A broken photo falls back to the placeholder; drop the blurred copy too. */
-const backdropFailed = ref(false);
+const backdropFailed = shallowRef(false);
 watch(
-    () => props.src,
+    () => src,
     () => {
         backdropFailed.value = false;
     },

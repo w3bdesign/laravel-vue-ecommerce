@@ -23,7 +23,7 @@
             tabindex="-1"
             class="mx-auto w-full max-w-7xl flex-1 px-4 py-8 focus:outline-none sm:px-6 sm:py-10"
         >
-            <router-view />
+            <RouterView />
         </main>
 
         <AppFooter />

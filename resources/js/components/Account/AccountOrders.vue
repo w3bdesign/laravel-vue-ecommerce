@@ -6,8 +6,8 @@
             class="flex flex-wrap items-center justify-between gap-3 border border-signal bg-signal/5 px-4 py-3 text-sm font-medium text-signal-deep"
         >
             Couldn't load your orders.
-            <base-button variant="outline" size="sm" @click="mutate()"
-                >Try again</base-button
+            <BaseButton variant="outline" size="sm" @click="mutate()"
+                >Try again</BaseButton
             >
         </div>
 
@@ -31,8 +31,8 @@
                 Anything you buy with {{ email }} shows up here, including guest
                 checkouts.
             </p>
-            <base-button to="/products" variant="secondary" class="mt-5"
-                >Browse laptops</base-button
+            <BaseButton to="/products" variant="secondary" class="mt-5"
+                >Browse laptops</BaseButton
             >
         </div>
 
@@ -61,12 +61,12 @@
                         <ul class="min-w-0 space-y-1">
                             <li v-for="line in order.products" :key="line.id">
                                 {{ line.quantity }} ×
-                                <router-link
+                                <RouterLink
                                     :to="{
                                         name: 'single.product',
                                         params: { slug: line.slug },
                                     }"
-                                    >{{ line.name }}</router-link
+                                    >{{ line.name }}</RouterLink
                                 >
                                 <!-- Orders from before unit prices were stored have 0. -->
                                 <span
@@ -94,22 +94,22 @@
                 aria-label="Order pages"
                 class="mt-6 flex flex-wrap items-center justify-between gap-3"
             >
-                <base-button
+                <BaseButton
                     variant="outline"
                     size="sm"
                     :disabled="page === 1"
                     @click="page--"
-                    >Newer orders</base-button
+                    >Newer orders</BaseButton
                 >
                 <span class="text-sm text-ink-soft"
                     >Page {{ page }} of {{ data.meta.last_page }}</span
                 >
-                <base-button
+                <BaseButton
                     variant="outline"
                     size="sm"
                     :disabled="page === data.meta.last_page"
                     @click="page++"
-                    >Older orders</base-button
+                    >Older orders</BaseButton
                 >
             </nav>
         </template>
@@ -117,18 +117,18 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { shallowRef } from "vue";
 
 import BaseButton from "../base/BaseButton.vue";
 import Price from "../Products/Price.vue";
 import { useAccountOrders } from "../../composables/useApi";
 import { formatDate, formatPrice } from "../../utils/functions";
 
-const props = defineProps<{ userId: number; email: string }>();
+const { userId } = defineProps<{ userId: number; email: string }>();
 
-const page = ref(1);
+const page = shallowRef(1);
 const { data, error, mutate } = useAccountOrders(
-    () => props.userId,
+    () => userId,
     () => page.value,
 );
 </script>

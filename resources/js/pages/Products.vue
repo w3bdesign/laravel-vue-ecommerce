@@ -1,5 +1,5 @@
 <template>
-    <base-page-title :title="activeCategory?.name ?? 'All laptops'">
+    <BasePageTitle :title="activeCategory?.name ?? 'All laptops'">
         {{ subtitle }}
         <template #actions>
             <label class="flex items-center gap-2 text-sm font-semibold">
@@ -15,7 +15,7 @@
                 </select>
             </label>
         </template>
-    </base-page-title>
+    </BasePageTitle>
 
     <CategoryFilter
         :categories="categories ?? []"

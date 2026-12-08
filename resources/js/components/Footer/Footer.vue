@@ -21,13 +21,6 @@
                         GitHub
                     </a>
                 </li>
-                <li>
-                    <a
-                        :href="`${repositoryUrl}/blob/main/DOCS/image-credits.md`"
-                        class="hover:text-white"
-                        >Photo credits</a
-                    >
-                </li>
                 <li>© {{ year }}</li>
             </ul>
         </div>

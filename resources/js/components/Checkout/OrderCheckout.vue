@@ -7,8 +7,8 @@
         <p class="mt-2 text-ink-soft">
             Add a laptop from the shelf to start a test order.
         </p>
-        <base-button to="/products" variant="secondary" class="mt-6"
-            >Browse laptops</base-button
+        <BaseButton to="/products" variant="secondary" class="mt-6"
+            >Browse laptops</BaseButton
         >
     </div>
 
@@ -29,12 +29,12 @@
                         </span>
                         Your details
                     </h2>
-                    <base-button
+                    <BaseButton
                         v-if="hasDetails"
                         variant="outline"
                         size="sm"
                         @click="store.clearCustomer()"
-                        >Edit</base-button
+                        >Edit</BaseButton
                     >
                 </div>
                 <CustomerDetails v-if="hasDetails" />
@@ -81,7 +81,7 @@
                         {{ orderError }}
                     </p>
 
-                    <base-button
+                    <BaseButton
                         size="lg"
                         block
                         :disabled="processing"
@@ -98,7 +98,7 @@
                                 ? "Processing payment…"
                                 : `Submit order · ${formatPrice(total)}`
                         }}
-                    </base-button>
+                    </BaseButton>
                 </div>
             </section>
         </div>
@@ -110,14 +110,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef } from "vue";
+import {
+    computed,
+    onBeforeUnmount,
+    onMounted,
+    shallowRef,
+    useTemplateRef,
+} from "vue";
 import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
-import {
-    loadStripe,
-    type Stripe,
-    type StripeCardElement,
-} from "@stripe/stripe-js";
+import type { Stripe, StripeCardElement } from "@stripe/stripe-js";
 import axios, { type AxiosError } from "axios";
 import { Check, LoaderCircle } from "@lucide/vue";
 
@@ -128,6 +130,7 @@ import FakeVisaDetails from "./FakeVisaDetails.vue";
 import OrderForm from "./OrderForm.vue";
 import { useCart } from "../../store/useCart";
 import { formatPrice } from "../../utils/functions";
+import { getStripe } from "../../utils/stripe";
 import type { Order } from "../../types/api";
 
 const store = useCart();
@@ -139,12 +142,13 @@ const {
 } = storeToRefs(store);
 
 const hasDetails = computed(() => Boolean(customer.value.firstName));
-const processing = ref(false);
-const orderError = ref("");
+const processing = shallowRef(false);
+const orderError = shallowRef("");
 const cardElement = useTemplateRef<HTMLElement>("cardElement");
 
 let stripe: Stripe | null = null;
 let card: StripeCardElement | undefined;
+let unmounted = false;
 
 const stepBadge = (done: boolean) =>
     [
@@ -157,8 +161,9 @@ onMounted(async () => {
         return;
     }
 
-    stripe = await loadStripe(import.meta.env.VITE_STRIPE_KEY);
-    if (!stripe) {
+    stripe = await getStripe();
+    // The customer may have left checkout while Stripe.js was loading.
+    if (!stripe || unmounted) {
         return;
     }
     card = stripe.elements().create("card", {
@@ -173,6 +178,12 @@ onMounted(async () => {
         },
     });
     card.mount(cardElement.value);
+});
+
+onBeforeUnmount(() => {
+    unmounted = true;
+    card?.destroy();
+    card = undefined;
 });
 
 const errorMessage = (error: AxiosError<{ message?: string }>) =>

@@ -32,7 +32,7 @@ test("renders a router-link without a type when given a destination", () => {
     render(BaseButton, {
         props: { to: "/products", variant: "secondary" },
         slots: { default: "Browse" },
-        global: { components: { "router-link": RouterLink } },
+        global: { components: { RouterLink } },
     });
 
     const link = screen.getByRole("link", { name: "Browse" });

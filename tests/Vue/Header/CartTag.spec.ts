@@ -21,7 +21,7 @@ beforeEach(() => setActivePinia(createPinia()));
 
 const renderTag = () =>
     render(CartTag, {
-        global: { components: { "router-link": RouterLink } },
+        global: { components: { RouterLink } },
     });
 
 const link = () => screen.getByRole("link");

@@ -1,5 +1,5 @@
 <template>
-    <router-link
+    <RouterLink
         :to="auth.signedIn ? '/account' : '/login'"
         dusk="account-link"
         class="inline-flex min-h-11 items-center gap-2 rounded-tag px-2.5 text-[0.95rem] font-semibold text-white/80 no-underline transition-colors hover:bg-white/10 hover:text-white"
@@ -13,7 +13,7 @@
         <span class="sr-only sm:not-sr-only">{{
             auth.signedIn ? "Account" : "Sign in"
         }}</span>
-    </router-link>
+    </RouterLink>
 </template>
 
 <script setup lang="ts">

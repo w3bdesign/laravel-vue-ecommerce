@@ -36,7 +36,7 @@ beforeEach(() => {
 
 const renderProduct = () =>
     render(SingleProduct, {
-        global: { components: { "router-link": RouterLink } },
+        global: { components: { RouterLink } },
     });
 
 const swrvKey = (): unknown => {
@@ -50,7 +50,7 @@ test("shows the product, its data sheet, and adds it to the cart", async () => {
     const addToCart = vi.spyOn(useCart(), "addToCart");
 
     render(SingleProduct, {
-        global: { components: { "router-link": RouterLink } },
+        global: { components: { RouterLink } },
     });
 
     expect(
@@ -83,7 +83,7 @@ test("shows a not-found message when the product does not exist", () => {
     );
 
     render(SingleProduct, {
-        global: { components: { "router-link": RouterLink } },
+        global: { components: { RouterLink } },
     });
 
     expect(

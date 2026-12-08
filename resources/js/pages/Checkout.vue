@@ -1,7 +1,7 @@
 <template>
-    <base-page-title title="Checkout"
+    <BasePageTitle title="Checkout"
         >Guest checkout in two steps. Payments run in Stripe test
-        mode.</base-page-title
+        mode.</BasePageTitle
     >
     <OrderCheckout />
 </template>

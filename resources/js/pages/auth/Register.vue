@@ -40,7 +40,7 @@
                 help="At least 8 characters. A few random words work well."
             />
 
-            <base-button type="submit" size="lg" block :disabled="busy">
+            <BaseButton type="submit" size="lg" block :disabled="busy">
                 <LoaderCircle
                     v-if="busy"
                     :size="18"
@@ -48,23 +48,23 @@
                     aria-hidden="true"
                 />
                 {{ busy ? "Creating account…" : "Create account" }}
-            </base-button>
+            </BaseButton>
         </form-kit>
 
         <p class="mt-5 text-sm text-ink-soft">
             Checked out as a guest before? Your email already has an account.
-            <router-link to="/forgot-password" class="font-semibold"
-                >Set a password</router-link
+            <RouterLink to="/forgot-password" class="font-semibold"
+                >Set a password</RouterLink
             >
             to claim it and see those orders.
         </p>
 
         <template #footer>
             Already have an account?
-            <router-link
+            <RouterLink
                 :to="{ path: '/login', query: route.query }"
                 class="font-semibold"
-                >Sign in</router-link
+                >Sign in</RouterLink
             >
         </template>
 

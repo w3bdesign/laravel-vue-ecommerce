@@ -8,13 +8,13 @@
             <nav aria-label="Main" class="hidden lg:block">
                 <ul class="flex items-center gap-1">
                     <li v-for="link in navLinks" :key="link.to">
-                        <router-link
+                        <RouterLink
                             :to="link.to"
                             class="relative inline-flex min-h-11 items-center px-3 text-[0.95rem] font-semibold text-white/80 no-underline hover:text-white"
                             exact-active-class="text-white! after:absolute after:inset-x-3 after:bottom-1 after:h-0.5 after:bg-price"
                         >
                             {{ link.label }}
-                        </router-link>
+                        </RouterLink>
                     </li>
                 </ul>
             </nav>

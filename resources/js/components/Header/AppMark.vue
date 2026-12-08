@@ -1,5 +1,5 @@
 <template>
-    <router-link
+    <RouterLink
         to="/"
         class="group inline-flex items-center gap-2.5 no-underline"
         aria-label="Hyllekant, home"
@@ -18,5 +18,5 @@
             class="font-expanded text-xl leading-none font-black tracking-tight text-white sm:text-2xl"
             >Hyllekant</span
         >
-    </router-link>
+    </RouterLink>
 </template>
