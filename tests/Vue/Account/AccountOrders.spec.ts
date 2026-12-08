@@ -5,7 +5,7 @@ import type { IResponse } from "swrv/dist/types";
 
 import AccountOrders from "../../../resources/js/components/Account/AccountOrders.vue";
 import type { AccountOrder, Paginated } from "../../../resources/js/types/api";
-import { formatDate } from "../../../resources/js/utils/functions";
+import { formatDate, formatPrice } from "../../../resources/js/utils/functions";
 import { RouterLink, swrvResponse } from "../helpers";
 
 vi.mock("swrv", () => ({ default: vi.fn() }));
@@ -100,6 +100,34 @@ test("lists orders with date, lines and total", () => {
         screen.getAllByRole("link", { name: "Kestrel Pro 14" }),
     ).toHaveLength(2);
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+});
+
+test("shows the unit price only where it adds something", () => {
+    const lines = (
+        quantity: number,
+        unit_price: number,
+    ): AccountOrder["products"] => [
+        { ...order(1).products[0]!, quantity, unit_price },
+    ];
+    mockOrders(
+        swrvResponse(
+            page([
+                { ...order(3), products: lines(2, 12500) },
+                { ...order(2), products: lines(1, 12500) },
+                // Placed before unit prices were stored.
+                { ...order(1), products: lines(2, 0) },
+            ]),
+        ),
+    );
+    const { container } = renderOrders();
+
+    const each = [...container.querySelectorAll("li li")].map((li) =>
+        li.textContent?.includes("each"),
+    );
+    expect(each).toEqual([true, false, false]);
+    expect(
+        container.querySelector("li li")?.textContent?.replace(/\s+/g, " "),
+    ).toContain(`· ${formatPrice(12500)} each`.replace(/\s+/g, " "));
 });
 
 test("pages through a long history", async () => {
