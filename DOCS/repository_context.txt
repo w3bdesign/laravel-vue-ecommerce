@@ -4734,6 +4734,347 @@ class ProductApiTest extends TestCase
 }
 ````
 
+## File: tests/Vue/Base/BasePageTitle.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { render, screen } from "@testing-library/vue";
+import BasePageTitle from "../../../resources/js/components/base/BasePageTitle.vue";
+test("renders the h1, sets the document title and omits the empty intro", () => {
+    const { container } = render(BasePageTitle, {
+        props: { title: "All laptops" },
+    });
+    expect(
+        screen.getByRole("heading", { level: 1, name: "All laptops" }),
+    ).toBeInTheDocument();
+    expect(document.title).toBe("All laptops · Hyllekant");
+    expect(container.querySelector("p")).toBeNull();
+});
+test("renders the intro and actions slots", () => {
+    render(BasePageTitle, {
+        props: { title: "Aisles" },
+        slots: {
+            default: "Five aisles.",
+            actions: "<button>Reset</button>",
+        },
+    });
+    expect(screen.getByText("Five aisles.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reset" })).toBeInTheDocument();
+});
+````
+
+## File: tests/Vue/Base/buttonClasses.spec.ts
+````typescript
+import {
+    buttonBase,
+    buttonClass,
+    buttonSizes,
+    buttonVariants,
+    type ButtonSize,
+    type ButtonVariant,
+} from "../../../resources/js/components/base/buttonClasses";
+test("defaults to a primary, medium button", () => {
+    expect(buttonClass()).toBe(
+        `${buttonBase} ${buttonVariants.primary} ${buttonSizes.md}`,
+    );
+});
+const variants = Object.keys(buttonVariants) as ButtonVariant[];
+const sizes = Object.keys(buttonSizes) as ButtonSize[];
+test.each(variants.flatMap((v) => sizes.map((s) => [v, s] as const)))(
+    "combines the %s variant with the %s size",
+    (variant, size) => {
+        expect(buttonClass(variant, size)).toBe(
+            [buttonBase, buttonVariants[variant], buttonSizes[size]].join(" "),
+        );
+    },
+);
+````
+
+## File: tests/Vue/Bootstrap/bootstrap.spec.ts
+````typescript
+import axios from "axios";
+test("exposes axios globally with the AJAX header Laravel expects", async () => {
+    await import("../../../resources/js/bootstrap");
+    expect(window.axios).toBe(axios);
+    expect(window.axios.defaults.headers.common["X-Requested-With"]).toBe(
+        "XMLHttpRequest",
+    );
+});
+````
+
+## File: tests/Vue/Checkout/OrderForm.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/vue";
+import { createPinia, setActivePinia } from "pinia";
+import { plugin as formKit, defaultConfig } from "@formkit/vue";
+import OrderForm from "../../../resources/js/components/Checkout/OrderForm.vue";
+import { useCart } from "../../../resources/js/store/useCart";
+import type { Customer } from "../../../resources/js/types/cart";
+const customer: Customer = {
+    firstName: "Kari",
+    lastName: "Nordmann",
+    address: "Storgata 1",
+    zipcode: "0155",
+    city: "Oslo",
+    state: "Oslo",
+    email: "kari@example.com",
+};
+const labels: Record<keyof Customer, string> = {
+    firstName: "First name",
+    lastName: "Last name",
+    address: "Street address",
+    zipcode: "Postcode",
+    city: "City",
+    state: "County / state",
+    email: "Email",
+};
+const renderForm = () =>
+    render(OrderForm, { global: { plugins: [[formKit, defaultConfig()]] } });
+beforeEach(() => setActivePinia(createPinia()));
+test("saves the customer details when the form is valid", async () => {
+    const save = vi.spyOn(useCart(), "saveCustomerDetails");
+    renderForm();
+    for (const [field, label] of Object.entries(labels)) {
+        await fireEvent.update(
+            screen.getByLabelText(label),
+            customer[field as keyof Customer],
+        );
+    }
+    await fireEvent.click(screen.getByRole("button", { name: "Save details" }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save.mock.lastCall?.[0]).toEqual(customer);
+});
+test("does not save and shows errors when required fields are missing", async () => {
+    const save = vi.spyOn(useCart(), "saveCustomerDetails");
+    const { container } = renderForm();
+    await fireEvent.update(screen.getByLabelText("Email"), "not-an-email");
+    await fireEvent.blur(screen.getByLabelText("Email"));
+    const form = container.querySelector("form");
+    if (!form) {
+        throw new Error("OrderForm did not render a form");
+    }
+    await fireEvent.submit(form);
+    expect(
+        await screen.findByText("First name is required."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("County / state is required.")).toBeInTheDocument();
+    expect(
+        screen.getByText("Please enter a valid email address."),
+    ).toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
+});
+test("prefills previously saved details and uses the right input types", () => {
+    useCart().saveCustomerDetails(customer);
+    renderForm();
+    expect(screen.getByLabelText("First name")).toHaveValue("Kari");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("type", "email");
+    expect(screen.getByLabelText("Email")).toHaveAttribute(
+        "autocomplete",
+        "email",
+    );
+    expect(screen.getByLabelText("Postcode")).toHaveAttribute(
+        "inputmode",
+        "numeric",
+    );
+    expect(screen.getByText("Used for the order receipt.")).toBeInTheDocument();
+});
+````
+
+## File: tests/Vue/Composables/usePageTitle.spec.ts
+````typescript
+import { nextTick, ref } from "vue";
+import { usePageTitle } from "../../../resources/js/composables/usePageTitle";
+test("sets the page title and follows reactive changes", async () => {
+    const title = ref<string | null>("Checkout");
+    usePageTitle(title);
+    expect(document.title).toBe("Checkout · Hyllekant");
+    title.value = null;
+    await nextTick();
+    expect(document.title).toBe("Hyllekant · Laptop demo store");
+});
+test("uses the store title for an empty value", () => {
+    usePageTitle(() => "");
+    expect(document.title).toBe("Hyllekant · Laptop demo store");
+});
+````
+
+## File: tests/Vue/Data/data.spec.ts
+````typescript
+import {
+    lineColor,
+    primaryCategory,
+} from "../../../resources/js/data/categories";
+import { navLinks, repositoryUrl } from "../../../resources/js/data/navigation";
+test("known categories get their line colour, others the neutral one", () => {
+    expect(lineColor("gaming")).toBe("var(--color-line-gaming)");
+    expect(lineColor("unknown")).toBe("var(--color-ink-faint)");
+    expect(lineColor(null)).toBe("var(--color-ink-faint)");
+    expect(lineColor(undefined)).toBe("var(--color-ink-faint)");
+    expect(lineColor("")).toBe("var(--color-ink-faint)");
+});
+test("the primary category is the first one, or null", () => {
+    const creator = { id: 2, name: "Creator", slug: "creator" };
+    expect(
+        primaryCategory({
+            categories: [creator, { id: 3, name: "Gaming", slug: "gaming" }],
+        }),
+    ).toEqual(creator);
+    expect(primaryCategory({ categories: [] })).toBeNull();
+    expect(primaryCategory({})).toBeNull();
+    expect(primaryCategory(null)).toBeNull();
+});
+test("navigation links point at the SPA routes", () => {
+    expect(navLinks.map((link) => link.to)).toEqual([
+        "/",
+        "/products",
+        "/categories",
+    ]);
+    expect(repositoryUrl).toMatch(/^https:\/\/github\.com\//);
+});
+````
+
+## File: tests/Vue/Header/AppHeader.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { render, screen, within } from "@testing-library/vue";
+import { createPinia, setActivePinia } from "pinia";
+import useSWRV from "swrv";
+import AppHeader from "../../../resources/js/components/Header/AppHeader.vue";
+import { navLinks } from "../../../resources/js/data/navigation";
+import type { Product } from "../../../resources/js/types/api";
+import { swrvResponse } from "../helpers";
+import { makeRouter, stubBrowserApis } from "./testRouter";
+vi.mock("swrv", () => ({ default: vi.fn() }));
+beforeEach(() => {
+    setActivePinia(createPinia());
+    stubBrowserApis();
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse<Product[]>(undefined),
+    );
+});
+afterEach(() => vi.unstubAllGlobals());
+test("renders the brand, main navigation, search, cart and menu toggle", async () => {
+    const router = makeRouter();
+    await router.push("/products");
+    await router.isReady();
+    render(AppHeader, { global: { plugins: [router] } });
+    expect(
+        screen.getByRole("link", { name: "Hyllekant, home" }),
+    ).toHaveAttribute("href", "/");
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((link) => link.textContent?.trim())).toEqual(
+        navLinks.map((link) => link.label),
+    );
+    expect(within(nav).getByRole("link", { name: "All laptops" })).toHaveClass(
+        "text-white!",
+    );
+    expect(
+        screen.getByRole("combobox", { name: "Search laptops" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Cart:/ })).toHaveAttribute(
+        "href",
+        "/checkout",
+    );
+    expect(
+        screen.getByRole("button", { name: "Open menu" }),
+    ).toBeInTheDocument();
+});
+````
+
+## File: tests/Vue/Header/testRouter.ts
+````typescript
+import { createMemoryHistory, createRouter, type Router } from "vue-router";
+const Blank = { template: "<div />" };
+/** A real router with blank pages for the paths the header links to. */
+export const makeRouter = (): Router =>
+    createRouter({
+        history: createMemoryHistory(),
+        routes: [
+            { path: "/", component: Blank },
+            { path: "/products", component: Blank },
+            { path: "/categories", component: Blank },
+            { path: "/checkout", component: Blank },
+            {
+                name: "single.product",
+                path: "/product/:slug",
+                component: Blank,
+            },
+        ],
+    });
+/** jsdom lacks `matchMedia` and `HTMLDialogElement#showModal`. */
+export const stubBrowserApis = () => {
+    const listeners: Array<(event: MediaQueryListEvent) => void> = [];
+    const mediaQuery = {
+        matches: false,
+        addEventListener: vi.fn(
+            (_type: string, listener: (event: MediaQueryListEvent) => void) =>
+                listeners.push(listener),
+        ),
+        removeEventListener: vi.fn(),
+    };
+    vi.stubGlobal(
+        "matchMedia",
+        vi.fn(() => mediaQuery),
+    );
+    HTMLDialogElement.prototype.showModal = vi.fn(function (
+        this: HTMLDialogElement,
+    ) {
+        this.setAttribute("open", "");
+    });
+    return {
+        mediaQuery,
+        emitViewport: (matches: boolean) => {
+            const event = new Event("change");
+            Object.defineProperty(event, "matches", { value: matches });
+            listeners.forEach((listener) =>
+                listener(event as MediaQueryListEvent),
+            );
+        },
+    };
+};
+````
+
+## File: tests/Vue/Index/RangeTable.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { render, screen, within } from "@testing-library/vue";
+import RangeTable from "../../../resources/js/components/Index/RangeTable.vue";
+import type { Product } from "../../../resources/js/types/api";
+import { makeProduct, makeRouter, products } from "../Products/fixtures";
+const renderTable = async (rows: Product[]) => {
+    const router = makeRouter();
+    await router.push("/");
+    await router.isReady();
+    return render(RangeTable, {
+        props: { products: rows },
+        global: { plugins: [router] },
+    });
+};
+test("lists one row per product with its link, aisle and key specs", async () => {
+    await renderTable(products);
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(products.length);
+    const first = within(rows[0]!);
+    expect(first.getByRole("link", { name: "Aurora Air 13" })).toHaveAttribute(
+        "href",
+        "/product/aurora-air-13",
+    );
+    expect(first.getByText("Ultrabooks")).toBeInTheDocument();
+    expect(first.getByText("8-core")).toBeInTheDocument();
+    expect(first.getByText("16 GB")).toBeInTheDocument();
+    expect(first.getByText("13.3 inch")).toBeInTheDocument();
+    expect(first.getByText("1.1 kg")).toBeInTheDocument();
+});
+test("leaves cells blank for a product without aisle or specs", async () => {
+    await renderTable([makeProduct({ categories: undefined, specs: {} })]);
+    const row = screen.getAllByRole("row")[1]!;
+    const cells = within(row).getAllByRole("cell");
+    expect(cells[0]).toHaveTextContent(/^$/);
+    expect(cells[1]).toHaveTextContent(/^$/);
+});
+````
+
 ## File: tests/Vue/LoadingSpinner/loadingspinner.spec.ts
 ````typescript
 import "@testing-library/jest-dom/vitest";
@@ -4752,6 +5093,327 @@ test("accepts a custom label and card count", () => {
     });
     expect(screen.getByRole("status")).toHaveTextContent("Loading aisles ...");
     expect(container.querySelectorAll(".animate-pulse")).toHaveLength(2);
+});
+````
+
+## File: tests/Vue/Pages/Categories.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { render, screen } from "@testing-library/vue";
+import { createPinia } from "pinia";
+import useSWRV from "swrv";
+import Categories from "../../../resources/js/pages/Categories.vue";
+import type { Category, Product } from "../../../resources/js/types/api";
+import { categories, makeRouter, products } from "../Products/fixtures";
+import { swrvResponse } from "../helpers";
+vi.mock("swrv", () => ({ default: vi.fn() }));
+const renderPage = async () => {
+    const router = makeRouter();
+    await router.push("/");
+    await router.isReady();
+    return render(Categories, {
+        global: { plugins: [router, createPinia()] },
+    });
+};
+test("shows a section per aisle with its link and shelf", async () => {
+    vi.mocked(useSWRV<Category[], Error>).mockReturnValueOnce(
+        swrvResponse(categories),
+    );
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse(products),
+    );
+    await renderPage();
+    expect(
+        screen.getByRole("heading", { level: 1, name: "Aisles" }),
+    ).toBeInTheDocument();
+    for (const category of categories) {
+        expect(
+            screen.getByRole("heading", { level: 2, name: category.name }),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole("link", {
+                name: `Open the ${category.name} aisle`,
+            }),
+        ).toHaveAttribute("href", `/products?category=${category.slug}`);
+    }
+    expect(
+        screen.getAllByRole("heading", { level: 3, name: "Aurora Air 13" }),
+    ).toHaveLength(categories.length);
+    expect(document.title).toBe("Aisles · Hyllekant");
+});
+test("shows a loading state while aisles load", async () => {
+    vi.mocked(useSWRV<Category[], Error>).mockReturnValueOnce(
+        swrvResponse<Category[]>(undefined),
+    );
+    await renderPage();
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+});
+test("shows an error when aisles fail to load", async () => {
+    vi.mocked(useSWRV<Category[], Error>).mockReturnValueOnce(
+        swrvResponse<Category[]>(undefined, new Error("boom")),
+    );
+    await renderPage();
+    expect(screen.getByRole("alert")).toHaveTextContent("Error loading aisles");
+});
+````
+
+## File: tests/Vue/Products/AddToCartButton.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, render, screen } from "@testing-library/vue";
+import { createPinia, setActivePinia } from "pinia";
+import AddToCartButton from "../../../resources/js/components/Products/AddToCartButton.vue";
+import { useCart } from "../../../resources/js/store/useCart";
+import { makeProduct } from "./fixtures";
+beforeEach(() => setActivePinia(createPinia()));
+test("adds the product to the cart on every click", async () => {
+    const product = makeProduct();
+    const store = useCart();
+    const addToCart = vi.spyOn(store, "addToCart");
+    render(AddToCartButton, { props: { product } });
+    const button = screen.getByRole("button", { name: /add to cart/i });
+    await fireEvent.click(button);
+    await fireEvent.click(button);
+    expect(addToCart).toHaveBeenCalledWith({ item: product });
+    expect(store.quantityOf(product.slug)).toBe(2);
+});
+test("passes size and block through to the button", () => {
+    render(AddToCartButton, {
+        props: { product: makeProduct(), size: "lg", block: true },
+    });
+    expect(screen.getByRole("button", { name: /add to cart/i })).toHaveClass(
+        "w-full",
+    );
+});
+````
+
+## File: tests/Vue/Products/CategoryFilter.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { render, screen } from "@testing-library/vue";
+import CategoryFilter from "../../../resources/js/components/Products/CategoryFilter.vue";
+import { categories, makeRouter } from "./fixtures";
+const renderFilter = async (
+    props: InstanceType<typeof CategoryFilter>["$props"] = {},
+) => {
+    const router = makeRouter();
+    await router.push("/products");
+    await router.isReady();
+    return render(CategoryFilter, { props, global: { plugins: [router] } });
+};
+test("marks All as current when no aisle is active", async () => {
+    await renderFilter({ categories });
+    const all = screen.getByRole("link", { name: "All" });
+    expect(all).toHaveAttribute("aria-current", "page");
+    expect(all).toHaveAttribute("href", "/products");
+    expect(
+        screen.getByRole("link", { name: /Ultrabooks/ }),
+    ).not.toHaveAttribute("aria-current");
+});
+test("links each aisle with its count and keeps the other query params", async () => {
+    await renderFilter({
+        categories,
+        active: "everyday",
+        query: { sort: "price-asc" },
+    });
+    const everyday = screen.getByRole("link", { name: /Everyday/ });
+    expect(everyday).toHaveAttribute("aria-current", "page");
+    expect(everyday).toHaveTextContent("3");
+    expect(everyday).toHaveAttribute(
+        "href",
+        "/products?sort=price-asc&category=everyday",
+    );
+    expect(screen.getByRole("link", { name: "All" })).toHaveAttribute(
+        "href",
+        "/products?sort=price-asc",
+    );
+    expect(screen.getByRole("link", { name: "All" })).not.toHaveAttribute(
+        "aria-current",
+    );
+});
+test("renders only the All chip without categories", async () => {
+    await renderFilter();
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+});
+````
+
+## File: tests/Vue/Products/fixtures.ts
+````typescript
+import { defineComponent } from "vue";
+import { createMemoryHistory, createRouter, type Router } from "vue-router";
+import type { Category, Product } from "../../../resources/js/types/api";
+export const categories: Category[] = [
+    { id: 1, name: "Ultrabooks", slug: "ultrabooks", products_count: 1 },
+    { id: 2, name: "Everyday", slug: "everyday", products_count: 3 },
+];
+export const makeProduct = (overrides: Partial<Product> = {}): Product => ({
+    id: 1,
+    name: "Aurora Air 13",
+    price: 12990,
+    slug: "aurora-air-13",
+    description: "A thin and light ultrabook.",
+    imageUrl: "/images/products/aurora-air-13.jpg",
+    specs: {
+        processor: "8-core",
+        memory: "16 GB",
+        storage: "512 GB",
+        display: "13.3 inch",
+        weight: "1.1 kg",
+    },
+    categories: [{ id: 1, name: "Ultrabooks", slug: "ultrabooks" }],
+    ...overrides,
+});
+export const products: Product[] = [
+    makeProduct({ id: 1 }),
+    makeProduct({
+        id: 2,
+        name: "Pebble Chromebook 14",
+        price: 4990,
+        slug: "pebble-chromebook-14",
+        imageUrl: "/images/products/pebble-chromebook-14.jpg",
+        specs: {},
+        categories: [{ id: 2, name: "Everyday", slug: "everyday" }],
+    }),
+    makeProduct({
+        id: 3,
+        name: "Kestrel Pro 14",
+        price: 24990,
+        slug: "kestrel-pro-14",
+        imageUrl: "/images/products/kestrel-pro-14.jpg",
+        categories: [],
+    }),
+];
+const Blank = defineComponent({ template: "<div />" });
+/** A real router with the shop's link targets, for asserting rendered hrefs. */
+export const makeRouter = (): Router =>
+    createRouter({
+        history: createMemoryHistory(),
+        routes: [
+            { path: "/", component: Blank },
+            { path: "/products", component: Blank },
+            {
+                name: "single.product",
+                path: "/product/:slug",
+                component: Blank,
+            },
+            { path: "/:pathMatch(.*)*", component: Blank },
+        ],
+    });
+````
+
+## File: tests/Vue/Products/Price.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { render } from "@testing-library/vue";
+import Price from "../../../resources/js/components/Products/Price.vue";
+import { formatPrice } from "../../../resources/js/utils/functions";
+afterEach(() => vi.unstubAllEnvs());
+const visual = (container: Element) =>
+    container.querySelector('[aria-hidden="true"]');
+test("puts the symbol first for a currency-first locale", () => {
+    vi.stubEnv("VITE_CASHIER_CURRENCY_LOCALE", "en-US");
+    vi.stubEnv("VITE_CASHIER_CURRENCY", "USD");
+    const { container, getByText } = render(Price, { props: { value: 1299 } });
+    expect(getByText(formatPrice(1299))).toHaveClass("sr-only");
+    expect(visual(container)).toHaveClass("flex-row-reverse");
+    expect(getByText("1,299")).toHaveClass("text-[2rem]");
+    expect(getByText("$")).toHaveClass("text-base");
+});
+test("puts the symbol last for a currency-last locale", () => {
+    vi.stubEnv("VITE_CASHIER_CURRENCY_LOCALE", "nb-NO");
+    vi.stubEnv("VITE_CASHIER_CURRENCY", "NOK");
+    const { container, getByText } = render(Price, {
+        props: { value: 24990, size: "sm" },
+    });
+    expect(visual(container)).not.toHaveClass("flex-row-reverse");
+    expect(getByText("kr")).toHaveClass("text-xs");
+});
+test.each([
+    ["sm", "text-lg", "text-xs"],
+    ["md", "text-[2rem]", "text-base"],
+    ["lg", "text-5xl", "text-xl"],
+    ["xl", "text-6xl", "text-2xl"],
+] as const)("size %s scales number and symbol", (size, number, symbol) => {
+    vi.stubEnv("VITE_CASHIER_CURRENCY_LOCALE", "en-US");
+    vi.stubEnv("VITE_CASHIER_CURRENCY", "USD");
+    const { getByText } = render(Price, { props: { value: 5, size } });
+    expect(getByText("5")).toHaveClass(number);
+    expect(getByText("$")).toHaveClass(symbol);
+});
+````
+
+## File: tests/Vue/Products/ShelfTag.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { render, screen } from "@testing-library/vue";
+import { createPinia, setActivePinia } from "pinia";
+import ShelfTag from "../../../resources/js/components/Products/ShelfTag.vue";
+import { useCart } from "../../../resources/js/store/useCart";
+import type { Product } from "../../../resources/js/types/api";
+import { makeProduct, makeRouter } from "./fixtures";
+beforeEach(() => setActivePinia(createPinia()));
+const renderTag = async (props: {
+    product: Product;
+    featured?: boolean;
+    photoClass?: string;
+    headingLevel?: number;
+}) => {
+    const router = makeRouter();
+    await router.push("/");
+    await router.isReady();
+    return render(ShelfTag, { props, global: { plugins: [router] } });
+};
+test("a regular tag shows name link, spec lines, aisle and a lazy photo", async () => {
+    const product = makeProduct();
+    const { container } = await renderTag({ product });
+    const heading = screen.getByRole("heading", {
+        level: 3,
+        name: product.name,
+    });
+    expect(heading).toHaveClass("text-lg");
+    expect(screen.getByRole("link", { name: product.name })).toHaveAttribute(
+        "href",
+        `/product/${product.slug}`,
+    );
+    expect(screen.getByRole("list")).toHaveTextContent("8-core");
+    expect(screen.getByText("Ultrabooks")).toBeInTheDocument();
+    expect(container.querySelector("a[aria-hidden]")).toHaveClass("aspect-4/3");
+    expect(container.querySelector("img")).toHaveAttribute("loading", "lazy");
+    expect(container.querySelector('[dusk="in-cart"]')).toBeNull();
+});
+test("a featured tag is larger, eager and uses the given heading and photo class", async () => {
+    const product = makeProduct();
+    const { container } = await renderTag({
+        product,
+        featured: true,
+        headingLevel: 2,
+        photoClass: "h-40",
+    });
+    expect(
+        screen.getByRole("heading", { level: 2, name: product.name }),
+    ).toHaveClass("text-2xl");
+    expect(container.querySelector("a[aria-hidden]")).toHaveClass("h-40");
+    expect(container.querySelector("img")).toHaveAttribute("loading", "eager");
+    expect(screen.getByRole("button", { name: /add to cart/i })).toHaveClass(
+        "w-full",
+    );
+});
+test("omits specs and aisle when the product has neither", async () => {
+    await renderTag({
+        product: makeProduct({ specs: {}, categories: undefined }),
+    });
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.queryByText("Ultrabooks")).toBeNull();
+});
+test("stamps the quantity already in the cart", async () => {
+    const product = makeProduct();
+    useCart().addToCart({ item: product });
+    useCart().addToCart({ item: product });
+    const { container } = await renderTag({ product });
+    expect(container.querySelector('[dusk="in-cart"]')).toHaveTextContent(
+        "In cart×2",
+    );
 });
 ````
 
@@ -5793,6 +6455,43 @@ export default defineConfig({
     resolve: {
         alias: {
             "@": fileURLToPath(new URL("./resources/js", import.meta.url)),
+        },
+    },
+});
+````
+
+## File: vitest.config.ts
+````typescript
+import { fileURLToPath, URL } from "node:url";
+import { defineConfig } from "vitest/config";
+import vue from "@vitejs/plugin-vue";
+export default defineConfig({
+    plugins: [vue()],
+    resolve: {
+        alias: {
+            "@": fileURLToPath(new URL("./resources/js", import.meta.url)),
+        },
+    },
+    test: {
+        environment: "jsdom",
+        globals: true,
+        include: ["tests/Vue/**/*.spec.ts"],
+        setupFiles: ["tests/Vue/setup.ts"],
+        coverage: {
+            provider: "v8",
+            include: ["resources/js/**/*.{ts,vue}"],
+            exclude: [
+                "resources/js/app.ts",
+                "resources/js/**/*.d.ts",
+                "resources/js/types/**",
+            ],
+            reporter: ["text", "html", "lcov"],
+            thresholds: {
+                lines: 90,
+                statements: 90,
+                functions: 90,
+                branches: 90,
+            },
         },
     },
 });
@@ -9612,73 +10311,6 @@ export const renderPage = async (
 };
 ````
 
-## File: tests/Vue/Base/BasePageTitle.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/vue";
-import BasePageTitle from "../../../resources/js/components/base/BasePageTitle.vue";
-test("renders the h1, sets the document title and omits the empty intro", () => {
-    const { container } = render(BasePageTitle, {
-        props: { title: "All laptops" },
-    });
-    expect(
-        screen.getByRole("heading", { level: 1, name: "All laptops" }),
-    ).toBeInTheDocument();
-    expect(document.title).toBe("All laptops · Hyllekant");
-    expect(container.querySelector("p")).toBeNull();
-});
-test("renders the intro and actions slots", () => {
-    render(BasePageTitle, {
-        props: { title: "Aisles" },
-        slots: {
-            default: "Five aisles.",
-            actions: "<button>Reset</button>",
-        },
-    });
-    expect(screen.getByText("Five aisles.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Reset" })).toBeInTheDocument();
-});
-````
-
-## File: tests/Vue/Base/buttonClasses.spec.ts
-````typescript
-import {
-    buttonBase,
-    buttonClass,
-    buttonSizes,
-    buttonVariants,
-    type ButtonSize,
-    type ButtonVariant,
-} from "../../../resources/js/components/base/buttonClasses";
-test("defaults to a primary, medium button", () => {
-    expect(buttonClass()).toBe(
-        `${buttonBase} ${buttonVariants.primary} ${buttonSizes.md}`,
-    );
-});
-const variants = Object.keys(buttonVariants) as ButtonVariant[];
-const sizes = Object.keys(buttonSizes) as ButtonSize[];
-test.each(variants.flatMap((v) => sizes.map((s) => [v, s] as const)))(
-    "combines the %s variant with the %s size",
-    (variant, size) => {
-        expect(buttonClass(variant, size)).toBe(
-            [buttonBase, buttonVariants[variant], buttonSizes[size]].join(" "),
-        );
-    },
-);
-````
-
-## File: tests/Vue/Bootstrap/bootstrap.spec.ts
-````typescript
-import axios from "axios";
-test("exposes axios globally with the AJAX header Laravel expects", async () => {
-    await import("../../../resources/js/bootstrap");
-    expect(window.axios).toBe(axios);
-    expect(window.axios.defaults.headers.common["X-Requested-With"]).toBe(
-        "XMLHttpRequest",
-    );
-});
-````
-
 ## File: tests/Vue/Button/button.spec.ts
 ````typescript
 import "@testing-library/jest-dom/vitest";
@@ -9717,15 +10349,155 @@ test("renders a router-link without a type when given a destination", () => {
 });
 ````
 
-## File: tests/Vue/Checkout/OrderForm.spec.ts
+## File: tests/Vue/Checkout/CheckoutParts.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, render, screen, within } from "@testing-library/vue";
+import { createPinia, setActivePinia } from "pinia";
+import CartSummary from "../../../resources/js/components/Checkout/CartSummary.vue";
+import CustomerDetails from "../../../resources/js/components/Checkout/CustomerDetails.vue";
+import FakeVisaDetails from "../../../resources/js/components/Checkout/FakeVisaDetails.vue";
+import { MAX_QUANTITY, useCart } from "../../../resources/js/store/useCart";
+import { formatPrice } from "../../../resources/js/utils/functions";
+import { RouterLink } from "../helpers";
+const laptop = {
+    id: 1,
+    slug: "aurora-air-13",
+    name: "Aurora Air 13",
+    price: 12990,
+    imageUrl: "/images/products/aurora-air-13.jpg",
+};
+const other = { id: 2, slug: "ledger-x1", name: "Ledger X1", price: 17490 };
+const normalise = (text: string) => text.replace(/\s+/g, " ").trim();
+beforeEach(() => setActivePinia(createPinia()));
+describe("CartSummary", () => {
+    const renderSummary = () =>
+        render(CartSummary, {
+            global: { components: { RouterLink } },
+        });
+    test("lists each line with its line total and the cart total", () => {
+        const store = useCart();
+        store.addToCart({ item: laptop });
+        store.addToCart({ item: laptop });
+        store.addToCart({ item: other });
+        renderSummary();
+        const items = screen.getAllByRole("listitem");
+        expect(items).toHaveLength(2);
+        expect(
+            within(items[0]!).getByRole("link", { name: "Aurora Air 13" }),
+        ).toBeInTheDocument();
+        expect(
+            within(items[0]!).getByText(normalise(formatPrice(12990 * 2)), {
+                normalizer: normalise,
+            }),
+        ).toBeInTheDocument();
+        expect(
+            within(items[0]!).getByText(
+                `${normalise(formatPrice(12990))} each`,
+                { normalizer: normalise },
+            ),
+        ).toBeInTheDocument();
+        expect(within(items[0]!).getByRole("status")).toHaveTextContent("2");
+        expect(screen.getByText("Total")).toBeInTheDocument();
+    });
+    test("quantity buttons and remove update the store", async () => {
+        const store = useCart();
+        store.addToCart({ item: laptop });
+        store.addToCart({ item: other });
+        const setQuantity = vi.spyOn(store, "setQuantity");
+        const remove = vi.spyOn(store, "removeProductFromCart");
+        renderSummary();
+        await fireEvent.click(
+            screen.getByRole("button", {
+                name: "Increase quantity of Aurora Air 13",
+            }),
+        );
+        expect(setQuantity).toHaveBeenLastCalledWith({
+            item: expect.objectContaining({ slug: laptop.slug }),
+            quantity: 2,
+        });
+        expect(store.quantityOf(laptop.slug)).toBe(2);
+        await fireEvent.click(
+            screen.getByRole("button", {
+                name: "Decrease quantity of Aurora Air 13",
+            }),
+        );
+        expect(store.quantityOf(laptop.slug)).toBe(1);
+        await fireEvent.click(
+            screen.getByRole("button", { name: /Remove\s*Ledger X1/ }),
+        );
+        expect(remove).toHaveBeenCalledWith({
+            item: expect.objectContaining({ slug: other.slug }),
+        });
+        expect(await screen.findAllByRole("listitem")).toHaveLength(1);
+    });
+    test("disables increase at the maximum quantity", () => {
+        const store = useCart();
+        store.addToCart({ item: laptop });
+        store.setQuantity({ item: laptop, quantity: MAX_QUANTITY });
+        renderSummary();
+        expect(
+            screen.getByRole("button", {
+                name: "Increase quantity of Aurora Air 13",
+            }),
+        ).toBeDisabled();
+        expect(
+            screen.getByRole("button", {
+                name: "Decrease quantity of Aurora Air 13",
+            }),
+        ).toBeEnabled();
+    });
+});
+describe("CustomerDetails", () => {
+    test("shows the saved customer as labelled rows", () => {
+        useCart().saveCustomerDetails({
+            firstName: "Kari",
+            lastName: "Nordmann",
+            address: "Storgata 1",
+            zipcode: "0155",
+            city: "Oslo",
+            state: "Viken",
+            email: "kari@example.com",
+        });
+        render(CustomerDetails);
+        const value = (label: string) =>
+            screen.getByText(label).nextElementSibling?.textContent;
+        expect(value("Name")).toBe("Kari Nordmann");
+        expect(value("Email")).toBe("kari@example.com");
+        expect(value("Address")).toBe("Storgata 1");
+        expect(value("Postcode and city")).toBe("0155 Oslo");
+        expect(value("County / state")).toBe("Viken");
+    });
+});
+describe("FakeVisaDetails", () => {
+    test("shows the Stripe test card number", () => {
+        render(FakeVisaDetails);
+        const aside = screen.getByRole("complementary", { name: "Test card" });
+        expect(aside).toHaveTextContent("4242 4242 4242 4242");
+        expect(aside).toHaveTextContent(
+            "Any future date, any CVC, any postcode",
+        );
+    });
+});
+````
+
+## File: tests/Vue/Checkout/OrderCheckout.spec.ts
 ````typescript
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/vue";
 import { createPinia, setActivePinia } from "pinia";
 import { plugin as formKit, defaultConfig } from "@formkit/vue";
-import OrderForm from "../../../resources/js/components/Checkout/OrderForm.vue";
+import type { Stripe } from "@stripe/stripe-js";
+import axios, { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
+import OrderCheckout from "../../../resources/js/components/Checkout/OrderCheckout.vue";
 import { useCart } from "../../../resources/js/store/useCart";
 import type { Customer } from "../../../resources/js/types/cart";
+import type { Order } from "../../../resources/js/types/api";
+import { getStripe } from "../../../resources/js/utils/stripe";
+import { RouterLink } from "../helpers";
+const push = vi.hoisted(() => vi.fn());
+vi.mock("vue-router", () => ({ useRouter: () => ({ push }) }));
+vi.mock("../../../resources/js/utils/stripe", () => ({ getStripe: vi.fn() }));
 const customer: Customer = {
     firstName: "Kari",
     lastName: "Nordmann",
@@ -9735,117 +10507,404 @@ const customer: Customer = {
     state: "Oslo",
     email: "kari@example.com",
 };
-const labels: Record<keyof Customer, string> = {
-    firstName: "First name",
-    lastName: "Last name",
-    address: "Street address",
-    zipcode: "Postcode",
-    city: "City",
-    state: "County / state",
-    email: "Email",
+const laptop = {
+    id: 4,
+    slug: "aurora-air-13",
+    name: "Aurora Air 13",
+    price: 12990,
+    imageUrl: "/images/products/aurora-air-13.jpg",
 };
-const renderForm = () =>
-    render(OrderForm, { global: { plugins: [[formKit, defaultConfig()]] } });
-beforeEach(() => setActivePinia(createPinia()));
-test("saves the customer details when the form is valid", async () => {
-    const save = vi.spyOn(useCart(), "saveCustomerDetails");
-    renderForm();
-    for (const [field, label] of Object.entries(labels)) {
-        await fireEvent.update(
-            screen.getByLabelText(label),
-            customer[field as keyof Customer],
-        );
-    }
-    await fireEvent.click(screen.getByRole("button", { name: "Save details" }));
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-    expect(save.mock.lastCall?.[0]).toEqual(customer);
-});
-test("does not save and shows errors when required fields are missing", async () => {
-    const save = vi.spyOn(useCart(), "saveCustomerDetails");
-    const { container } = renderForm();
-    await fireEvent.update(screen.getByLabelText("Email"), "not-an-email");
-    await fireEvent.blur(screen.getByLabelText("Email"));
-    const form = container.querySelector("form");
-    if (!form) {
-        throw new Error("OrderForm did not render a form");
-    }
-    await fireEvent.submit(form);
-    expect(
-        await screen.findByText("First name is required."),
-    ).toBeInTheDocument();
-    expect(screen.getByText("County / state is required.")).toBeInTheDocument();
-    expect(
-        screen.getByText("Please enter a valid email address."),
-    ).toBeInTheDocument();
-    expect(save).not.toHaveBeenCalled();
-});
-test("prefills previously saved details and uses the right input types", () => {
-    useCart().saveCustomerDetails(customer);
-    renderForm();
-    expect(screen.getByLabelText("First name")).toHaveValue("Kari");
-    expect(screen.getByLabelText("Email")).toHaveAttribute("type", "email");
-    expect(screen.getByLabelText("Email")).toHaveAttribute(
-        "autocomplete",
-        "email",
+const order: Order = { id: 9, transaction_id: "pi_9", total: 2598000 };
+const card = { mount: vi.fn(), destroy: vi.fn() };
+const createPaymentMethod = vi.fn();
+const create = vi.fn(() => card);
+const elements = vi.fn();
+elements.mockReturnValue({ create });
+const fakeStripe: Pick<Stripe, "elements" | "createPaymentMethod"> = {
+    elements,
+    createPaymentMethod,
+};
+const axiosError = (status: number, data: { message?: string }) => {
+    const config = { headers: new AxiosHeaders() };
+    const response: AxiosResponse<{ message?: string }> = {
+        status,
+        statusText: "",
+        headers: {},
+        config,
+        data,
+    };
+    return new AxiosError(
+        "Request failed",
+        "ERR_BAD_RESPONSE",
+        config,
+        null,
+        response,
     );
-    expect(screen.getByLabelText("Postcode")).toHaveAttribute(
-        "inputmode",
-        "numeric",
-    );
-    expect(screen.getByText("Used for the order receipt.")).toBeInTheDocument();
+};
+const fillStore = ({ withCustomer = true } = {}) => {
+    const store = useCart();
+    store.addToCart({ item: laptop });
+    store.addToCart({ item: laptop });
+    if (withCustomer) {
+        store.saveCustomerDetails(customer);
+    }
+    return store;
+};
+const renderCheckout = () =>
+    render(OrderCheckout, {
+        global: {
+            plugins: [[formKit, defaultConfig()]],
+            components: { RouterLink },
+        },
+    });
+const submitButton = () =>
+    screen.getByRole("button", { name: /submit order/i });
+beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.mocked(getStripe).mockResolvedValue(fakeStripe as Stripe);
+    createPaymentMethod.mockResolvedValue({ paymentMethod: { id: "pm_1" } });
 });
-````
-
-## File: tests/Vue/Composables/usePageTitle.spec.ts
-````typescript
-import { nextTick, ref } from "vue";
-import { usePageTitle } from "../../../resources/js/composables/usePageTitle";
-test("sets the page title and follows reactive changes", async () => {
-    const title = ref<string | null>("Checkout");
-    usePageTitle(title);
-    expect(document.title).toBe("Checkout · Hyllekant");
-    title.value = null;
-    await nextTick();
-    expect(document.title).toBe("Hyllekant · Laptop demo store");
+afterEach(() => {
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
 });
-test("uses the store title for an empty value", () => {
-    usePageTitle(() => "");
-    expect(document.title).toBe("Hyllekant · Laptop demo store");
+test("destroys the card element when leaving checkout", async () => {
+    fillStore();
+    const { unmount } = renderCheckout();
+    await waitFor(() => expect(card.mount).toHaveBeenCalled());
+    unmount();
+    expect(card.destroy).toHaveBeenCalledOnce();
 });
-````
-
-## File: tests/Vue/Data/data.spec.ts
-````typescript
-import {
-    lineColor,
-    primaryCategory,
-} from "../../../resources/js/data/categories";
-import { navLinks, repositoryUrl } from "../../../resources/js/data/navigation";
-test("known categories get their line colour, others the neutral one", () => {
-    expect(lineColor("gaming")).toBe("var(--color-line-gaming)");
-    expect(lineColor("unknown")).toBe("var(--color-ink-faint)");
-    expect(lineColor(null)).toBe("var(--color-ink-faint)");
-    expect(lineColor(undefined)).toBe("var(--color-ink-faint)");
-    expect(lineColor("")).toBe("var(--color-ink-faint)");
-});
-test("the primary category is the first one, or null", () => {
-    const creator = { id: 2, name: "Creator", slug: "creator" };
-    expect(
-        primaryCategory({
-            categories: [creator, { id: 3, name: "Gaming", slug: "gaming" }],
+test("does not mount a card if checkout closed while Stripe was loading", async () => {
+    let finish!: (value: Stripe) => void;
+    vi.mocked(getStripe).mockReturnValue(
+        new Promise((resolve) => {
+            finish = resolve;
         }),
-    ).toEqual(creator);
-    expect(primaryCategory({ categories: [] })).toBeNull();
-    expect(primaryCategory({})).toBeNull();
-    expect(primaryCategory(null)).toBeNull();
+    );
+    fillStore();
+    const { unmount } = renderCheckout();
+    unmount();
+    finish(fakeStripe as Stripe);
+    await Promise.resolve();
+    expect(create).not.toHaveBeenCalled();
+    expect(card.mount).not.toHaveBeenCalled();
 });
-test("navigation links point at the SPA routes", () => {
-    expect(navLinks.map((link) => link.to)).toEqual([
-        "/",
-        "/products",
-        "/categories",
-    ]);
-    expect(repositoryUrl).toMatch(/^https:\/\/github\.com\//);
+test("shows an empty-cart message and skips Stripe when the cart is empty", () => {
+    renderCheckout();
+    expect(
+        screen.getByRole("heading", { name: "Cart is currently empty" }),
+    ).toBeInTheDocument();
+    expect(
+        screen.getByRole("link", { name: "Browse laptops" }),
+    ).toBeInTheDocument();
+    expect(getStripe).not.toHaveBeenCalled();
+});
+test("asks for details before payment, then lets the customer edit them", async () => {
+    const store = fillStore({ withCustomer: false });
+    renderCheckout();
+    expect(
+        screen.getByText("Save your details to unlock payment."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("First name")).toBeInTheDocument();
+    store.saveCustomerDetails(customer);
+    expect(await screen.findByText("Kari Nordmann")).toBeInTheDocument();
+    expect(
+        screen.queryByText("Save your details to unlock payment."),
+    ).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(store.getCustomerDetails).toEqual({});
+    expect(await screen.findByLabelText("First name")).toBeInTheDocument();
+});
+test("mounts the Stripe card element", async () => {
+    fillStore();
+    renderCheckout();
+    await waitFor(() => expect(card.mount).toHaveBeenCalledTimes(1));
+    expect(create).toHaveBeenCalledWith("card", expect.any(Object));
+    expect(card.mount).toHaveBeenCalledWith(expect.any(HTMLElement));
+});
+test("places the order with ids and quantities only, then goes to success", async () => {
+    const store = fillStore();
+    const post = vi.spyOn(axios, "post").mockResolvedValue({ data: order });
+    renderCheckout();
+    await waitFor(() => expect(card.mount).toHaveBeenCalled());
+    await fireEvent.click(submitButton());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/success"));
+    expect(createPaymentMethod).toHaveBeenCalledWith({
+        type: "card",
+        card,
+        billing_details: {
+            name: "Kari Nordmann",
+            email: customer.email,
+            address: {
+                line1: customer.address,
+                city: customer.city,
+                state: customer.state,
+                postal_code: customer.zipcode,
+            },
+        },
+    });
+    expect(post).toHaveBeenCalledWith("/api/purchase", {
+        ...customer,
+        cart: [{ id: laptop.id, quantity: 2 }],
+        payment_method_id: "pm_1",
+    });
+    expect(store.getOrderDetails).toEqual(order);
+    expect(store.getCartContent).toEqual([]);
+    expect(store.getCustomerDetails).toEqual({});
+});
+test("shows a processing state while the payment is in flight", async () => {
+    fillStore();
+    let resolve: (value: { data: Order }) => void = () => {};
+    vi.spyOn(axios, "post").mockReturnValue(
+        new Promise((done) => {
+            resolve = done;
+        }),
+    );
+    renderCheckout();
+    await waitFor(() => expect(card.mount).toHaveBeenCalled());
+    await fireEvent.click(submitButton());
+    const busy = await screen.findByRole("button", {
+        name: /processing payment/i,
+    });
+    expect(busy).toBeDisabled();
+    resolve({ data: order });
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/success"));
+});
+test("explains that the payment form is still loading when Stripe is unavailable", async () => {
+    vi.mocked(getStripe).mockResolvedValue(null);
+    fillStore();
+    renderCheckout();
+    await waitFor(() => expect(getStripe).toHaveBeenCalled());
+    await fireEvent.click(submitButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+        "The payment form is still loading. Please try again.",
+    );
+    expect(create).not.toHaveBeenCalled();
+});
+test.each([
+    [
+        "a Stripe card error",
+        { error: { message: "Your card was declined." } },
+        "Your card was declined.",
+    ],
+    [
+        "a Stripe error without a message",
+        { error: {} },
+        "Check the card details and try again.",
+    ],
+    [
+        "a missing payment method",
+        { paymentMethod: {} },
+        "Check the card details and try again.",
+    ],
+])("shows %s and does not call the API", async (_case, result, message) => {
+    fillStore();
+    createPaymentMethod.mockResolvedValue(result);
+    const post = vi.spyOn(axios, "post");
+    renderCheckout();
+    await waitFor(() => expect(card.mount).toHaveBeenCalled());
+    await fireEvent.click(submitButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(post).not.toHaveBeenCalled();
+    expect(submitButton()).toBeEnabled();
+});
+test.each([
+    [
+        422,
+        { message: "The cart.0.id field is invalid." },
+        "Some order details were rejected. Check your details and cart, then try again.",
+    ],
+    [
+        402,
+        { message: "Your card has insufficient funds." },
+        "Your card has insufficient funds.",
+    ],
+    [500, {}, "The payment could not be completed. Please try again."],
+])(
+    "maps an API %i response to a user-safe message",
+    async (status, data, message) => {
+        const store = fillStore();
+        vi.spyOn(axios, "post").mockRejectedValue(axiosError(status, data));
+        renderCheckout();
+        await waitFor(() => expect(card.mount).toHaveBeenCalled());
+        await fireEvent.click(submitButton());
+        expect(await screen.findByRole("alert")).toHaveTextContent(message);
+        expect(push).not.toHaveBeenCalled();
+        expect(store.getCartQuantity).toBe(2);
+    },
+);
+test("shows the error message for network failures without a response", async () => {
+    fillStore();
+    vi.spyOn(axios, "post").mockRejectedValue(new AxiosError("Network Error"));
+    renderCheckout();
+    await waitFor(() => expect(card.mount).toHaveBeenCalled());
+    await fireEvent.click(submitButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Network Error");
+});
+test("falls back to a generic message for non-Error failures", async () => {
+    fillStore();
+    createPaymentMethod.mockRejectedValue("boom");
+    renderCheckout();
+    await waitFor(() => expect(card.mount).toHaveBeenCalled());
+    await fireEvent.click(submitButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+        "The payment could not be completed. Please try again.",
+    );
+});
+test("clears a previous error when retrying", async () => {
+    fillStore();
+    createPaymentMethod.mockResolvedValueOnce({
+        error: { message: "Declined." },
+    });
+    vi.spyOn(axios, "post").mockResolvedValue({ data: order });
+    renderCheckout();
+    await waitFor(() => expect(card.mount).toHaveBeenCalled());
+    await fireEvent.click(submitButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Declined.");
+    await fireEvent.click(submitButton());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/success"));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+````
+
+## File: tests/Vue/Composables/useApi.spec.ts
+````typescript
+import { ref } from "vue";
+import useSWRV from "swrv";
+import {
+    useAccountOrders,
+    useCategories,
+    useProduct,
+    useProducts,
+    type ProductQuery,
+} from "../../../resources/js/composables/useApi";
+import { swrvResponse } from "../helpers";
+vi.mock("swrv", () => ({ default: vi.fn() }));
+type Fetcher = (url: string) => Promise<unknown>;
+/** The key and fetcher handed to the most recent useSWRV call. */
+const lastCall = () => {
+    const call = vi.mocked(useSWRV).mock.lastCall;
+    if (!call) {
+        throw new Error("useSWRV was not called");
+    }
+    const [key, fetcher] = call;
+    const resolveKey = (): string | null => {
+        const value = typeof key === "function" ? key() : key;
+        return typeof value === "string" ? value : null;
+    };
+    if (typeof fetcher !== "function") {
+        throw new Error("useSWRV was called without a fetcher");
+    }
+    return { resolveKey, fetcher: fetcher as Fetcher };
+};
+beforeEach(() => {
+    vi.mocked(useSWRV<unknown, Error>).mockReturnValue(
+        swrvResponse<unknown>(undefined),
+    );
+});
+afterEach(() => {
+    vi.unstubAllGlobals();
+});
+describe("useProducts", () => {
+    test("fetches all products by default", () => {
+        useProducts();
+        expect(lastCall().resolveKey()).toBe("/api/products");
+    });
+    test("adds only the filters that have a value", () => {
+        useProducts({ q: "air", category: "" });
+        expect(lastCall().resolveKey()).toBe("/api/products?q=air");
+        useProducts(() => ({ q: "pro 14", category: "creator" }));
+        expect(lastCall().resolveKey()).toBe(
+            "/api/products?q=pro+14&category=creator",
+        );
+    });
+    test("follows a reactive query and skips the fetch for null", () => {
+        const params = ref<ProductQuery | null>(null);
+        useProducts(params);
+        const { resolveKey } = lastCall();
+        expect(resolveKey()).toBeNull();
+        params.value = { category: "gaming" };
+        expect(resolveKey()).toBe("/api/products?category=gaming");
+    });
+});
+describe("useProduct", () => {
+    test("encodes the slug and skips empty slugs", () => {
+        let slug: string | null | undefined = "kestrel pro/14";
+        useProduct(() => slug);
+        const { resolveKey } = lastCall();
+        expect(resolveKey()).toBe("/api/product/kestrel%20pro%2F14");
+        slug = "";
+        expect(resolveKey()).toBeNull();
+        slug = undefined;
+        expect(resolveKey()).toBeNull();
+    });
+});
+describe("fetcher", () => {
+    test("requests JSON and returns the parsed body", async () => {
+        const fetchMock = vi.fn(() =>
+            Promise.resolve(Response.json([{ id: 1, name: "Creator" }])),
+        );
+        vi.stubGlobal("fetch", fetchMock);
+        useCategories();
+        const { resolveKey, fetcher } = lastCall();
+        expect(resolveKey()).toBe("/api/categories");
+        await expect(fetcher("/api/categories")).resolves.toEqual([
+            { id: 1, name: "Creator" },
+        ]);
+        expect(fetchMock).toHaveBeenCalledWith("/api/categories", {
+            headers: { Accept: "application/json" },
+        });
+    });
+    test("throws with the status for a failed response", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(() =>
+                Promise.resolve(new Response("Not found", { status: 404 })),
+            ),
+        );
+        useProduct(() => "missing");
+        await expect(
+            lastCall().fetcher("/api/product/missing"),
+        ).rejects.toThrow("Request failed with status 404");
+    });
+});
+describe("useAccountOrders", () => {
+    test("waits for a signed-in customer", () => {
+        useAccountOrders(() => null);
+        expect(lastCall().resolveKey()).toBeNull();
+    });
+    test("defaults to the first page", () => {
+        useAccountOrders(() => 3);
+        expect(lastCall().resolveKey()).toBe(
+            "user:3|/api/account/orders?page=1",
+        );
+    });
+});
+````
+
+## File: tests/Vue/Footer/Footer.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { render, screen } from "@testing-library/vue";
+import Footer from "../../../resources/js/components/Footer/Footer.vue";
+import { repositoryUrl } from "../../../resources/js/data/navigation";
+import { RouterLink } from "../helpers";
+test("labels the store as a demo and links the source and shows the year", () => {
+    render(Footer, {
+        global: { components: { RouterLink } },
+    });
+    expect(screen.getByText(/A demo store\./)).toBeInTheDocument();
+    expect(
+        screen.getByRole("link", { name: /source on github/i }),
+    ).toHaveAttribute("href", repositoryUrl);
+    expect(
+        screen.queryByRole("link", { name: /credits/i }),
+    ).not.toBeInTheDocument();
+    expect(
+        screen.getByText(`© ${new Date().getFullYear()}`),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Hyllekant")).toBeInTheDocument();
 });
 ````
 
@@ -9888,17 +10947,191 @@ test("links customers to their account", async () => {
 });
 ````
 
-## File: tests/Vue/Header/AppHeader.spec.ts
+## File: tests/Vue/Header/Search.spec.ts
 ````typescript
 import "@testing-library/jest-dom/vitest";
-import { render, screen, within } from "@testing-library/vue";
-import { createPinia, setActivePinia } from "pinia";
+import { fireEvent, render, screen } from "@testing-library/vue";
 import useSWRV from "swrv";
-import AppHeader from "../../../resources/js/components/Header/AppHeader.vue";
-import { navLinks } from "../../../resources/js/data/navigation";
+import Search from "../../../resources/js/components/Header/Search.vue";
 import type { Product } from "../../../resources/js/types/api";
 import { swrvResponse } from "../helpers";
-import { makeRouter, stubBrowserApis } from "./testRouter";
+import { makeRouter } from "./testRouter";
+vi.mock("swrv", () => ({ default: vi.fn() }));
+const product = (id: number, name: string, slug: string): Product => ({
+    id,
+    name,
+    slug,
+    price: 19990,
+    imageUrl: `/images/products/${slug}.jpg`,
+    description: "",
+    specs: {},
+    categories: [{ id: 1, name: "Everyday", slug: "everyday" }],
+});
+const products = [
+    product(1, "Kestrel Pro 14", "kestrel-pro-14"),
+    product(2, "Kestrel Air 13", "kestrel-air-13"),
+];
+const mockResults = (data: Product[] | undefined) =>
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(swrvResponse(data));
+const renderSearch = async () => {
+    const router = makeRouter();
+    await router.push("/");
+    await router.isReady();
+    const push = vi.spyOn(router, "push");
+    const view = render(Search, { global: { plugins: [router] } });
+    const input = screen.getByRole("combobox", { name: "Search laptops" });
+    return { push, input, ...view };
+};
+const search = async (input: HTMLElement, term: string) => {
+    await fireEvent.focus(input);
+    await fireEvent.update(input, term);
+    await vi.advanceTimersByTimeAsync(200);
+};
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+test("shows debounced results with category and price, and the slash hint only when empty", async () => {
+    mockResults(products);
+    const { input, container } = await renderSearch();
+    expect(container.querySelector("kbd")).toBeInTheDocument();
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    await fireEvent.focus(input);
+    await fireEvent.update(input, "  kestrel ");
+    expect(container.querySelector("kbd")).toBeNull();
+    // Still inside the debounce window.
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(2);
+    expect(options[0]).toHaveTextContent("Kestrel Pro 14");
+    expect(options[0]).toHaveTextContent("Everyday");
+});
+test("tells the user when nothing matches", async () => {
+    mockResults([]);
+    const { input } = await renderSearch();
+    await search(input, "zzz");
+    expect(screen.getByText("No laptops match “zzz”.")).toBeVisible();
+});
+test("stays closed while results are loading", async () => {
+    mockResults(undefined);
+    const { input } = await renderSearch();
+    await search(input, "kes");
+    expect(input).toHaveAttribute("aria-expanded", "false");
+});
+test("arrow keys wrap through results and Enter opens the active product", async () => {
+    mockResults(products);
+    const { input, push } = await renderSearch();
+    await search(input, "kes");
+    await fireEvent.keyDown(input, { key: "Enter" });
+    expect(push).not.toHaveBeenCalled();
+    await fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).toHaveAttribute("aria-activedescendant", "search-option-0");
+    await fireEvent.keyDown(input, { key: "ArrowDown" });
+    await fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).toHaveAttribute("aria-activedescendant", "search-option-0");
+    await fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(input).toHaveAttribute("aria-activedescendant", "search-option-1");
+    expect(screen.getAllByRole("option")[1]).toHaveAttribute(
+        "aria-selected",
+        "true",
+    );
+    await fireEvent.keyDown(input, { key: "Enter" });
+    expect(push).toHaveBeenCalledWith({
+        name: "single.product",
+        params: { slug: "kestrel-air-13" },
+    });
+    expect(input).toHaveValue("");
+    expect(input).toHaveAttribute("aria-expanded", "false");
+});
+test("arrow keys do nothing without results", async () => {
+    mockResults([]);
+    const { input } = await renderSearch();
+    await search(input, "zzz");
+    await fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).not.toHaveAttribute("aria-activedescendant");
+});
+test("hovering highlights and pressing an option opens it", async () => {
+    mockResults(products);
+    const { input, push } = await renderSearch();
+    await search(input, "kes");
+    const [first] = screen.getAllByRole("option");
+    if (!first) throw new Error("no option");
+    await fireEvent.mouseMove(first);
+    expect(input).toHaveAttribute("aria-activedescendant", "search-option-0");
+    await fireEvent.mouseDown(first);
+    expect(push).toHaveBeenCalledWith({
+        name: "single.product",
+        params: { slug: "kestrel-pro-14" },
+    });
+});
+test("Escape and pointer presses outside close the results", async () => {
+    mockResults(products);
+    const { input } = await renderSearch();
+    await search(input, "kes");
+    await fireEvent.keyDown(input, { key: "Escape" });
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    await fireEvent.focus(input);
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    await fireEvent.pointerDown(input);
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    await fireEvent.pointerDown(document.body);
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    await fireEvent.focus(input);
+    document.dispatchEvent(new Event("pointerdown"));
+    await Promise.resolve();
+    expect(input).toHaveAttribute("aria-expanded", "false");
+});
+test("the slash key focuses the search unless the user is typing or using a modifier", async () => {
+    mockResults(undefined);
+    const { input, unmount } = await renderSearch();
+    const other = document.createElement("textarea");
+    document.body.append(other);
+    await fireEvent.keyDown(document, { key: "/", ctrlKey: true });
+    await fireEvent.keyDown(document, { key: "/", metaKey: true });
+    await fireEvent.keyDown(document, { key: "a" });
+    expect(input).not.toHaveFocus();
+    other.focus();
+    await fireEvent.keyDown(document, { key: "/" });
+    expect(other).toHaveFocus();
+    other.blur();
+    await fireEvent.keyDown(document, { key: "/" });
+    expect(input).toHaveFocus();
+    other.remove();
+    unmount();
+});
+test("the slash key still works when nothing has focus", async () => {
+    mockResults(undefined);
+    const { input, unmount } = await renderSearch();
+    const activeElement = vi
+        .spyOn(document, "activeElement", "get")
+        .mockReturnValue(null);
+    await fireEvent.keyDown(document, { key: "/" });
+    activeElement.mockRestore();
+    expect(input).toHaveFocus();
+    unmount();
+});
+test("only queries the API once there is a trimmed search term", async () => {
+    mockResults(undefined);
+    const { input } = await renderSearch();
+    const key = vi.mocked(useSWRV<Product[], Error>).mock.lastCall?.[0];
+    if (typeof key !== "function") throw new Error("expected a key getter");
+    expect(key()).toBeNull();
+    await search(input, " kestrel ");
+    expect(key()).toBe("/api/products?q=kestrel");
+});
+````
+
+## File: tests/Vue/Layout/Layout.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, render, screen } from "@testing-library/vue";
+import { createPinia, setActivePinia } from "pinia";
+import useSWRV from "swrv";
+import { createMemoryHistory, createRouter } from "vue-router";
+import Layout from "../../../resources/js/layout/Layout.vue";
+import type { Product } from "../../../resources/js/types/api";
+import { swrvResponse } from "../helpers";
+import { stubBrowserApis } from "../Header/testRouter";
 vi.mock("swrv", () => ({ default: vi.fn() }));
 beforeEach(() => {
     setActivePinia(createPinia());
@@ -9908,372 +11141,433 @@ beforeEach(() => {
     );
 });
 afterEach(() => vi.unstubAllGlobals());
-test("renders the brand, main navigation, search, cart and menu toggle", async () => {
-    const router = makeRouter();
-    await router.push("/products");
-    await router.isReady();
-    render(AppHeader, { global: { plugins: [router] } });
-    expect(
-        screen.getByRole("link", { name: "Hyllekant, home" }),
-    ).toHaveAttribute("href", "/");
-    const nav = screen.getByRole("navigation", { name: "Main" });
-    const links = within(nav).getAllByRole("link");
-    expect(links.map((link) => link.textContent?.trim())).toEqual(
-        navLinks.map((link) => link.label),
-    );
-    expect(within(nav).getByRole("link", { name: "All laptops" })).toHaveClass(
-        "text-white!",
-    );
-    expect(
-        screen.getByRole("combobox", { name: "Search laptops" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Cart:/ })).toHaveAttribute(
-        "href",
-        "/checkout",
-    );
-    expect(
-        screen.getByRole("button", { name: "Open menu" }),
-    ).toBeInTheDocument();
-});
-````
-
-## File: tests/Vue/Header/testRouter.ts
-````typescript
-import { createMemoryHistory, createRouter, type Router } from "vue-router";
-const Blank = { template: "<div />" };
-/** A real router with blank pages for the paths the header links to. */
-export const makeRouter = (): Router =>
-    createRouter({
+test("wraps the routed page with header, demo notice and footer, and the skip link focuses main", async () => {
+    const router = createRouter({
         history: createMemoryHistory(),
-        routes: [
-            { path: "/", component: Blank },
-            { path: "/products", component: Blank },
-            { path: "/categories", component: Blank },
-            { path: "/checkout", component: Blank },
-            {
-                name: "single.product",
-                path: "/product/:slug",
-                component: Blank,
-            },
-        ],
+        routes: [{ path: "/", component: { template: "<p>Page body</p>" } }],
     });
-/** jsdom lacks `matchMedia` and `HTMLDialogElement#showModal`. */
-export const stubBrowserApis = () => {
-    const listeners: Array<(event: MediaQueryListEvent) => void> = [];
-    const mediaQuery = {
-        matches: false,
-        addEventListener: vi.fn(
-            (_type: string, listener: (event: MediaQueryListEvent) => void) =>
-                listeners.push(listener),
-        ),
-        removeEventListener: vi.fn(),
-    };
-    vi.stubGlobal(
-        "matchMedia",
-        vi.fn(() => mediaQuery),
-    );
-    HTMLDialogElement.prototype.showModal = vi.fn(function (
-        this: HTMLDialogElement,
-    ) {
-        this.setAttribute("open", "");
-    });
-    return {
-        mediaQuery,
-        emitViewport: (matches: boolean) => {
-            const event = new Event("change");
-            Object.defineProperty(event, "matches", { value: matches });
-            listeners.forEach((listener) =>
-                listener(event as MediaQueryListEvent),
-            );
-        },
-    };
-};
-````
-
-## File: tests/Vue/Index/RangeTable.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { render, screen, within } from "@testing-library/vue";
-import RangeTable from "../../../resources/js/components/Index/RangeTable.vue";
-import type { Product } from "../../../resources/js/types/api";
-import { makeProduct, makeRouter, products } from "../Products/fixtures";
-const renderTable = async (rows: Product[]) => {
-    const router = makeRouter();
     await router.push("/");
     await router.isReady();
-    return render(RangeTable, {
-        props: { products: rows },
-        global: { plugins: [router] },
-    });
-};
-test("lists one row per product with its link, aisle and key specs", async () => {
-    await renderTable(products);
-    const rows = screen.getAllByRole("row").slice(1);
-    expect(rows).toHaveLength(products.length);
-    const first = within(rows[0]!);
-    expect(first.getByRole("link", { name: "Aurora Air 13" })).toHaveAttribute(
-        "href",
-        "/product/aurora-air-13",
+    render(Layout, { global: { plugins: [router] } });
+    expect(screen.getByRole("banner")).toBeInTheDocument();
+    expect(screen.getByRole("contentinfo")).toBeInTheDocument();
+    expect(
+        screen.getByText(/Demo store: fictional laptops/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Page body")).toBeInTheDocument();
+    const main = screen.getByRole("main");
+    expect(main).not.toHaveFocus();
+    await fireEvent.click(
+        screen.getByRole("link", { name: "Skip to content" }),
     );
-    expect(first.getByText("Ultrabooks")).toBeInTheDocument();
-    expect(first.getByText("8-core")).toBeInTheDocument();
-    expect(first.getByText("16 GB")).toBeInTheDocument();
-    expect(first.getByText("13.3 inch")).toBeInTheDocument();
-    expect(first.getByText("1.1 kg")).toBeInTheDocument();
+    expect(main).toHaveFocus();
 });
-test("leaves cells blank for a product without aisle or specs", async () => {
-    await renderTable([makeProduct({ categories: undefined, specs: {} })]);
-    const row = screen.getAllByRole("row")[1]!;
-    const cells = within(row).getAllByRole("cell");
-    expect(cells[0]).toHaveTextContent(/^$/);
-    expect(cells[1]).toHaveTextContent(/^$/);
+test("checks the session once on load, and settles even if that fails", async () => {
+    const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [{ path: "/", component: { template: "<p />" } }],
+    });
+    await router.push("/");
+    const { useAuth } = await import("../../../resources/js/store/useAuth");
+    const auth = useAuth();
+    const ensure = vi
+        .spyOn(auth, "ensureLoaded")
+        .mockRejectedValue(new Error("offline"));
+    render(Layout, { global: { plugins: [router] } });
+    expect(ensure).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(auth.ready).toBe(true));
 });
 ````
 
-## File: tests/Vue/Pages/Categories.spec.ts
+## File: tests/Vue/Pages/Checkout.spec.ts
 ````typescript
 import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/vue";
+import { createPinia, setActivePinia } from "pinia";
+import Checkout from "../../../resources/js/pages/Checkout.vue";
+import { RouterLink } from "../helpers";
+vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@stripe/stripe-js", () => ({ loadStripe: vi.fn() }));
+beforeEach(() => setActivePinia(createPinia()));
+test("renders the checkout page title and the order flow", () => {
+    render(Checkout, {
+        global: { components: { RouterLink } },
+    });
+    expect(
+        screen.getByRole("heading", { level: 1, name: "Checkout" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Guest checkout in two steps/)).toBeInTheDocument();
+    expect(
+        screen.getByRole("heading", { name: "Cart is currently empty" }),
+    ).toBeInTheDocument();
+    expect(document.title).toBe("Checkout · Hyllekant");
+});
+````
+
+## File: tests/Vue/Pages/Index.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { render, screen, within } from "@testing-library/vue";
 import { createPinia } from "pinia";
 import useSWRV from "swrv";
-import Categories from "../../../resources/js/pages/Categories.vue";
+import Index from "../../../resources/js/pages/Index.vue";
 import type { Category, Product } from "../../../resources/js/types/api";
 import { categories, makeRouter, products } from "../Products/fixtures";
 import { swrvResponse } from "../helpers";
 vi.mock("swrv", () => ({ default: vi.fn() }));
-const renderPage = async () => {
+const renderIndex = async (
+    productResponse: ReturnType<typeof swrvResponse<Product[]>>,
+    cats: Category[] | null = categories,
+) => {
+    // Index asks for products first, then categories.
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValueOnce(productResponse);
+    vi.mocked(useSWRV<Category[], Error>).mockReturnValueOnce(
+        swrvResponse(cats ?? undefined),
+    );
     const router = makeRouter();
     await router.push("/");
     await router.isReady();
-    return render(Categories, {
-        global: { plugins: [router, createPinia()] },
-    });
+    return render(Index, { global: { plugins: [router, createPinia()] } });
 };
-test("shows a section per aisle with its link and shelf", async () => {
+const carousel = () => {
+    const list = document.getElementById("hero-carousel");
+    if (!list) throw new Error("hero carousel not rendered");
+    return list;
+};
+test("features the flagship first, then the rest of the carousel", async () => {
+    const reordered = [products[1]!, products[0]!, products[2]!];
+    await renderIndex(swrvResponse(reordered));
+    const names = within(carousel())
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent?.trim());
+    expect(names).toEqual([
+        "Aurora Air 13",
+        "Pebble Chromebook 14",
+        "Kestrel Pro 14",
+    ]);
+    expect(document.title).toBe("Hyllekant · Laptop demo store");
+});
+test("features the first product when the flagship is missing", async () => {
+    await renderIndex(swrvResponse(products.slice(1)));
+    const first = within(carousel()).getAllByRole("heading", { level: 2 })[0];
+    expect(first).toHaveTextContent("Pebble Chromebook 14");
+});
+test("links each aisle with a singular or plural laptop count", async () => {
+    await renderIndex(swrvResponse(products));
+    expect(
+        screen.getByRole("heading", { level: 2, name: "Shop by aisle" }),
+    ).toBeInTheDocument();
+    const aisles = screen
+        .getAllByRole("link")
+        .filter((link) =>
+            link.getAttribute("href")?.startsWith("/products?category="),
+        );
+    expect(aisles[0]).toHaveAttribute("href", "/products?category=ultrabooks");
+    expect(aisles[0]).toHaveTextContent(/Ultrabooks\s*1 laptop$/);
+    expect(aisles[1]).toHaveTextContent(/Everyday\s*3 laptops$/);
+});
+test("compares the range sorted by price", async () => {
+    await renderIndex(swrvResponse(products));
+    const table = screen.getByRole("table");
+    const models = within(table)
+        .getAllByRole("rowheader")
+        .map((cell) => cell.textContent?.trim());
+    expect(models).toEqual([
+        "Pebble Chromebook 14",
+        "Aurora Air 13",
+        "Kestrel Pro 14",
+    ]);
+});
+test("links every slide to its product page", async () => {
+    await renderIndex(swrvResponse(products));
+    const hrefs = within(carousel())
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href"));
+    expect(hrefs).toEqual([
+        "/product/aurora-air-13",
+        "/product/pebble-chromebook-14",
+        "/product/kestrel-pro-14",
+    ]);
+});
+test("shows a loading state and hides data sections while products load", async () => {
+    await renderIndex(swrvResponse<Product[]>(undefined), null);
+    expect(document.getElementById("hero-carousel")).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByText("Shop by aisle")).toBeNull();
+    expect(
+        screen.getByRole("heading", { name: "How this demo works" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Next laptop" })).toBeNull();
+});
+test("shows an error when products fail to load", async () => {
+    await renderIndex(swrvResponse<Product[]>(undefined, new Error("boom")));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+        "Error loading products",
+    );
+});
+test("renders no carousel or range table for no products", async () => {
+    await renderIndex(swrvResponse<Product[]>([]));
+    expect(document.getElementById("hero-carousel")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+});
+````
+
+## File: tests/Vue/Pages/NotFound.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { render, screen } from "@testing-library/vue";
+import NotFound from "../../../resources/js/pages/NotFound.vue";
+import { RouterLink } from "../helpers";
+test("explains the page is missing and links back to the shop", () => {
+    render(NotFound, {
+        global: { components: { RouterLink } },
+    });
+    expect(
+        screen.getByRole("heading", {
+            level: 1,
+            name: "This aisle doesn't exist",
+        }),
+    ).toBeInTheDocument();
+    expect(
+        screen.getByRole("link", { name: "Back to the shop" }),
+    ).toBeInTheDocument();
+    expect(document.title).toBe("Not found · Hyllekant");
+});
+````
+
+## File: tests/Vue/Pages/Products.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, render, screen } from "@testing-library/vue";
+import { createPinia } from "pinia";
+import useSWRV from "swrv";
+import ProductsPage from "../../../resources/js/pages/Products.vue";
+import type { Category, Product } from "../../../resources/js/types/api";
+import { categories, products } from "../Products/fixtures";
+import { RouterLink, swrvResponse } from "../helpers";
+const router = vi.hoisted(() => ({
+    query: {} as Record<string, string>,
+    replace: vi.fn(),
+}));
+vi.mock("swrv", () => ({ default: vi.fn() }));
+vi.mock("vue-router", () => ({
+    useRoute: () => ({ query: router.query }),
+    useRouter: () => ({ replace: router.replace }),
+}));
+beforeEach(() => {
+    router.query = {};
+    router.replace.mockReset();
+});
+const renderPage = (cats: Category[] | null = categories) => {
     vi.mocked(useSWRV<Category[], Error>).mockReturnValueOnce(
-        swrvResponse(categories),
+        swrvResponse(cats ?? undefined),
     );
     vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
         swrvResponse(products),
     );
-    await renderPage();
-    expect(
-        screen.getByRole("heading", { level: 1, name: "Aisles" }),
-    ).toBeInTheDocument();
-    for (const category of categories) {
-        expect(
-            screen.getByRole("heading", { level: 2, name: category.name }),
-        ).toBeInTheDocument();
-        expect(
-            screen.getByRole("link", {
-                name: `Open the ${category.name} aisle`,
-            }),
-        ).toHaveAttribute("href", `/products?category=${category.slug}`);
-    }
-    expect(
-        screen.getAllByRole("heading", { level: 3, name: "Aurora Air 13" }),
-    ).toHaveLength(categories.length);
-    expect(document.title).toBe("Aisles · Hyllekant");
-});
-test("shows a loading state while aisles load", async () => {
-    vi.mocked(useSWRV<Category[], Error>).mockReturnValueOnce(
-        swrvResponse<Category[]>(undefined),
-    );
-    await renderPage();
-    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
-    expect(screen.queryByRole("alert")).toBeNull();
-});
-test("shows an error when aisles fail to load", async () => {
-    vi.mocked(useSWRV<Category[], Error>).mockReturnValueOnce(
-        swrvResponse<Category[]>(undefined, new Error("boom")),
-    );
-    await renderPage();
-    expect(screen.getByRole("alert")).toHaveTextContent("Error loading aisles");
-});
-````
-
-## File: tests/Vue/Products/AddToCartButton.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/vue";
-import { createPinia, setActivePinia } from "pinia";
-import AddToCartButton from "../../../resources/js/components/Products/AddToCartButton.vue";
-import { useCart } from "../../../resources/js/store/useCart";
-import { makeProduct } from "./fixtures";
-beforeEach(() => setActivePinia(createPinia()));
-test("adds the product to the cart on every click", async () => {
-    const product = makeProduct();
-    const store = useCart();
-    const addToCart = vi.spyOn(store, "addToCart");
-    render(AddToCartButton, { props: { product } });
-    const button = screen.getByRole("button", { name: /add to cart/i });
-    await fireEvent.click(button);
-    await fireEvent.click(button);
-    expect(addToCart).toHaveBeenCalledWith({ item: product });
-    expect(store.quantityOf(product.slug)).toBe(2);
-});
-test("passes size and block through to the button", () => {
-    render(AddToCartButton, {
-        props: { product: makeProduct(), size: "lg", block: true },
+    return render(ProductsPage, {
+        global: {
+            plugins: [createPinia()],
+            components: { RouterLink },
+        },
     });
-    expect(screen.getByRole("button", { name: /add to cart/i })).toHaveClass(
-        "w-full",
+};
+const headings = () =>
+    screen
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent?.trim());
+test("shows every laptop in featured order by default", () => {
+    renderPage();
+    expect(
+        screen.getByRole("heading", { level: 1, name: "All laptops" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Every model on one shelf/)).toBeInTheDocument();
+    expect(screen.getByRole("combobox")).toHaveValue("featured");
+    expect(screen.getByRole("link", { name: "All" })).toBeInTheDocument();
+    expect(headings()).toEqual([
+        "Aurora Air 13",
+        "Pebble Chromebook 14",
+        "Kestrel Pro 14",
+    ]);
+});
+test("titles the page after the active aisle and applies the sort from the URL", () => {
+    router.query = { category: "everyday", sort: "price-asc" };
+    renderPage();
+    expect(
+        screen.getByRole("heading", { level: 1, name: "Everyday" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("3 laptops in this aisle.")).toBeInTheDocument();
+    expect(screen.getByRole("combobox")).toHaveValue("price-asc");
+    expect(headings()[0]).toBe("Pebble Chromebook 14");
+    const key = vi.mocked(useSWRV).mock.lastCall?.[0];
+    expect(typeof key === "function" ? key() : key).toBe(
+        "/api/products?category=everyday",
     );
+});
+test("falls back to the generic title before aisles load", () => {
+    router.query = { category: "everyday" };
+    renderPage(null);
+    expect(
+        screen.getByRole("heading", { level: 1, name: "All laptops" }),
+    ).toBeInTheDocument();
+});
+test("changing the sort updates the URL and keeps other params", async () => {
+    router.query = { category: "everyday" };
+    renderPage();
+    await fireEvent.update(screen.getByRole("combobox"), "price-desc");
+    expect(router.replace).toHaveBeenLastCalledWith({
+        query: { category: "everyday", sort: "price-desc" },
+    });
+});
+test("choosing featured removes the sort param", async () => {
+    router.query = { sort: "name" };
+    renderPage();
+    await fireEvent.update(screen.getByRole("combobox"), "featured");
+    expect(router.replace).toHaveBeenLastCalledWith({
+        query: { sort: undefined },
+    });
 });
 ````
 
-## File: tests/Vue/Products/CategoryFilter.spec.ts
+## File: tests/Vue/Pages/Success.spec.ts
 ````typescript
 import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/vue";
-import CategoryFilter from "../../../resources/js/components/Products/CategoryFilter.vue";
-import { categories, makeRouter } from "./fixtures";
-const renderFilter = async (
-    props: InstanceType<typeof CategoryFilter>["$props"] = {},
-) => {
-    const router = makeRouter();
-    await router.push("/products");
-    await router.isReady();
-    return render(CategoryFilter, { props, global: { plugins: [router] } });
-};
-test("marks All as current when no aisle is active", async () => {
-    await renderFilter({ categories });
-    const all = screen.getByRole("link", { name: "All" });
-    expect(all).toHaveAttribute("aria-current", "page");
-    expect(all).toHaveAttribute("href", "/products");
-    expect(
-        screen.getByRole("link", { name: /Ultrabooks/ }),
-    ).not.toHaveAttribute("aria-current");
-});
-test("links each aisle with its count and keeps the other query params", async () => {
-    await renderFilter({
-        categories,
-        active: "everyday",
-        query: { sort: "price-asc" },
-    });
-    const everyday = screen.getByRole("link", { name: /Everyday/ });
-    expect(everyday).toHaveAttribute("aria-current", "page");
-    expect(everyday).toHaveTextContent("3");
-    expect(everyday).toHaveAttribute(
-        "href",
-        "/products?sort=price-asc&category=everyday",
-    );
-    expect(screen.getByRole("link", { name: "All" })).toHaveAttribute(
-        "href",
-        "/products?sort=price-asc",
-    );
-    expect(screen.getByRole("link", { name: "All" })).not.toHaveAttribute(
-        "aria-current",
-    );
-});
-test("renders only the All chip without categories", async () => {
-    await renderFilter();
-    expect(screen.getAllByRole("link")).toHaveLength(1);
-});
-````
-
-## File: tests/Vue/Products/fixtures.ts
-````typescript
-import { defineComponent } from "vue";
-import { createMemoryHistory, createRouter, type Router } from "vue-router";
-import type { Category, Product } from "../../../resources/js/types/api";
-export const categories: Category[] = [
-    { id: 1, name: "Ultrabooks", slug: "ultrabooks", products_count: 1 },
-    { id: 2, name: "Everyday", slug: "everyday", products_count: 3 },
-];
-export const makeProduct = (overrides: Partial<Product> = {}): Product => ({
-    id: 1,
-    name: "Aurora Air 13",
-    price: 12990,
-    slug: "aurora-air-13",
-    description: "A thin and light ultrabook.",
-    imageUrl: "/images/products/aurora-air-13.jpg",
-    specs: {
-        processor: "8-core",
-        memory: "16 GB",
-        storage: "512 GB",
-        display: "13.3 inch",
-        weight: "1.1 kg",
+import { createPinia, setActivePinia } from "pinia";
+import Success from "../../../resources/js/pages/Success.vue";
+import { useCart } from "../../../resources/js/store/useCart";
+import { formatPrice } from "../../../resources/js/utils/functions";
+import type { Order } from "../../../resources/js/types/api";
+import { RouterLink } from "../helpers";
+const leave = vi.hoisted(() => ({
+    guard: undefined as undefined | (() => unknown),
+}));
+vi.mock("vue-router", () => ({
+    onBeforeRouteLeave: (guard: () => unknown) => {
+        leave.guard = guard;
     },
-    categories: [{ id: 1, name: "Ultrabooks", slug: "ultrabooks" }],
-    ...overrides,
+}));
+const order: Order = {
+    id: 42,
+    transaction_id: "pi_test_123",
+    total: 3498000,
+    products: [
+        {
+            id: 1,
+            name: "Aurora Air 13",
+            slug: "aurora-air-13",
+            imageUrl: "/a.jpg",
+            quantity: 2,
+            unit_price: 12990,
+        },
+        {
+            id: 2,
+            name: "Pebble Chromebook 14",
+            slug: "pebble-chromebook-14",
+            imageUrl: "/p.jpg",
+            quantity: 1,
+            unit_price: 9000,
+        },
+    ],
+};
+const nbsp = (text: string) => text.replace(/\s/g, " ");
+beforeEach(() => {
+    setActivePinia(createPinia());
+    leave.guard = undefined;
 });
-export const products: Product[] = [
-    makeProduct({ id: 1 }),
-    makeProduct({
-        id: 2,
-        name: "Pebble Chromebook 14",
-        price: 4990,
-        slug: "pebble-chromebook-14",
-        imageUrl: "/images/products/pebble-chromebook-14.jpg",
-        specs: {},
-        categories: [{ id: 2, name: "Everyday", slug: "everyday" }],
-    }),
-    makeProduct({
-        id: 3,
-        name: "Kestrel Pro 14",
-        price: 24990,
-        slug: "kestrel-pro-14",
-        imageUrl: "/images/products/kestrel-pro-14.jpg",
-        categories: [],
-    }),
-];
-const Blank = defineComponent({ template: "<div />" });
-/** A real router with the shop's link targets, for asserting rendered hrefs. */
-export const makeRouter = (): Router =>
-    createRouter({
-        history: createMemoryHistory(),
-        routes: [
-            { path: "/", component: Blank },
-            { path: "/products", component: Blank },
-            {
-                name: "single.product",
-                path: "/product/:slug",
-                component: Blank,
-            },
-            { path: "/:pathMatch(.*)*", component: Blank },
-        ],
+const renderSuccess = () =>
+    render(Success, {
+        global: { components: { RouterLink } },
     });
+test("confirms the last order with its lines, total and reference", () => {
+    useCart().saveOrder(order);
+    renderSuccess();
+    expect(
+        screen.getByRole("heading", { level: 1, name: "Order #42 confirmed" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("2 × Aurora Air 13")).toBeInTheDocument();
+    expect(screen.getByText(nbsp(formatPrice(12990 * 2)))).toBeInTheDocument();
+    expect(screen.getByText(nbsp(formatPrice(34980)))).toBeInTheDocument();
+    expect(screen.getByText(/pi_test_123/)).toBeInTheDocument();
+    expect(document.title).toBe("Order confirmed · Hyllekant");
+});
+test("shows a zero total when the order has no total", () => {
+    useCart().order = { id: 7, transaction_id: "pi_x" };
+    renderSuccess();
+    expect(screen.getByText(nbsp(formatPrice(0)))).toBeInTheDocument();
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+});
+test("shows an empty state without a recent order", () => {
+    renderSuccess();
+    expect(
+        screen.getByRole("heading", { level: 1, name: "No recent order" }),
+    ).toBeInTheDocument();
+    expect(
+        screen.getByRole("link", { name: "Browse laptops" }),
+    ).toBeInTheDocument();
+});
+test("forgets the order when the user leaves the page", () => {
+    const store = useCart();
+    store.saveOrder(order);
+    const clearOrder = vi.spyOn(store, "clearOrder");
+    renderSuccess();
+    expect(clearOrder).not.toHaveBeenCalled();
+    leave.guard?.();
+    expect(clearOrder).toHaveBeenCalledTimes(1);
+});
 ````
 
-## File: tests/Vue/Products/Price.spec.ts
+## File: tests/Vue/Products/ProductImage.spec.ts
 ````typescript
 import "@testing-library/jest-dom/vitest";
-import { render } from "@testing-library/vue";
-import Price from "../../../resources/js/components/Products/Price.vue";
-import { formatPrice } from "../../../resources/js/utils/functions";
-afterEach(() => vi.unstubAllEnvs());
-const visual = (container: Element) =>
-    container.querySelector('[aria-hidden="true"]');
-test("puts the symbol first for a currency-first locale", () => {
-    vi.stubEnv("VITE_CASHIER_CURRENCY_LOCALE", "en-US");
-    vi.stubEnv("VITE_CASHIER_CURRENCY", "USD");
-    const { container, getByText } = render(Price, { props: { value: 1299 } });
-    expect(getByText(formatPrice(1299))).toHaveClass("sr-only");
-    expect(visual(container)).toHaveClass("flex-row-reverse");
-    expect(getByText("1,299")).toHaveClass("text-[2rem]");
-    expect(getByText("$")).toHaveClass("text-base");
+import { fireEvent, render, screen } from "@testing-library/vue";
+import ProductImage from "../../../resources/js/components/Products/ProductImage.vue";
+const fallback = /product-image\.jpg$/;
+test("lazy-loads the given image", () => {
+    render(ProductImage, { props: { src: "/a.jpg", alt: "Aurora" } });
+    const img = screen.getByRole("img", { name: "Aurora" });
+    expect(img).toHaveAttribute("src", "/a.jpg");
+    expect(img).toHaveAttribute("loading", "lazy");
+    expect(img).not.toHaveAttribute("fetchpriority");
 });
-test("puts the symbol last for a currency-last locale", () => {
-    vi.stubEnv("VITE_CASHIER_CURRENCY_LOCALE", "nb-NO");
-    vi.stubEnv("VITE_CASHIER_CURRENCY", "NOK");
-    const { container, getByText } = render(Price, {
-        props: { value: 24990, size: "sm" },
+test("covers its box by default and can contain the whole photo", async () => {
+    const { rerender } = render(ProductImage, {
+        props: { src: "/a.jpg", alt: "A" },
     });
-    expect(visual(container)).not.toHaveClass("flex-row-reverse");
-    expect(getByText("kr")).toHaveClass("text-xs");
+    expect(screen.getByRole("img")).toHaveClass("object-cover");
+    await rerender({ src: "/a.jpg", alt: "A", fit: "contain" });
+    expect(screen.getByRole("img")).toHaveClass("object-contain");
+    expect(screen.getByRole("img")).not.toHaveClass("object-cover");
 });
-test.each([
-    ["sm", "text-lg", "text-xs"],
-    ["md", "text-[2rem]", "text-base"],
-    ["lg", "text-5xl", "text-xl"],
-    ["xl", "text-6xl", "text-2xl"],
-] as const)("size %s scales number and symbol", (size, number, symbol) => {
-    vi.stubEnv("VITE_CASHIER_CURRENCY_LOCALE", "en-US");
-    vi.stubEnv("VITE_CASHIER_CURRENCY", "USD");
-    const { getByText } = render(Price, { props: { value: 5, size } });
-    expect(getByText("5")).toHaveClass(number);
-    expect(getByText("$")).toHaveClass(symbol);
+test("loads eagerly with high priority when eager", () => {
+    render(ProductImage, { props: { src: "/a.jpg", alt: "A", eager: true } });
+    const img = screen.getByRole("img");
+    expect(img).toHaveAttribute("loading", "eager");
+    expect(img).toHaveAttribute("fetchpriority", "high");
+});
+test("uses the fallback image when no src is given", () => {
+    const { container } = render(ProductImage, { props: { src: null } });
+    expect(container.querySelector("img")?.getAttribute("src")).toMatch(
+        fallback,
+    );
+});
+test("swaps to the fallback once when the image fails to load", async () => {
+    render(ProductImage, { props: { src: "/broken.jpg", alt: "A" } });
+    const img = screen.getByRole("img");
+    await fireEvent.error(img);
+    expect(img.getAttribute("src")).toMatch(fallback);
+    await fireEvent.error(img);
+    expect(img.getAttribute("src")).toMatch(fallback);
+});
+test("follows src changes, falling back on an empty src", async () => {
+    const { rerender } = render(ProductImage, {
+        props: { src: "/a.jpg", alt: "A" },
+    });
+    await rerender({ src: "/b.jpg", alt: "A" });
+    expect(screen.getByRole("img")).toHaveAttribute("src", "/b.jpg");
+    await rerender({ src: "", alt: "A" });
+    expect(screen.getByRole("img").getAttribute("src")).toMatch(fallback);
 });
 ````
 
@@ -10310,80 +11604,6 @@ test("drops the backdrop when there is no photo or it fails, until the src chang
     expect(backdrop()).toHaveAttribute("src", "/b.jpg");
     await rerender({ src: null, alt: "A" });
     expect(backdrop()).toBeNull();
-});
-````
-
-## File: tests/Vue/Products/ShelfTag.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/vue";
-import { createPinia, setActivePinia } from "pinia";
-import ShelfTag from "../../../resources/js/components/Products/ShelfTag.vue";
-import { useCart } from "../../../resources/js/store/useCart";
-import type { Product } from "../../../resources/js/types/api";
-import { makeProduct, makeRouter } from "./fixtures";
-beforeEach(() => setActivePinia(createPinia()));
-const renderTag = async (props: {
-    product: Product;
-    featured?: boolean;
-    photoClass?: string;
-    headingLevel?: number;
-}) => {
-    const router = makeRouter();
-    await router.push("/");
-    await router.isReady();
-    return render(ShelfTag, { props, global: { plugins: [router] } });
-};
-test("a regular tag shows name link, spec lines, aisle and a lazy photo", async () => {
-    const product = makeProduct();
-    const { container } = await renderTag({ product });
-    const heading = screen.getByRole("heading", {
-        level: 3,
-        name: product.name,
-    });
-    expect(heading).toHaveClass("text-lg");
-    expect(screen.getByRole("link", { name: product.name })).toHaveAttribute(
-        "href",
-        `/product/${product.slug}`,
-    );
-    expect(screen.getByRole("list")).toHaveTextContent("8-core");
-    expect(screen.getByText("Ultrabooks")).toBeInTheDocument();
-    expect(container.querySelector("a[aria-hidden]")).toHaveClass("aspect-4/3");
-    expect(container.querySelector("img")).toHaveAttribute("loading", "lazy");
-    expect(container.querySelector('[dusk="in-cart"]')).toBeNull();
-});
-test("a featured tag is larger, eager and uses the given heading and photo class", async () => {
-    const product = makeProduct();
-    const { container } = await renderTag({
-        product,
-        featured: true,
-        headingLevel: 2,
-        photoClass: "h-40",
-    });
-    expect(
-        screen.getByRole("heading", { level: 2, name: product.name }),
-    ).toHaveClass("text-2xl");
-    expect(container.querySelector("a[aria-hidden]")).toHaveClass("h-40");
-    expect(container.querySelector("img")).toHaveAttribute("loading", "eager");
-    expect(screen.getByRole("button", { name: /add to cart/i })).toHaveClass(
-        "w-full",
-    );
-});
-test("omits specs and aisle when the product has neither", async () => {
-    await renderTag({
-        product: makeProduct({ specs: {}, categories: undefined }),
-    });
-    expect(screen.queryByRole("list")).toBeNull();
-    expect(screen.queryByText("Ultrabooks")).toBeNull();
-});
-test("stamps the quantity already in the cart", async () => {
-    const product = makeProduct();
-    useCart().addToCart({ item: product });
-    useCart().addToCart({ item: product });
-    const { container } = await renderTag({ product });
-    expect(container.querySelector('[dusk="in-cart"]')).toHaveTextContent(
-        "In cart×2",
-    );
 });
 ````
 
@@ -10438,6 +11658,90 @@ test("a failed session check counts as signed out", async () => {
     const router = makeRouter();
     await router.push("/login");
     expect(router.currentRoute.value.path).toBe("/login");
+});
+````
+
+## File: tests/Vue/Router/routes.spec.ts
+````typescript
+import { createMemoryHistory, createRouter } from "vue-router";
+import router from "../../../resources/js/router";
+import routes from "../../../resources/js/router/routes";
+const memoryRouter = () =>
+    createRouter({ history: createMemoryHistory(), routes });
+test.each([
+    ["/", "/"],
+    ["/products", "/products"],
+    ["/product/kestrel-pro-14", "/product/:slug"],
+    ["/checkout", "/checkout"],
+    ["/categories", "/categories"],
+    ["/success", "/success"],
+    ["/login", "/login"],
+    ["/register", "/register"],
+    ["/forgot-password", "/forgot-password"],
+    ["/reset-password/abc123", "/reset-password/:token"],
+    ["/account", "/account"],
+    ["/no/such/page", "/:pathMatch(.*)*"],
+])("%s resolves to the %s route", (path, pattern) => {
+    const resolved = memoryRouter().resolve(path);
+    expect(resolved.matched.at(-1)?.path).toBe(pattern);
+});
+test("product links resolve by name", () => {
+    expect(
+        memoryRouter().resolve({
+            name: "single.product",
+            params: { slug: "aurora-air-13" },
+        }).fullPath,
+    ).toBe("/product/aurora-air-13");
+});
+test("every route loads its page component on navigation", async () => {
+    const router = memoryRouter();
+    for (const path of [
+        "/",
+        "/products",
+        "/product/aurora-air-13",
+        "/checkout",
+        "/categories",
+        "/success",
+        "/login",
+        "/register",
+        "/forgot-password",
+        "/reset-password/abc123",
+        "/account",
+        "/missing",
+    ]) {
+        await router.push(path);
+        const component =
+            router.currentRoute.value.matched.at(-1)?.components?.default;
+        expect(typeof component).toBe("object");
+    }
+});
+test("the app router uses hash history and scrolls sensibly", async () => {
+    expect(router.options.history.base).toContain("#");
+    const scroll = router.options.scrollBehavior;
+    if (!scroll) {
+        throw new Error("scrollBehavior is not configured");
+    }
+    const memory = memoryRouter();
+    await memory.push("/products");
+    const location = memory.currentRoute.value;
+    expect(scroll(location, location, null)).toEqual({ top: 0 });
+    expect(scroll(location, location, { left: 0, top: 240 })).toEqual({
+        left: 0,
+        top: 240,
+    });
+});
+test("account pages are for customers, sign-in pages for visitors", () => {
+    const router = memoryRouter();
+    expect(router.resolve("/account").meta).toEqual({ auth: true });
+    for (const path of [
+        "/login",
+        "/register",
+        "/forgot-password",
+        "/reset-password/x",
+    ]) {
+        expect(router.resolve(path).meta).toEqual({ guest: true });
+    }
+    expect(router.resolve("/checkout").meta).toEqual({});
 });
 ````
 
@@ -12834,43 +14138,6 @@ exit($status);
 </phpunit>
 ````
 
-## File: vitest.config.ts
-````typescript
-import { fileURLToPath, URL } from "node:url";
-import { defineConfig } from "vitest/config";
-import vue from "@vitejs/plugin-vue";
-export default defineConfig({
-    plugins: [vue()],
-    resolve: {
-        alias: {
-            "@": fileURLToPath(new URL("./resources/js", import.meta.url)),
-        },
-    },
-    test: {
-        environment: "jsdom",
-        globals: true,
-        include: ["tests/Vue/**/*.spec.ts"],
-        setupFiles: ["tests/Vue/setup.ts"],
-        coverage: {
-            provider: "v8",
-            include: ["resources/js/**/*.{ts,vue}"],
-            exclude: [
-                "resources/js/app.ts",
-                "resources/js/**/*.d.ts",
-                "resources/js/types/**",
-            ],
-            reporter: ["text", "html", "lcov"],
-            thresholds: {
-                lines: 90,
-                statements: 90,
-                functions: 90,
-                branches: 90,
-            },
-        },
-    },
-});
-````
-
 ## File: .circleci/config.yml
 ````yaml
 version: 2.1
@@ -14741,540 +16008,6 @@ test("an expired link says how to recover", async () => {
 });
 ````
 
-## File: tests/Vue/Checkout/CheckoutParts.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, within } from "@testing-library/vue";
-import { createPinia, setActivePinia } from "pinia";
-import CartSummary from "../../../resources/js/components/Checkout/CartSummary.vue";
-import CustomerDetails from "../../../resources/js/components/Checkout/CustomerDetails.vue";
-import FakeVisaDetails from "../../../resources/js/components/Checkout/FakeVisaDetails.vue";
-import { MAX_QUANTITY, useCart } from "../../../resources/js/store/useCart";
-import { formatPrice } from "../../../resources/js/utils/functions";
-import { RouterLink } from "../helpers";
-const laptop = {
-    id: 1,
-    slug: "aurora-air-13",
-    name: "Aurora Air 13",
-    price: 12990,
-    imageUrl: "/images/products/aurora-air-13.jpg",
-};
-const other = { id: 2, slug: "ledger-x1", name: "Ledger X1", price: 17490 };
-const normalise = (text: string) => text.replace(/\s+/g, " ").trim();
-beforeEach(() => setActivePinia(createPinia()));
-describe("CartSummary", () => {
-    const renderSummary = () =>
-        render(CartSummary, {
-            global: { components: { RouterLink } },
-        });
-    test("lists each line with its line total and the cart total", () => {
-        const store = useCart();
-        store.addToCart({ item: laptop });
-        store.addToCart({ item: laptop });
-        store.addToCart({ item: other });
-        renderSummary();
-        const items = screen.getAllByRole("listitem");
-        expect(items).toHaveLength(2);
-        expect(
-            within(items[0]!).getByRole("link", { name: "Aurora Air 13" }),
-        ).toBeInTheDocument();
-        expect(
-            within(items[0]!).getByText(normalise(formatPrice(12990 * 2)), {
-                normalizer: normalise,
-            }),
-        ).toBeInTheDocument();
-        expect(
-            within(items[0]!).getByText(
-                `${normalise(formatPrice(12990))} each`,
-                { normalizer: normalise },
-            ),
-        ).toBeInTheDocument();
-        expect(within(items[0]!).getByRole("status")).toHaveTextContent("2");
-        expect(screen.getByText("Total")).toBeInTheDocument();
-    });
-    test("quantity buttons and remove update the store", async () => {
-        const store = useCart();
-        store.addToCart({ item: laptop });
-        store.addToCart({ item: other });
-        const setQuantity = vi.spyOn(store, "setQuantity");
-        const remove = vi.spyOn(store, "removeProductFromCart");
-        renderSummary();
-        await fireEvent.click(
-            screen.getByRole("button", {
-                name: "Increase quantity of Aurora Air 13",
-            }),
-        );
-        expect(setQuantity).toHaveBeenLastCalledWith({
-            item: expect.objectContaining({ slug: laptop.slug }),
-            quantity: 2,
-        });
-        expect(store.quantityOf(laptop.slug)).toBe(2);
-        await fireEvent.click(
-            screen.getByRole("button", {
-                name: "Decrease quantity of Aurora Air 13",
-            }),
-        );
-        expect(store.quantityOf(laptop.slug)).toBe(1);
-        await fireEvent.click(
-            screen.getByRole("button", { name: /Remove\s*Ledger X1/ }),
-        );
-        expect(remove).toHaveBeenCalledWith({
-            item: expect.objectContaining({ slug: other.slug }),
-        });
-        expect(await screen.findAllByRole("listitem")).toHaveLength(1);
-    });
-    test("disables increase at the maximum quantity", () => {
-        const store = useCart();
-        store.addToCart({ item: laptop });
-        store.setQuantity({ item: laptop, quantity: MAX_QUANTITY });
-        renderSummary();
-        expect(
-            screen.getByRole("button", {
-                name: "Increase quantity of Aurora Air 13",
-            }),
-        ).toBeDisabled();
-        expect(
-            screen.getByRole("button", {
-                name: "Decrease quantity of Aurora Air 13",
-            }),
-        ).toBeEnabled();
-    });
-});
-describe("CustomerDetails", () => {
-    test("shows the saved customer as labelled rows", () => {
-        useCart().saveCustomerDetails({
-            firstName: "Kari",
-            lastName: "Nordmann",
-            address: "Storgata 1",
-            zipcode: "0155",
-            city: "Oslo",
-            state: "Viken",
-            email: "kari@example.com",
-        });
-        render(CustomerDetails);
-        const value = (label: string) =>
-            screen.getByText(label).nextElementSibling?.textContent;
-        expect(value("Name")).toBe("Kari Nordmann");
-        expect(value("Email")).toBe("kari@example.com");
-        expect(value("Address")).toBe("Storgata 1");
-        expect(value("Postcode and city")).toBe("0155 Oslo");
-        expect(value("County / state")).toBe("Viken");
-    });
-});
-describe("FakeVisaDetails", () => {
-    test("shows the Stripe test card number", () => {
-        render(FakeVisaDetails);
-        const aside = screen.getByRole("complementary", { name: "Test card" });
-        expect(aside).toHaveTextContent("4242 4242 4242 4242");
-        expect(aside).toHaveTextContent(
-            "Any future date, any CVC, any postcode",
-        );
-    });
-});
-````
-
-## File: tests/Vue/Checkout/OrderCheckout.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/vue";
-import { createPinia, setActivePinia } from "pinia";
-import { plugin as formKit, defaultConfig } from "@formkit/vue";
-import type { Stripe } from "@stripe/stripe-js";
-import axios, { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
-import OrderCheckout from "../../../resources/js/components/Checkout/OrderCheckout.vue";
-import { useCart } from "../../../resources/js/store/useCart";
-import type { Customer } from "../../../resources/js/types/cart";
-import type { Order } from "../../../resources/js/types/api";
-import { getStripe } from "../../../resources/js/utils/stripe";
-import { RouterLink } from "../helpers";
-const push = vi.hoisted(() => vi.fn());
-vi.mock("vue-router", () => ({ useRouter: () => ({ push }) }));
-vi.mock("../../../resources/js/utils/stripe", () => ({ getStripe: vi.fn() }));
-const customer: Customer = {
-    firstName: "Kari",
-    lastName: "Nordmann",
-    address: "Storgata 1",
-    zipcode: "0155",
-    city: "Oslo",
-    state: "Oslo",
-    email: "kari@example.com",
-};
-const laptop = {
-    id: 4,
-    slug: "aurora-air-13",
-    name: "Aurora Air 13",
-    price: 12990,
-    imageUrl: "/images/products/aurora-air-13.jpg",
-};
-const order: Order = { id: 9, transaction_id: "pi_9", total: 2598000 };
-const card = { mount: vi.fn(), destroy: vi.fn() };
-const createPaymentMethod = vi.fn();
-const create = vi.fn(() => card);
-const elements = vi.fn();
-elements.mockReturnValue({ create });
-const fakeStripe: Pick<Stripe, "elements" | "createPaymentMethod"> = {
-    elements,
-    createPaymentMethod,
-};
-const axiosError = (status: number, data: { message?: string }) => {
-    const config = { headers: new AxiosHeaders() };
-    const response: AxiosResponse<{ message?: string }> = {
-        status,
-        statusText: "",
-        headers: {},
-        config,
-        data,
-    };
-    return new AxiosError(
-        "Request failed",
-        "ERR_BAD_RESPONSE",
-        config,
-        null,
-        response,
-    );
-};
-const fillStore = ({ withCustomer = true } = {}) => {
-    const store = useCart();
-    store.addToCart({ item: laptop });
-    store.addToCart({ item: laptop });
-    if (withCustomer) {
-        store.saveCustomerDetails(customer);
-    }
-    return store;
-};
-const renderCheckout = () =>
-    render(OrderCheckout, {
-        global: {
-            plugins: [[formKit, defaultConfig()]],
-            components: { RouterLink },
-        },
-    });
-const submitButton = () =>
-    screen.getByRole("button", { name: /submit order/i });
-beforeEach(() => {
-    setActivePinia(createPinia());
-    vi.mocked(getStripe).mockResolvedValue(fakeStripe as Stripe);
-    createPaymentMethod.mockResolvedValue({ paymentMethod: { id: "pm_1" } });
-});
-afterEach(() => {
-    vi.restoreAllMocks();
-    vi.clearAllMocks();
-});
-test("destroys the card element when leaving checkout", async () => {
-    fillStore();
-    const { unmount } = renderCheckout();
-    await waitFor(() => expect(card.mount).toHaveBeenCalled());
-    unmount();
-    expect(card.destroy).toHaveBeenCalledOnce();
-});
-test("does not mount a card if checkout closed while Stripe was loading", async () => {
-    let finish!: (value: Stripe) => void;
-    vi.mocked(getStripe).mockReturnValue(
-        new Promise((resolve) => {
-            finish = resolve;
-        }),
-    );
-    fillStore();
-    const { unmount } = renderCheckout();
-    unmount();
-    finish(fakeStripe as Stripe);
-    await Promise.resolve();
-    expect(create).not.toHaveBeenCalled();
-    expect(card.mount).not.toHaveBeenCalled();
-});
-test("shows an empty-cart message and skips Stripe when the cart is empty", () => {
-    renderCheckout();
-    expect(
-        screen.getByRole("heading", { name: "Cart is currently empty" }),
-    ).toBeInTheDocument();
-    expect(
-        screen.getByRole("link", { name: "Browse laptops" }),
-    ).toBeInTheDocument();
-    expect(getStripe).not.toHaveBeenCalled();
-});
-test("asks for details before payment, then lets the customer edit them", async () => {
-    const store = fillStore({ withCustomer: false });
-    renderCheckout();
-    expect(
-        screen.getByText("Save your details to unlock payment."),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText("First name")).toBeInTheDocument();
-    store.saveCustomerDetails(customer);
-    expect(await screen.findByText("Kari Nordmann")).toBeInTheDocument();
-    expect(
-        screen.queryByText("Save your details to unlock payment."),
-    ).not.toBeInTheDocument();
-    await fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-    expect(store.getCustomerDetails).toEqual({});
-    expect(await screen.findByLabelText("First name")).toBeInTheDocument();
-});
-test("mounts the Stripe card element", async () => {
-    fillStore();
-    renderCheckout();
-    await waitFor(() => expect(card.mount).toHaveBeenCalledTimes(1));
-    expect(create).toHaveBeenCalledWith("card", expect.any(Object));
-    expect(card.mount).toHaveBeenCalledWith(expect.any(HTMLElement));
-});
-test("places the order with ids and quantities only, then goes to success", async () => {
-    const store = fillStore();
-    const post = vi.spyOn(axios, "post").mockResolvedValue({ data: order });
-    renderCheckout();
-    await waitFor(() => expect(card.mount).toHaveBeenCalled());
-    await fireEvent.click(submitButton());
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/success"));
-    expect(createPaymentMethod).toHaveBeenCalledWith({
-        type: "card",
-        card,
-        billing_details: {
-            name: "Kari Nordmann",
-            email: customer.email,
-            address: {
-                line1: customer.address,
-                city: customer.city,
-                state: customer.state,
-                postal_code: customer.zipcode,
-            },
-        },
-    });
-    expect(post).toHaveBeenCalledWith("/api/purchase", {
-        ...customer,
-        cart: [{ id: laptop.id, quantity: 2 }],
-        payment_method_id: "pm_1",
-    });
-    expect(store.getOrderDetails).toEqual(order);
-    expect(store.getCartContent).toEqual([]);
-    expect(store.getCustomerDetails).toEqual({});
-});
-test("shows a processing state while the payment is in flight", async () => {
-    fillStore();
-    let resolve: (value: { data: Order }) => void = () => {};
-    vi.spyOn(axios, "post").mockReturnValue(
-        new Promise((done) => {
-            resolve = done;
-        }),
-    );
-    renderCheckout();
-    await waitFor(() => expect(card.mount).toHaveBeenCalled());
-    await fireEvent.click(submitButton());
-    const busy = await screen.findByRole("button", {
-        name: /processing payment/i,
-    });
-    expect(busy).toBeDisabled();
-    resolve({ data: order });
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/success"));
-});
-test("explains that the payment form is still loading when Stripe is unavailable", async () => {
-    vi.mocked(getStripe).mockResolvedValue(null);
-    fillStore();
-    renderCheckout();
-    await waitFor(() => expect(getStripe).toHaveBeenCalled());
-    await fireEvent.click(submitButton());
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-        "The payment form is still loading. Please try again.",
-    );
-    expect(create).not.toHaveBeenCalled();
-});
-test.each([
-    [
-        "a Stripe card error",
-        { error: { message: "Your card was declined." } },
-        "Your card was declined.",
-    ],
-    [
-        "a Stripe error without a message",
-        { error: {} },
-        "Check the card details and try again.",
-    ],
-    [
-        "a missing payment method",
-        { paymentMethod: {} },
-        "Check the card details and try again.",
-    ],
-])("shows %s and does not call the API", async (_case, result, message) => {
-    fillStore();
-    createPaymentMethod.mockResolvedValue(result);
-    const post = vi.spyOn(axios, "post");
-    renderCheckout();
-    await waitFor(() => expect(card.mount).toHaveBeenCalled());
-    await fireEvent.click(submitButton());
-    expect(await screen.findByRole("alert")).toHaveTextContent(message);
-    expect(post).not.toHaveBeenCalled();
-    expect(submitButton()).toBeEnabled();
-});
-test.each([
-    [
-        422,
-        { message: "The cart.0.id field is invalid." },
-        "Some order details were rejected. Check your details and cart, then try again.",
-    ],
-    [
-        402,
-        { message: "Your card has insufficient funds." },
-        "Your card has insufficient funds.",
-    ],
-    [500, {}, "The payment could not be completed. Please try again."],
-])(
-    "maps an API %i response to a user-safe message",
-    async (status, data, message) => {
-        const store = fillStore();
-        vi.spyOn(axios, "post").mockRejectedValue(axiosError(status, data));
-        renderCheckout();
-        await waitFor(() => expect(card.mount).toHaveBeenCalled());
-        await fireEvent.click(submitButton());
-        expect(await screen.findByRole("alert")).toHaveTextContent(message);
-        expect(push).not.toHaveBeenCalled();
-        expect(store.getCartQuantity).toBe(2);
-    },
-);
-test("shows the error message for network failures without a response", async () => {
-    fillStore();
-    vi.spyOn(axios, "post").mockRejectedValue(new AxiosError("Network Error"));
-    renderCheckout();
-    await waitFor(() => expect(card.mount).toHaveBeenCalled());
-    await fireEvent.click(submitButton());
-    expect(await screen.findByRole("alert")).toHaveTextContent("Network Error");
-});
-test("falls back to a generic message for non-Error failures", async () => {
-    fillStore();
-    createPaymentMethod.mockRejectedValue("boom");
-    renderCheckout();
-    await waitFor(() => expect(card.mount).toHaveBeenCalled());
-    await fireEvent.click(submitButton());
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-        "The payment could not be completed. Please try again.",
-    );
-});
-test("clears a previous error when retrying", async () => {
-    fillStore();
-    createPaymentMethod.mockResolvedValueOnce({
-        error: { message: "Declined." },
-    });
-    vi.spyOn(axios, "post").mockResolvedValue({ data: order });
-    renderCheckout();
-    await waitFor(() => expect(card.mount).toHaveBeenCalled());
-    await fireEvent.click(submitButton());
-    expect(await screen.findByRole("alert")).toHaveTextContent("Declined.");
-    await fireEvent.click(submitButton());
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/success"));
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-});
-````
-
-## File: tests/Vue/Composables/useApi.spec.ts
-````typescript
-import { ref } from "vue";
-import useSWRV from "swrv";
-import {
-    useAccountOrders,
-    useCategories,
-    useProduct,
-    useProducts,
-    type ProductQuery,
-} from "../../../resources/js/composables/useApi";
-import { swrvResponse } from "../helpers";
-vi.mock("swrv", () => ({ default: vi.fn() }));
-type Fetcher = (url: string) => Promise<unknown>;
-/** The key and fetcher handed to the most recent useSWRV call. */
-const lastCall = () => {
-    const call = vi.mocked(useSWRV).mock.lastCall;
-    if (!call) {
-        throw new Error("useSWRV was not called");
-    }
-    const [key, fetcher] = call;
-    const resolveKey = (): string | null => {
-        const value = typeof key === "function" ? key() : key;
-        return typeof value === "string" ? value : null;
-    };
-    if (typeof fetcher !== "function") {
-        throw new Error("useSWRV was called without a fetcher");
-    }
-    return { resolveKey, fetcher: fetcher as Fetcher };
-};
-beforeEach(() => {
-    vi.mocked(useSWRV<unknown, Error>).mockReturnValue(
-        swrvResponse<unknown>(undefined),
-    );
-});
-afterEach(() => {
-    vi.unstubAllGlobals();
-});
-describe("useProducts", () => {
-    test("fetches all products by default", () => {
-        useProducts();
-        expect(lastCall().resolveKey()).toBe("/api/products");
-    });
-    test("adds only the filters that have a value", () => {
-        useProducts({ q: "air", category: "" });
-        expect(lastCall().resolveKey()).toBe("/api/products?q=air");
-        useProducts(() => ({ q: "pro 14", category: "creator" }));
-        expect(lastCall().resolveKey()).toBe(
-            "/api/products?q=pro+14&category=creator",
-        );
-    });
-    test("follows a reactive query and skips the fetch for null", () => {
-        const params = ref<ProductQuery | null>(null);
-        useProducts(params);
-        const { resolveKey } = lastCall();
-        expect(resolveKey()).toBeNull();
-        params.value = { category: "gaming" };
-        expect(resolveKey()).toBe("/api/products?category=gaming");
-    });
-});
-describe("useProduct", () => {
-    test("encodes the slug and skips empty slugs", () => {
-        let slug: string | null | undefined = "kestrel pro/14";
-        useProduct(() => slug);
-        const { resolveKey } = lastCall();
-        expect(resolveKey()).toBe("/api/product/kestrel%20pro%2F14");
-        slug = "";
-        expect(resolveKey()).toBeNull();
-        slug = undefined;
-        expect(resolveKey()).toBeNull();
-    });
-});
-describe("fetcher", () => {
-    test("requests JSON and returns the parsed body", async () => {
-        const fetchMock = vi.fn(() =>
-            Promise.resolve(Response.json([{ id: 1, name: "Creator" }])),
-        );
-        vi.stubGlobal("fetch", fetchMock);
-        useCategories();
-        const { resolveKey, fetcher } = lastCall();
-        expect(resolveKey()).toBe("/api/categories");
-        await expect(fetcher("/api/categories")).resolves.toEqual([
-            { id: 1, name: "Creator" },
-        ]);
-        expect(fetchMock).toHaveBeenCalledWith("/api/categories", {
-            headers: { Accept: "application/json" },
-        });
-    });
-    test("throws with the status for a failed response", async () => {
-        vi.stubGlobal(
-            "fetch",
-            vi.fn(() =>
-                Promise.resolve(new Response("Not found", { status: 404 })),
-            ),
-        );
-        useProduct(() => "missing");
-        await expect(
-            lastCall().fetcher("/api/product/missing"),
-        ).rejects.toThrow("Request failed with status 404");
-    });
-});
-describe("useAccountOrders", () => {
-    test("waits for a signed-in customer", () => {
-        useAccountOrders(() => null);
-        expect(lastCall().resolveKey()).toBeNull();
-    });
-    test("defaults to the first page", () => {
-        useAccountOrders(() => 3);
-        expect(lastCall().resolveKey()).toBe(
-            "user:3|/api/account/orders?page=1",
-        );
-    });
-});
-````
-
 ## File: tests/Vue/Composables/useAuthForm.spec.ts
 ````typescript
 import {
@@ -15350,202 +16083,220 @@ test("a non-validation failure sets only the summary", async () => {
 });
 ````
 
-## File: tests/Vue/Footer/Footer.spec.ts
+## File: tests/Vue/Header/CartTag.spec.ts
 ````typescript
 import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/vue";
-import Footer from "../../../resources/js/components/Footer/Footer.vue";
-import { repositoryUrl } from "../../../resources/js/data/navigation";
+import { createPinia, setActivePinia } from "pinia";
+import { nextTick } from "vue";
+import CartTag from "../../../resources/js/components/Header/CartTag.vue";
+import { useCart } from "../../../resources/js/store/useCart";
+import { formatPrice } from "../../../resources/js/utils/functions";
+import type { CartProduct } from "../../../resources/js/types/cart";
 import { RouterLink } from "../helpers";
-test("labels the store as a demo and links the source and shows the year", () => {
-    render(Footer, {
+const laptop: CartProduct = {
+    id: 1,
+    name: "Kestrel Pro 14",
+    slug: "kestrel-pro-14",
+    price: 10000,
+    imageUrl: "/images/products/kestrel-pro-14.jpg",
+};
+beforeEach(() => setActivePinia(createPinia()));
+const renderTag = () =>
+    render(CartTag, {
         global: { components: { RouterLink } },
     });
-    expect(screen.getByText(/A demo store\./)).toBeInTheDocument();
-    expect(
-        screen.getByRole("link", { name: /source on github/i }),
-    ).toHaveAttribute("href", repositoryUrl);
-    expect(
-        screen.queryByRole("link", { name: /credits/i }),
-    ).not.toBeInTheDocument();
-    expect(
-        screen.getByText(`© ${new Date().getFullYear()}`),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Hyllekant")).toBeInTheDocument();
+const link = () => screen.getByRole("link");
+const live = (container: Element) =>
+    container.querySelector("[aria-live='polite']");
+test("labels an empty cart and announces nothing", () => {
+    const { container } = renderTag();
+    expect(link()).toHaveAttribute(
+        "aria-label",
+        `Cart: 0 items, ${formatPrice(0)}`,
+    );
+    expect(live(container)).toHaveTextContent("");
+});
+test("uses the singular, and announces additions and removals", async () => {
+    const store = useCart();
+    const { container } = renderTag();
+    store.addToCart({ item: laptop });
+    await nextTick();
+    const one = `Cart: 1 item, ${formatPrice(10000)}`;
+    expect(link()).toHaveAttribute("aria-label", one);
+    // Compare raw text: toHaveTextContent collapses the narrow no-break space
+    // that nb-NO uses as a thousands separator, but not in the expected value.
+    expect(live(container)?.textContent).toBe(`Added to cart. ${one}`);
+    expect(screen.getByText("1")).toBeInTheDocument();
+    store.addToCart({ item: laptop });
+    await nextTick();
+    expect(link()).toHaveAttribute(
+        "aria-label",
+        `Cart: 2 items, ${formatPrice(20000)}`,
+    );
+    store.setQuantity({ item: laptop, quantity: 1 });
+    await nextTick();
+    expect(live(container)?.textContent).toBe(one);
 });
 ````
 
-## File: tests/Vue/Header/Search.spec.ts
+## File: tests/Vue/Header/MobileMenu.spec.ts
 ````typescript
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/vue";
-import useSWRV from "swrv";
-import Search from "../../../resources/js/components/Header/Search.vue";
-import type { Product } from "../../../resources/js/types/api";
-import { swrvResponse } from "../helpers";
-import { makeRouter } from "./testRouter";
-vi.mock("swrv", () => ({ default: vi.fn() }));
-const product = (id: number, name: string, slug: string): Product => ({
-    id,
-    name,
-    slug,
-    price: 19990,
-    imageUrl: `/images/products/${slug}.jpg`,
-    description: "",
-    specs: {},
-    categories: [{ id: 1, name: "Everyday", slug: "everyday" }],
+import { fireEvent, render, screen, waitFor } from "@testing-library/vue";
+import { nextTick } from "vue";
+import { createPinia, setActivePinia } from "pinia";
+import MobileMenu from "../../../resources/js/components/Header/MobileMenu.vue";
+import { makeRouter, stubBrowserApis } from "./testRouter";
+let browser: ReturnType<typeof stubBrowserApis>;
+beforeEach(() => {
+    setActivePinia(createPinia());
+    browser = stubBrowserApis();
 });
-const products = [
-    product(1, "Kestrel Pro 14", "kestrel-pro-14"),
-    product(2, "Kestrel Air 13", "kestrel-air-13"),
-];
-const mockResults = (data: Product[] | undefined) =>
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(swrvResponse(data));
-const renderSearch = async () => {
+afterEach(() => vi.unstubAllGlobals());
+const renderMenu = async () => {
     const router = makeRouter();
     await router.push("/");
     await router.isReady();
-    const push = vi.spyOn(router, "push");
-    const view = render(Search, { global: { plugins: [router] } });
-    const input = screen.getByRole("combobox", { name: "Search laptops" });
-    return { push, input, ...view };
+    const view = render(MobileMenu, {
+        global: { plugins: [router], stubs: { transition: false } },
+    });
+    return { router, ...view };
 };
-const search = async (input: HTMLElement, term: string) => {
-    await fireEvent.focus(input);
-    await fireEvent.update(input, term);
-    await vi.advanceTimersByTimeAsync(200);
+const openMenu = async () => {
+    await fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
+    return screen.getByRole("dialog", { name: "Menu", hidden: true });
 };
-beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
-test("shows debounced results with category and price, and the slash hint only when empty", async () => {
-    mockResults(products);
-    const { input, container } = await renderSearch();
-    expect(container.querySelector("kbd")).toBeInTheDocument();
-    expect(input).toHaveAttribute("aria-expanded", "false");
-    await fireEvent.focus(input);
-    await fireEvent.update(input, "  kestrel ");
-    expect(container.querySelector("kbd")).toBeNull();
-    // Still inside the debounce window.
-    expect(screen.queryAllByRole("option")).toHaveLength(0);
-    await vi.advanceTimersByTimeAsync(200);
-    expect(input).toHaveAttribute("aria-expanded", "true");
-    const options = screen.getAllByRole("option");
-    expect(options).toHaveLength(2);
-    expect(options[0]).toHaveTextContent("Kestrel Pro 14");
-    expect(options[0]).toHaveTextContent("Everyday");
-});
-test("tells the user when nothing matches", async () => {
-    mockResults([]);
-    const { input } = await renderSearch();
-    await search(input, "zzz");
-    expect(screen.getByText("No laptops match “zzz”.")).toBeVisible();
-});
-test("stays closed while results are loading", async () => {
-    mockResults(undefined);
-    const { input } = await renderSearch();
-    await search(input, "kes");
-    expect(input).toHaveAttribute("aria-expanded", "false");
-});
-test("arrow keys wrap through results and Enter opens the active product", async () => {
-    mockResults(products);
-    const { input, push } = await renderSearch();
-    await search(input, "kes");
-    await fireEvent.keyDown(input, { key: "Enter" });
-    expect(push).not.toHaveBeenCalled();
-    await fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(input).toHaveAttribute("aria-activedescendant", "search-option-0");
-    await fireEvent.keyDown(input, { key: "ArrowDown" });
-    await fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(input).toHaveAttribute("aria-activedescendant", "search-option-0");
-    await fireEvent.keyDown(input, { key: "ArrowUp" });
-    expect(input).toHaveAttribute("aria-activedescendant", "search-option-1");
-    expect(screen.getAllByRole("option")[1]).toHaveAttribute(
-        "aria-selected",
-        "true",
+test("opens as a modal dialog, locks scrolling and focuses the first link", async () => {
+    await renderMenu();
+    const toggle = screen.getByRole("button", { name: "Open menu" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const dialog = await openMenu();
+    await waitFor(() =>
+        expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled(),
     );
-    await fireEvent.keyDown(input, { key: "Enter" });
-    expect(push).toHaveBeenCalledWith({
-        name: "single.product",
-        params: { slug: "kestrel-air-13" },
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    await waitFor(() =>
+        expect(screen.getByRole("link", { name: /home/i })).toHaveFocus(),
+    );
+    expect(dialog).toBeInTheDocument();
+});
+test("the toggle closes the menu and focus returns to it", async () => {
+    await renderMenu();
+    await openMenu();
+    const toggle = screen.getAllByRole("button", { name: "Close menu" })[0];
+    if (!toggle) throw new Error("toggle missing");
+    await fireEvent.click(toggle);
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+    expect(document.documentElement.style.overflow).toBe("");
+    await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Open menu" })).toHaveFocus(),
+    );
+});
+test("closes with Escape, the cancel event and the in-panel close button", async () => {
+    await renderMenu();
+    let dialog = await openMenu();
+    await fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+    dialog = await openMenu();
+    await fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+    dialog = await openMenu();
+    const buttons = screen.getAllByRole("button", {
+        name: "Close menu",
+        hidden: true,
     });
-    expect(input).toHaveValue("");
-    expect(input).toHaveAttribute("aria-expanded", "false");
+    const inPanel = buttons.find((button) => dialog.contains(button));
+    if (!inPanel) throw new Error("close button missing");
+    await fireEvent.click(inPanel);
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
 });
-test("arrow keys do nothing without results", async () => {
-    mockResults([]);
-    const { input } = await renderSearch();
-    await search(input, "zzz");
-    await fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(input).not.toHaveAttribute("aria-activedescendant");
+test("closes on a backdrop click but not on clicks inside the panel", async () => {
+    await renderMenu();
+    const dialog = await openMenu();
+    await fireEvent.click(screen.getByText("Hyllekant"));
+    expect(screen.getByRole("dialog", { hidden: true })).toBeInTheDocument();
+    await fireEvent.click(dialog);
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
 });
-test("hovering highlights and pressing an option opens it", async () => {
-    mockResults(products);
-    const { input, push } = await renderSearch();
-    await search(input, "kes");
-    const [first] = screen.getAllByRole("option");
-    if (!first) throw new Error("no option");
-    await fireEvent.mouseMove(first);
-    expect(input).toHaveAttribute("aria-activedescendant", "search-option-0");
-    await fireEvent.mouseDown(first);
-    expect(push).toHaveBeenCalledWith({
-        name: "single.product",
-        params: { slug: "kestrel-pro-14" },
-    });
+test("closes when a link is followed or the route changes", async () => {
+    const { router } = await renderMenu();
+    await openMenu();
+    await fireEvent.click(
+        screen.getByRole("link", { name: /all laptops/i, hidden: true }),
+    );
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+    await waitFor(() =>
+        expect(router.currentRoute.value.fullPath).toBe("/products"),
+    );
+    await openMenu();
+    await router.push("/categories");
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+    // A route change is not a user dismissal, so focus is not pulled back.
+    expect(screen.getByRole("button", { name: "Open menu" })).not.toHaveFocus();
 });
-test("Escape and pointer presses outside close the results", async () => {
-    mockResults(products);
-    const { input } = await renderSearch();
-    await search(input, "kes");
-    await fireEvent.keyDown(input, { key: "Escape" });
-    expect(input).toHaveAttribute("aria-expanded", "false");
-    await fireEvent.focus(input);
-    expect(input).toHaveAttribute("aria-expanded", "true");
-    await fireEvent.pointerDown(input);
-    expect(input).toHaveAttribute("aria-expanded", "true");
-    await fireEvent.pointerDown(document.body);
-    expect(input).toHaveAttribute("aria-expanded", "false");
-    await fireEvent.focus(input);
-    document.dispatchEvent(new Event("pointerdown"));
+test("closes when the viewport grows to desktop and cleans up on unmount", async () => {
+    const { unmount } = await renderMenu();
+    await openMenu();
+    browser.emitViewport(false);
     await Promise.resolve();
-    expect(input).toHaveAttribute("aria-expanded", "false");
-});
-test("the slash key focuses the search unless the user is typing or using a modifier", async () => {
-    mockResults(undefined);
-    const { input, unmount } = await renderSearch();
-    const other = document.createElement("textarea");
-    document.body.append(other);
-    await fireEvent.keyDown(document, { key: "/", ctrlKey: true });
-    await fireEvent.keyDown(document, { key: "/", metaKey: true });
-    await fireEvent.keyDown(document, { key: "a" });
-    expect(input).not.toHaveFocus();
-    other.focus();
-    await fireEvent.keyDown(document, { key: "/" });
-    expect(other).toHaveFocus();
-    other.blur();
-    await fireEvent.keyDown(document, { key: "/" });
-    expect(input).toHaveFocus();
-    other.remove();
+    expect(screen.getByRole("dialog", { hidden: true })).toBeInTheDocument();
+    browser.emitViewport(true);
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+    await openMenu();
     unmount();
+    expect(browser.mediaQuery.removeEventListener).toHaveBeenCalledWith(
+        "change",
+        expect.any(Function),
+    );
+    expect(document.documentElement.style.overflow).toBe("");
 });
-test("the slash key still works when nothing has focus", async () => {
-    mockResults(undefined);
-    const { input, unmount } = await renderSearch();
-    const activeElement = vi
-        .spyOn(document, "activeElement", "get")
-        .mockReturnValue(null);
-    await fireEvent.keyDown(document, { key: "/" });
-    activeElement.mockRestore();
-    expect(input).toHaveFocus();
-    unmount();
+test("unmounting while the menu is opening skips the modal and focus", async () => {
+    const { unmount } = await renderMenu();
+    // A plain click doesn't wait for Vue, so this unmount is queued before the
+    // open watcher resumes after its nextTick and the panel is already gone.
+    screen.getByRole("button", { name: "Open menu" }).click();
+    await nextTick(() => unmount());
+    await nextTick();
+    expect(HTMLDialogElement.prototype.showModal).not.toHaveBeenCalled();
+    expect(document.documentElement.style.overflow).toBe("");
 });
-test("only queries the API once there is a trimmed search term", async () => {
-    mockResults(undefined);
-    const { input } = await renderSearch();
-    const key = vi.mocked(useSWRV<Product[], Error>).mock.lastCall?.[0];
-    if (typeof key !== "function") throw new Error("expected a key getter");
-    expect(key()).toBeNull();
-    await search(input, " kestrel ");
-    expect(key()).toBe("/api/products?q=kestrel");
+test("offers sign-in, or the account once signed in", async () => {
+    const { router } = await renderMenu();
+    router.addRoute({ path: "/login", component: { template: "<div />" } });
+    router.addRoute({ path: "/account", component: { template: "<div />" } });
+    await openMenu();
+    expect(
+        screen.getByRole("link", { name: "Sign in", hidden: true }),
+    ).toHaveAttribute("href", "/login");
+    const { useAuth } = await import("../../../resources/js/store/useAuth");
+    useAuth().user = {
+        id: 1,
+        name: "Kari",
+        email: "k@example.com",
+        emailVerified: true,
+    };
+    await nextTick();
+    expect(
+        screen.getByRole("link", { name: "Your account", hidden: true }),
+    ).toHaveAttribute("href", "/account");
 });
 ````
 
@@ -15749,540 +16500,6 @@ test("arrow keys on an empty track do nothing", async () => {
 });
 ````
 
-## File: tests/Vue/Layout/Layout.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/vue";
-import { createPinia, setActivePinia } from "pinia";
-import useSWRV from "swrv";
-import { createMemoryHistory, createRouter } from "vue-router";
-import Layout from "../../../resources/js/layout/Layout.vue";
-import type { Product } from "../../../resources/js/types/api";
-import { swrvResponse } from "../helpers";
-import { stubBrowserApis } from "../Header/testRouter";
-vi.mock("swrv", () => ({ default: vi.fn() }));
-beforeEach(() => {
-    setActivePinia(createPinia());
-    stubBrowserApis();
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
-        swrvResponse<Product[]>(undefined),
-    );
-});
-afterEach(() => vi.unstubAllGlobals());
-test("wraps the routed page with header, demo notice and footer, and the skip link focuses main", async () => {
-    const router = createRouter({
-        history: createMemoryHistory(),
-        routes: [{ path: "/", component: { template: "<p>Page body</p>" } }],
-    });
-    await router.push("/");
-    await router.isReady();
-    render(Layout, { global: { plugins: [router] } });
-    expect(screen.getByRole("banner")).toBeInTheDocument();
-    expect(screen.getByRole("contentinfo")).toBeInTheDocument();
-    expect(
-        screen.getByText(/Demo store: fictional laptops/),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Page body")).toBeInTheDocument();
-    const main = screen.getByRole("main");
-    expect(main).not.toHaveFocus();
-    await fireEvent.click(
-        screen.getByRole("link", { name: "Skip to content" }),
-    );
-    expect(main).toHaveFocus();
-});
-test("checks the session once on load, and settles even if that fails", async () => {
-    const router = createRouter({
-        history: createMemoryHistory(),
-        routes: [{ path: "/", component: { template: "<p />" } }],
-    });
-    await router.push("/");
-    const { useAuth } = await import("../../../resources/js/store/useAuth");
-    const auth = useAuth();
-    const ensure = vi
-        .spyOn(auth, "ensureLoaded")
-        .mockRejectedValue(new Error("offline"));
-    render(Layout, { global: { plugins: [router] } });
-    expect(ensure).toHaveBeenCalledTimes(1);
-    await vi.waitFor(() => expect(auth.ready).toBe(true));
-});
-````
-
-## File: tests/Vue/Pages/Checkout.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/vue";
-import { createPinia, setActivePinia } from "pinia";
-import Checkout from "../../../resources/js/pages/Checkout.vue";
-import { RouterLink } from "../helpers";
-vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock("@stripe/stripe-js", () => ({ loadStripe: vi.fn() }));
-beforeEach(() => setActivePinia(createPinia()));
-test("renders the checkout page title and the order flow", () => {
-    render(Checkout, {
-        global: { components: { RouterLink } },
-    });
-    expect(
-        screen.getByRole("heading", { level: 1, name: "Checkout" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Guest checkout in two steps/)).toBeInTheDocument();
-    expect(
-        screen.getByRole("heading", { name: "Cart is currently empty" }),
-    ).toBeInTheDocument();
-    expect(document.title).toBe("Checkout · Hyllekant");
-});
-````
-
-## File: tests/Vue/Pages/Index.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { render, screen, within } from "@testing-library/vue";
-import { createPinia } from "pinia";
-import useSWRV from "swrv";
-import Index from "../../../resources/js/pages/Index.vue";
-import type { Category, Product } from "../../../resources/js/types/api";
-import { categories, makeRouter, products } from "../Products/fixtures";
-import { swrvResponse } from "../helpers";
-vi.mock("swrv", () => ({ default: vi.fn() }));
-const renderIndex = async (
-    productResponse: ReturnType<typeof swrvResponse<Product[]>>,
-    cats: Category[] | null = categories,
-) => {
-    // Index asks for products first, then categories.
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValueOnce(productResponse);
-    vi.mocked(useSWRV<Category[], Error>).mockReturnValueOnce(
-        swrvResponse(cats ?? undefined),
-    );
-    const router = makeRouter();
-    await router.push("/");
-    await router.isReady();
-    return render(Index, { global: { plugins: [router, createPinia()] } });
-};
-const carousel = () => {
-    const list = document.getElementById("hero-carousel");
-    if (!list) throw new Error("hero carousel not rendered");
-    return list;
-};
-test("features the flagship first, then the rest of the carousel", async () => {
-    const reordered = [products[1]!, products[0]!, products[2]!];
-    await renderIndex(swrvResponse(reordered));
-    const names = within(carousel())
-        .getAllByRole("heading", { level: 2 })
-        .map((heading) => heading.textContent?.trim());
-    expect(names).toEqual([
-        "Aurora Air 13",
-        "Pebble Chromebook 14",
-        "Kestrel Pro 14",
-    ]);
-    expect(document.title).toBe("Hyllekant · Laptop demo store");
-});
-test("features the first product when the flagship is missing", async () => {
-    await renderIndex(swrvResponse(products.slice(1)));
-    const first = within(carousel()).getAllByRole("heading", { level: 2 })[0];
-    expect(first).toHaveTextContent("Pebble Chromebook 14");
-});
-test("links each aisle with a singular or plural laptop count", async () => {
-    await renderIndex(swrvResponse(products));
-    expect(
-        screen.getByRole("heading", { level: 2, name: "Shop by aisle" }),
-    ).toBeInTheDocument();
-    const aisles = screen
-        .getAllByRole("link")
-        .filter((link) =>
-            link.getAttribute("href")?.startsWith("/products?category="),
-        );
-    expect(aisles[0]).toHaveAttribute("href", "/products?category=ultrabooks");
-    expect(aisles[0]).toHaveTextContent(/Ultrabooks\s*1 laptop$/);
-    expect(aisles[1]).toHaveTextContent(/Everyday\s*3 laptops$/);
-});
-test("compares the range sorted by price", async () => {
-    await renderIndex(swrvResponse(products));
-    const table = screen.getByRole("table");
-    const models = within(table)
-        .getAllByRole("rowheader")
-        .map((cell) => cell.textContent?.trim());
-    expect(models).toEqual([
-        "Pebble Chromebook 14",
-        "Aurora Air 13",
-        "Kestrel Pro 14",
-    ]);
-});
-test("links every slide to its product page", async () => {
-    await renderIndex(swrvResponse(products));
-    const hrefs = within(carousel())
-        .getAllByRole("link")
-        .map((link) => link.getAttribute("href"));
-    expect(hrefs).toEqual([
-        "/product/aurora-air-13",
-        "/product/pebble-chromebook-14",
-        "/product/kestrel-pro-14",
-    ]);
-});
-test("shows a loading state and hides data sections while products load", async () => {
-    await renderIndex(swrvResponse<Product[]>(undefined), null);
-    expect(document.getElementById("hero-carousel")).toBeNull();
-    expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.queryByText("Shop by aisle")).toBeNull();
-    expect(
-        screen.getByRole("heading", { name: "How this demo works" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Next laptop" })).toBeNull();
-});
-test("shows an error when products fail to load", async () => {
-    await renderIndex(swrvResponse<Product[]>(undefined, new Error("boom")));
-    expect(screen.getByRole("alert")).toHaveTextContent(
-        "Error loading products",
-    );
-});
-test("renders no carousel or range table for no products", async () => {
-    await renderIndex(swrvResponse<Product[]>([]));
-    expect(document.getElementById("hero-carousel")).toBeNull();
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.queryByRole("table")).toBeNull();
-});
-````
-
-## File: tests/Vue/Pages/NotFound.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/vue";
-import NotFound from "../../../resources/js/pages/NotFound.vue";
-import { RouterLink } from "../helpers";
-test("explains the page is missing and links back to the shop", () => {
-    render(NotFound, {
-        global: { components: { RouterLink } },
-    });
-    expect(
-        screen.getByRole("heading", {
-            level: 1,
-            name: "This aisle doesn't exist",
-        }),
-    ).toBeInTheDocument();
-    expect(
-        screen.getByRole("link", { name: "Back to the shop" }),
-    ).toBeInTheDocument();
-    expect(document.title).toBe("Not found · Hyllekant");
-});
-````
-
-## File: tests/Vue/Pages/Products.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/vue";
-import { createPinia } from "pinia";
-import useSWRV from "swrv";
-import ProductsPage from "../../../resources/js/pages/Products.vue";
-import type { Category, Product } from "../../../resources/js/types/api";
-import { categories, products } from "../Products/fixtures";
-import { RouterLink, swrvResponse } from "../helpers";
-const router = vi.hoisted(() => ({
-    query: {} as Record<string, string>,
-    replace: vi.fn(),
-}));
-vi.mock("swrv", () => ({ default: vi.fn() }));
-vi.mock("vue-router", () => ({
-    useRoute: () => ({ query: router.query }),
-    useRouter: () => ({ replace: router.replace }),
-}));
-beforeEach(() => {
-    router.query = {};
-    router.replace.mockReset();
-});
-const renderPage = (cats: Category[] | null = categories) => {
-    vi.mocked(useSWRV<Category[], Error>).mockReturnValueOnce(
-        swrvResponse(cats ?? undefined),
-    );
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
-        swrvResponse(products),
-    );
-    return render(ProductsPage, {
-        global: {
-            plugins: [createPinia()],
-            components: { RouterLink },
-        },
-    });
-};
-const headings = () =>
-    screen
-        .getAllByRole("heading", { level: 2 })
-        .map((heading) => heading.textContent?.trim());
-test("shows every laptop in featured order by default", () => {
-    renderPage();
-    expect(
-        screen.getByRole("heading", { level: 1, name: "All laptops" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Every model on one shelf/)).toBeInTheDocument();
-    expect(screen.getByRole("combobox")).toHaveValue("featured");
-    expect(screen.getByRole("link", { name: "All" })).toBeInTheDocument();
-    expect(headings()).toEqual([
-        "Aurora Air 13",
-        "Pebble Chromebook 14",
-        "Kestrel Pro 14",
-    ]);
-});
-test("titles the page after the active aisle and applies the sort from the URL", () => {
-    router.query = { category: "everyday", sort: "price-asc" };
-    renderPage();
-    expect(
-        screen.getByRole("heading", { level: 1, name: "Everyday" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("3 laptops in this aisle.")).toBeInTheDocument();
-    expect(screen.getByRole("combobox")).toHaveValue("price-asc");
-    expect(headings()[0]).toBe("Pebble Chromebook 14");
-    const key = vi.mocked(useSWRV).mock.lastCall?.[0];
-    expect(typeof key === "function" ? key() : key).toBe(
-        "/api/products?category=everyday",
-    );
-});
-test("falls back to the generic title before aisles load", () => {
-    router.query = { category: "everyday" };
-    renderPage(null);
-    expect(
-        screen.getByRole("heading", { level: 1, name: "All laptops" }),
-    ).toBeInTheDocument();
-});
-test("changing the sort updates the URL and keeps other params", async () => {
-    router.query = { category: "everyday" };
-    renderPage();
-    await fireEvent.update(screen.getByRole("combobox"), "price-desc");
-    expect(router.replace).toHaveBeenLastCalledWith({
-        query: { category: "everyday", sort: "price-desc" },
-    });
-});
-test("choosing featured removes the sort param", async () => {
-    router.query = { sort: "name" };
-    renderPage();
-    await fireEvent.update(screen.getByRole("combobox"), "featured");
-    expect(router.replace).toHaveBeenLastCalledWith({
-        query: { sort: undefined },
-    });
-});
-````
-
-## File: tests/Vue/Pages/Success.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/vue";
-import { createPinia, setActivePinia } from "pinia";
-import Success from "../../../resources/js/pages/Success.vue";
-import { useCart } from "../../../resources/js/store/useCart";
-import { formatPrice } from "../../../resources/js/utils/functions";
-import type { Order } from "../../../resources/js/types/api";
-import { RouterLink } from "../helpers";
-const leave = vi.hoisted(() => ({
-    guard: undefined as undefined | (() => unknown),
-}));
-vi.mock("vue-router", () => ({
-    onBeforeRouteLeave: (guard: () => unknown) => {
-        leave.guard = guard;
-    },
-}));
-const order: Order = {
-    id: 42,
-    transaction_id: "pi_test_123",
-    total: 3498000,
-    products: [
-        {
-            id: 1,
-            name: "Aurora Air 13",
-            slug: "aurora-air-13",
-            imageUrl: "/a.jpg",
-            quantity: 2,
-            unit_price: 12990,
-        },
-        {
-            id: 2,
-            name: "Pebble Chromebook 14",
-            slug: "pebble-chromebook-14",
-            imageUrl: "/p.jpg",
-            quantity: 1,
-            unit_price: 9000,
-        },
-    ],
-};
-const nbsp = (text: string) => text.replace(/\s/g, " ");
-beforeEach(() => {
-    setActivePinia(createPinia());
-    leave.guard = undefined;
-});
-const renderSuccess = () =>
-    render(Success, {
-        global: { components: { RouterLink } },
-    });
-test("confirms the last order with its lines, total and reference", () => {
-    useCart().saveOrder(order);
-    renderSuccess();
-    expect(
-        screen.getByRole("heading", { level: 1, name: "Order #42 confirmed" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("2 × Aurora Air 13")).toBeInTheDocument();
-    expect(screen.getByText(nbsp(formatPrice(12990 * 2)))).toBeInTheDocument();
-    expect(screen.getByText(nbsp(formatPrice(34980)))).toBeInTheDocument();
-    expect(screen.getByText(/pi_test_123/)).toBeInTheDocument();
-    expect(document.title).toBe("Order confirmed · Hyllekant");
-});
-test("shows a zero total when the order has no total", () => {
-    useCart().order = { id: 7, transaction_id: "pi_x" };
-    renderSuccess();
-    expect(screen.getByText(nbsp(formatPrice(0)))).toBeInTheDocument();
-    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
-});
-test("shows an empty state without a recent order", () => {
-    renderSuccess();
-    expect(
-        screen.getByRole("heading", { level: 1, name: "No recent order" }),
-    ).toBeInTheDocument();
-    expect(
-        screen.getByRole("link", { name: "Browse laptops" }),
-    ).toBeInTheDocument();
-});
-test("forgets the order when the user leaves the page", () => {
-    const store = useCart();
-    store.saveOrder(order);
-    const clearOrder = vi.spyOn(store, "clearOrder");
-    renderSuccess();
-    expect(clearOrder).not.toHaveBeenCalled();
-    leave.guard?.();
-    expect(clearOrder).toHaveBeenCalledTimes(1);
-});
-````
-
-## File: tests/Vue/Products/ProductImage.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/vue";
-import ProductImage from "../../../resources/js/components/Products/ProductImage.vue";
-const fallback = /product-image\.jpg$/;
-test("lazy-loads the given image", () => {
-    render(ProductImage, { props: { src: "/a.jpg", alt: "Aurora" } });
-    const img = screen.getByRole("img", { name: "Aurora" });
-    expect(img).toHaveAttribute("src", "/a.jpg");
-    expect(img).toHaveAttribute("loading", "lazy");
-    expect(img).not.toHaveAttribute("fetchpriority");
-});
-test("covers its box by default and can contain the whole photo", async () => {
-    const { rerender } = render(ProductImage, {
-        props: { src: "/a.jpg", alt: "A" },
-    });
-    expect(screen.getByRole("img")).toHaveClass("object-cover");
-    await rerender({ src: "/a.jpg", alt: "A", fit: "contain" });
-    expect(screen.getByRole("img")).toHaveClass("object-contain");
-    expect(screen.getByRole("img")).not.toHaveClass("object-cover");
-});
-test("loads eagerly with high priority when eager", () => {
-    render(ProductImage, { props: { src: "/a.jpg", alt: "A", eager: true } });
-    const img = screen.getByRole("img");
-    expect(img).toHaveAttribute("loading", "eager");
-    expect(img).toHaveAttribute("fetchpriority", "high");
-});
-test("uses the fallback image when no src is given", () => {
-    const { container } = render(ProductImage, { props: { src: null } });
-    expect(container.querySelector("img")?.getAttribute("src")).toMatch(
-        fallback,
-    );
-});
-test("swaps to the fallback once when the image fails to load", async () => {
-    render(ProductImage, { props: { src: "/broken.jpg", alt: "A" } });
-    const img = screen.getByRole("img");
-    await fireEvent.error(img);
-    expect(img.getAttribute("src")).toMatch(fallback);
-    await fireEvent.error(img);
-    expect(img.getAttribute("src")).toMatch(fallback);
-});
-test("follows src changes, falling back on an empty src", async () => {
-    const { rerender } = render(ProductImage, {
-        props: { src: "/a.jpg", alt: "A" },
-    });
-    await rerender({ src: "/b.jpg", alt: "A" });
-    expect(screen.getByRole("img")).toHaveAttribute("src", "/b.jpg");
-    await rerender({ src: "", alt: "A" });
-    expect(screen.getByRole("img").getAttribute("src")).toMatch(fallback);
-});
-````
-
-## File: tests/Vue/Router/routes.spec.ts
-````typescript
-import { createMemoryHistory, createRouter } from "vue-router";
-import router from "../../../resources/js/router";
-import routes from "../../../resources/js/router/routes";
-const memoryRouter = () =>
-    createRouter({ history: createMemoryHistory(), routes });
-test.each([
-    ["/", "/"],
-    ["/products", "/products"],
-    ["/product/kestrel-pro-14", "/product/:slug"],
-    ["/checkout", "/checkout"],
-    ["/categories", "/categories"],
-    ["/success", "/success"],
-    ["/login", "/login"],
-    ["/register", "/register"],
-    ["/forgot-password", "/forgot-password"],
-    ["/reset-password/abc123", "/reset-password/:token"],
-    ["/account", "/account"],
-    ["/no/such/page", "/:pathMatch(.*)*"],
-])("%s resolves to the %s route", (path, pattern) => {
-    const resolved = memoryRouter().resolve(path);
-    expect(resolved.matched.at(-1)?.path).toBe(pattern);
-});
-test("product links resolve by name", () => {
-    expect(
-        memoryRouter().resolve({
-            name: "single.product",
-            params: { slug: "aurora-air-13" },
-        }).fullPath,
-    ).toBe("/product/aurora-air-13");
-});
-test("every route loads its page component on navigation", async () => {
-    const router = memoryRouter();
-    for (const path of [
-        "/",
-        "/products",
-        "/product/aurora-air-13",
-        "/checkout",
-        "/categories",
-        "/success",
-        "/login",
-        "/register",
-        "/forgot-password",
-        "/reset-password/abc123",
-        "/account",
-        "/missing",
-    ]) {
-        await router.push(path);
-        const component =
-            router.currentRoute.value.matched.at(-1)?.components?.default;
-        expect(typeof component).toBe("object");
-    }
-});
-test("the app router uses hash history and scrolls sensibly", async () => {
-    expect(router.options.history.base).toContain("#");
-    const scroll = router.options.scrollBehavior;
-    if (!scroll) {
-        throw new Error("scrollBehavior is not configured");
-    }
-    const memory = memoryRouter();
-    await memory.push("/products");
-    const location = memory.currentRoute.value;
-    expect(scroll(location, location, null)).toEqual({ top: 0 });
-    expect(scroll(location, location, { left: 0, top: 240 })).toEqual({
-        left: 0,
-        top: 240,
-    });
-});
-test("account pages are for customers, sign-in pages for visitors", () => {
-    const router = memoryRouter();
-    expect(router.resolve("/account").meta).toEqual({ auth: true });
-    for (const path of [
-        "/login",
-        "/register",
-        "/forgot-password",
-        "/reset-password/x",
-    ]) {
-        expect(router.resolve(path).meta).toEqual({ guest: true });
-    }
-    expect(router.resolve("/checkout").meta).toEqual({});
-});
-````
-
 ## File: tests/Vue/Store/auth.spec.ts
 ````typescript
 import axios from "axios";
@@ -16397,6 +16614,28 @@ test("resendVerification posts to Fortify", async () => {
     await useAuth().resendVerification();
     expect(post).toHaveBeenCalledWith("/auth/email/verification-notification");
 });
+````
+
+## File: .gitignore
+````
+/node_modules
+/public/hot
+/public/storage
+/storage/*.key
+/vendor
+.phpunit.result.cache
+Homestead.json
+Homestead.yaml
+npm-debug.log
+yarn-error.log
+/.idea
+/.vscode
+.env
+.env.testing
+/public/build
+/.phpunit.cache
+*.tsbuildinfo
+/coverage
 ````
 
 ## File: DESIGN.md
@@ -17780,245 +18019,6 @@ test("a failed load can be retried", async () => {
     await fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(response.mutate).toHaveBeenCalled();
 });
-````
-
-## File: tests/Vue/Header/CartTag.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/vue";
-import { createPinia, setActivePinia } from "pinia";
-import { nextTick } from "vue";
-import CartTag from "../../../resources/js/components/Header/CartTag.vue";
-import { useCart } from "../../../resources/js/store/useCart";
-import { formatPrice } from "../../../resources/js/utils/functions";
-import type { CartProduct } from "../../../resources/js/types/cart";
-import { RouterLink } from "../helpers";
-const laptop: CartProduct = {
-    id: 1,
-    name: "Kestrel Pro 14",
-    slug: "kestrel-pro-14",
-    price: 10000,
-    imageUrl: "/images/products/kestrel-pro-14.jpg",
-};
-beforeEach(() => setActivePinia(createPinia()));
-const renderTag = () =>
-    render(CartTag, {
-        global: { components: { RouterLink } },
-    });
-const link = () => screen.getByRole("link");
-const live = (container: Element) =>
-    container.querySelector("[aria-live='polite']");
-test("labels an empty cart and announces nothing", () => {
-    const { container } = renderTag();
-    expect(link()).toHaveAttribute(
-        "aria-label",
-        `Cart: 0 items, ${formatPrice(0)}`,
-    );
-    expect(live(container)).toHaveTextContent("");
-});
-test("uses the singular, and announces additions and removals", async () => {
-    const store = useCart();
-    const { container } = renderTag();
-    store.addToCart({ item: laptop });
-    await nextTick();
-    const one = `Cart: 1 item, ${formatPrice(10000)}`;
-    expect(link()).toHaveAttribute("aria-label", one);
-    // Compare raw text: toHaveTextContent collapses the narrow no-break space
-    // that nb-NO uses as a thousands separator, but not in the expected value.
-    expect(live(container)?.textContent).toBe(`Added to cart. ${one}`);
-    expect(screen.getByText("1")).toBeInTheDocument();
-    store.addToCart({ item: laptop });
-    await nextTick();
-    expect(link()).toHaveAttribute(
-        "aria-label",
-        `Cart: 2 items, ${formatPrice(20000)}`,
-    );
-    store.setQuantity({ item: laptop, quantity: 1 });
-    await nextTick();
-    expect(live(container)?.textContent).toBe(one);
-});
-````
-
-## File: tests/Vue/Header/MobileMenu.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/vue";
-import { nextTick } from "vue";
-import { createPinia, setActivePinia } from "pinia";
-import MobileMenu from "../../../resources/js/components/Header/MobileMenu.vue";
-import { makeRouter, stubBrowserApis } from "./testRouter";
-let browser: ReturnType<typeof stubBrowserApis>;
-beforeEach(() => {
-    setActivePinia(createPinia());
-    browser = stubBrowserApis();
-});
-afterEach(() => vi.unstubAllGlobals());
-const renderMenu = async () => {
-    const router = makeRouter();
-    await router.push("/");
-    await router.isReady();
-    const view = render(MobileMenu, {
-        global: { plugins: [router], stubs: { transition: false } },
-    });
-    return { router, ...view };
-};
-const openMenu = async () => {
-    await fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
-    return screen.getByRole("dialog", { name: "Menu", hidden: true });
-};
-test("opens as a modal dialog, locks scrolling and focuses the first link", async () => {
-    await renderMenu();
-    const toggle = screen.getByRole("button", { name: "Open menu" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    const dialog = await openMenu();
-    await waitFor(() =>
-        expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled(),
-    );
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(document.documentElement.style.overflow).toBe("hidden");
-    await waitFor(() =>
-        expect(screen.getByRole("link", { name: /home/i })).toHaveFocus(),
-    );
-    expect(dialog).toBeInTheDocument();
-});
-test("the toggle closes the menu and focus returns to it", async () => {
-    await renderMenu();
-    await openMenu();
-    const toggle = screen.getAllByRole("button", { name: "Close menu" })[0];
-    if (!toggle) throw new Error("toggle missing");
-    await fireEvent.click(toggle);
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-    expect(document.documentElement.style.overflow).toBe("");
-    await waitFor(() =>
-        expect(screen.getByRole("button", { name: "Open menu" })).toHaveFocus(),
-    );
-});
-test("closes with Escape, the cancel event and the in-panel close button", async () => {
-    await renderMenu();
-    let dialog = await openMenu();
-    await fireEvent.keyDown(dialog, { key: "Escape" });
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-    dialog = await openMenu();
-    await fireEvent(dialog, new Event("cancel", { cancelable: true }));
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-    dialog = await openMenu();
-    const buttons = screen.getAllByRole("button", {
-        name: "Close menu",
-        hidden: true,
-    });
-    const inPanel = buttons.find((button) => dialog.contains(button));
-    if (!inPanel) throw new Error("close button missing");
-    await fireEvent.click(inPanel);
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-});
-test("closes on a backdrop click but not on clicks inside the panel", async () => {
-    await renderMenu();
-    const dialog = await openMenu();
-    await fireEvent.click(screen.getByText("Hyllekant"));
-    expect(screen.getByRole("dialog", { hidden: true })).toBeInTheDocument();
-    await fireEvent.click(dialog);
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-});
-test("closes when a link is followed or the route changes", async () => {
-    const { router } = await renderMenu();
-    await openMenu();
-    await fireEvent.click(
-        screen.getByRole("link", { name: /all laptops/i, hidden: true }),
-    );
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-    await waitFor(() =>
-        expect(router.currentRoute.value.fullPath).toBe("/products"),
-    );
-    await openMenu();
-    await router.push("/categories");
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-    // A route change is not a user dismissal, so focus is not pulled back.
-    expect(screen.getByRole("button", { name: "Open menu" })).not.toHaveFocus();
-});
-test("closes when the viewport grows to desktop and cleans up on unmount", async () => {
-    const { unmount } = await renderMenu();
-    await openMenu();
-    browser.emitViewport(false);
-    await Promise.resolve();
-    expect(screen.getByRole("dialog", { hidden: true })).toBeInTheDocument();
-    browser.emitViewport(true);
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-    await openMenu();
-    unmount();
-    expect(browser.mediaQuery.removeEventListener).toHaveBeenCalledWith(
-        "change",
-        expect.any(Function),
-    );
-    expect(document.documentElement.style.overflow).toBe("");
-});
-test("unmounting while the menu is opening skips the modal and focus", async () => {
-    const { unmount } = await renderMenu();
-    // A plain click doesn't wait for Vue, so this unmount is queued before the
-    // open watcher resumes after its nextTick and the panel is already gone.
-    screen.getByRole("button", { name: "Open menu" }).click();
-    await nextTick(() => unmount());
-    await nextTick();
-    expect(HTMLDialogElement.prototype.showModal).not.toHaveBeenCalled();
-    expect(document.documentElement.style.overflow).toBe("");
-});
-test("offers sign-in, or the account once signed in", async () => {
-    const { router } = await renderMenu();
-    router.addRoute({ path: "/login", component: { template: "<div />" } });
-    router.addRoute({ path: "/account", component: { template: "<div />" } });
-    await openMenu();
-    expect(
-        screen.getByRole("link", { name: "Sign in", hidden: true }),
-    ).toHaveAttribute("href", "/login");
-    const { useAuth } = await import("../../../resources/js/store/useAuth");
-    useAuth().user = {
-        id: 1,
-        name: "Kari",
-        email: "k@example.com",
-        emailVerified: true,
-    };
-    await nextTick();
-    expect(
-        screen.getByRole("link", { name: "Your account", hidden: true }),
-    ).toHaveAttribute("href", "/account");
-});
-````
-
-## File: .gitignore
-````
-/node_modules
-/public/hot
-/public/storage
-/storage/*.key
-/vendor
-.phpunit.result.cache
-Homestead.json
-Homestead.yaml
-npm-debug.log
-yarn-error.log
-/.idea
-/.vscode
-.env
-.env.testing
-/public/build
-/.phpunit.cache
-*.tsbuildinfo
-/coverage
 ````
 
 ## File: composer.json
