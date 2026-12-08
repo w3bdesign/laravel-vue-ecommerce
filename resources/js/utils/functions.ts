@@ -45,3 +45,9 @@ export const formatPriceParts = (amount: number | string): PriceParts => {
 };
 
 export default formatPrice;
+
+/** A calendar date in the shop's locale, e.g. "8. des. 2026". */
+export const formatDate = (iso: string): string =>
+    new Intl.DateTimeFormat(locale(), { dateStyle: "medium" }).format(
+        new Date(iso),
+    );

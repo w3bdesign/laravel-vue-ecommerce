@@ -18,7 +18,7 @@ Never use yellow or red for decoration. Nothing else gets a price field.
 
 - Ink scale: `ink` `#141516` (text), `ink-soft` `#4a4d50` (secondary), `ink-faint` `#6b6f73` (placeholders and meta; still passes AA on white and shelf), `rule` `#d5d8d3` (borders, the default border colour).
 - State: `ok` `#1d7a46` (completed step), `signal-deep` for error text.
-- Category lines (a strip on tags, a square in tables, a top bar on aisle cards; never text colour): ultrabooks `#2f7dd1`, creator `#8a4fd8`, gaming `#1f9d55`, business `#0f6f78`, everyday `#e8780c`. Mapped in `resources/js/data/categories.js` (`lineColor`).
+- Category lines (a strip on tags, a square in tables, a top bar on aisle cards; never text colour): ultrabooks `#2f7dd1`, creator `#8a4fd8`, gaming `#1f9d55`, business `#0f6f78`, everyday `#e8780c`. Mapped in `resources/js/data/categories.ts` (`lineColor`).
 - Light theme only: a shop shelf is lit. `theme-color` is the rail colour.
 
 ## Type
@@ -45,7 +45,13 @@ Numbers are tabular everywhere (set on `html`), so prices and specs line up in c
 - `Search`: an ARIA combobox and listbox; "/" focuses it.
 - `MobileMenu`: a teleported dialog with a focus trap. Escape or a route change closes it.
 - `CartSummary`, `OrderForm`, `OrderCheckout`: a numbered step card with an outline when active and a green check when done. The test-card aside uses a dashed border (a "ticket" voice reserved for demo information).
-- FormKit is styled in `app.css` (`@layer components`): 1px `ink-faint` borders, a 2px ink ring on focus, a signal border and message when invalid.
+- FormKit is styled in `app.css` (`@layer components`): 1px `ink-faint` borders, a 2px ink ring on focus, a signal border and message when invalid or when the server rejects the field. Checkboxes are native controls with `accent-color: ink` on a 44px label row.
+- Auth pages (`AuthPanel`): one narrow column (`max-w-md`). `BasePageTitle` with a one-line lead, then a single white tag card holding the form, then a centred cross-link line. A dashed "ticket" demo note sits below when the page needs one (throwaway passwords, where local emails go).
+  - Form rules: one column with the fewest fields (register asks for name, email and password, with no confirmation field). Real `autocomplete` tokens (`username`, `current-password`, `new-password`), validation on blur, and one red full-width primary submit whose label says what happens ("Signing in…" while busy).
+  - Server failures show once in a `FormAlert` (`role="alert"`, signal border, `bg-signal/5`). Field errors also sit under their field, and focus moves to the first such field. Login failures never name a field.
+  - `PasswordField`: a Show/Hide text button inside the input (`aria-label` "Show password" / "Hide password").
+- `AccountLink`: a ghost link on the rail beside `CartTag` (user icon, "Sign in" or "Account" from sm up). It stays `invisible` until the session check settles, so it never flashes the wrong state. `MobileMenu` carries the same entry as its last row.
+- Account page: `BasePageTitle` "Your account" with an outline Sign out action. Lg 4/12: an ink-outlined "Confirm your email" card while unverified, then a "Details" `dl`. Lg 8/12: "Orders", a list of tags (rule-separated header with "Order #n" and a date, lines linking to products, total in a yellow price field), pagination buttons, and loading, empty and error states. Success notices use `ok` (`border-ok bg-ok/5 text-ok`, `role="status"`).
 
 ## Motion
 

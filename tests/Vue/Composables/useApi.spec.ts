@@ -2,6 +2,7 @@ import { ref } from "vue";
 import useSWRV from "swrv";
 
 import {
+    useAccountOrders,
     useCategories,
     useProduct,
     useProducts,
@@ -116,5 +117,21 @@ describe("fetcher", () => {
         await expect(
             lastCall().fetcher("/api/product/missing"),
         ).rejects.toThrow("Request failed with status 404");
+    });
+});
+
+describe("useAccountOrders", () => {
+    test("waits for a signed-in customer", () => {
+        useAccountOrders(() => null);
+
+        expect(lastCall().resolveKey()).toBeNull();
+    });
+
+    test("defaults to the first page", () => {
+        useAccountOrders(() => 3);
+
+        expect(lastCall().resolveKey()).toBe(
+            "user:3|/api/account/orders?page=1",
+        );
     });
 });

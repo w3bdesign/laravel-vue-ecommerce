@@ -59,6 +59,21 @@
                                     <ArrowRight :size="20" aria-hidden="true" />
                                 </router-link>
                             </li>
+                            <li>
+                                <router-link
+                                    :to="auth.signedIn ? '/account' : '/login'"
+                                    class="flex min-h-14 items-center justify-between font-expanded text-lg font-bold no-underline"
+                                    active-class="text-price"
+                                    @click="close"
+                                >
+                                    {{
+                                        auth.signedIn
+                                            ? "Your account"
+                                            : "Sign in"
+                                    }}
+                                    <UserRound :size="20" aria-hidden="true" />
+                                </router-link>
+                            </li>
                         </ul>
                     </nav>
                 </div>
@@ -77,8 +92,11 @@ import {
     watch,
 } from "vue";
 import { useRoute } from "vue-router";
-import { ArrowRight, Menu, X } from "@lucide/vue";
+import { ArrowRight, Menu, UserRound, X } from "@lucide/vue";
 import { navLinks } from "../../data/navigation";
+import { useAuth } from "../../store/useAuth";
+
+const auth = useAuth();
 
 const open = ref(false);
 const toggle = useTemplateRef<HTMLButtonElement>("toggle");

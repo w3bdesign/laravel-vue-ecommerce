@@ -151,7 +151,31 @@
         color: var(--color-ink);
     }
 
-    .formkit-input:not([type="submit"]) {
+    /* Checkbox: native control in ink, label beside it, 44px target row. */
+    .formkit-outer[data-type="checkbox"] .formkit-wrapper {
+        display: flex;
+        min-height: 2.75rem;
+        cursor: pointer;
+        align-items: center;
+        gap: 0.625rem;
+    }
+
+    .formkit-outer[data-type="checkbox"] .formkit-label {
+        margin-bottom: 0;
+        font-weight: 500;
+    }
+
+    .formkit-outer[data-type="checkbox"] .formkit-decorator {
+        display: none;
+    }
+
+    .formkit-input[type="checkbox"] {
+        width: 1.25rem;
+        height: 1.25rem;
+        accent-color: var(--color-ink);
+    }
+
+    .formkit-input:not([type="submit"], [type="checkbox"]) {
         width: 100%;
         border: 1px solid var(--color-ink-faint);
         border-radius: var(--radius-tag);
@@ -164,17 +188,19 @@
             box-shadow 150ms ease;
     }
 
-    .formkit-input:not([type="submit"])::placeholder {
+    .formkit-input:not([type="submit"], [type="checkbox"])::placeholder {
         color: var(--color-ink-faint);
     }
 
-    .formkit-input:not([type="submit"]):focus {
+    .formkit-input:not([type="submit"], [type="checkbox"]):focus {
         outline: none;
         border-color: var(--color-ink);
         box-shadow: 0 0 0 2px var(--color-ink);
     }
 
-    [data-invalid] .formkit-input:not([type="submit"]) {
+    [data-invalid] .formkit-input:not([type="submit"], [type="checkbox"]),
+    [data-errors="true"]
+        .formkit-input:not([type="submit"], [type="checkbox"]) {
         border-color: var(--color-signal);
     }
 

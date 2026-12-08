@@ -19,6 +19,7 @@ class UserFactory extends Factory
         return [
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
+            'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
             'address' => fake()->streetAddress(),
@@ -27,5 +28,13 @@ class UserFactory extends Factory
             'state' => fake()->format('state'),
             'zipcode' => fake()->postcode(),
         ];
+    }
+
+    /**
+     * Like a guest-checkout customer or a fresh sign-up: address not yet confirmed.
+     */
+    public function unverified(): static
+    {
+        return $this->state(fn () => ['email_verified_at' => null]);
     }
 }

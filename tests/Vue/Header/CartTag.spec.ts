@@ -47,7 +47,9 @@ test("uses the singular, and announces additions and removals", async () => {
 
     const one = `Cart: 1 item, ${formatPrice(10000)}`;
     expect(link()).toHaveAttribute("aria-label", one);
-    expect(live(container)).toHaveTextContent(`Added to cart. ${one}`);
+    // Compare raw text: toHaveTextContent collapses the narrow no-break space
+    // that nb-NO uses as a thousands separator, but not in the expected value.
+    expect(live(container)?.textContent).toBe(`Added to cart. ${one}`);
     expect(screen.getByText("1")).toBeInTheDocument();
 
     store.addToCart({ item: laptop });

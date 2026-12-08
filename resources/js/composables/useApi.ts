@@ -1,7 +1,7 @@
 import { toValue, type MaybeRefOrGetter } from "vue";
 import useSWRV from "swrv";
 
-import type { Category, Product } from "../types/api";
+import type { AccountOrder, Category, Paginated, Product } from "../types/api";
 
 export interface ProductQuery {
     q?: string;
@@ -50,3 +50,21 @@ export const useProduct = (slug: () => string | null | undefined) =>
 
 export const useCategories = () =>
     useSWRV<Category[], Error>("/api/categories", fetcher);
+
+/**
+ * The signed-in customer's orders, newest first. The user id leads the cache
+ * key so one customer's cached orders can never be shown to the next person
+ * who signs in on the same tab; it is stripped before the request.
+ */
+export const useAccountOrders = (
+    userId: () => number | null | undefined,
+    page: () => number = () => 1,
+) =>
+    useSWRV<Paginated<AccountOrder>, Error>(
+        () => {
+            const id = userId();
+            return id ? `user:${id}|/api/account/orders?page=${page()}` : null;
+        },
+        (key: string) =>
+            fetcher<Paginated<AccountOrder>>(key.slice(key.indexOf("|") + 1)),
+    );

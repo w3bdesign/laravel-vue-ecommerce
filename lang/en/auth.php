@@ -13,8 +13,9 @@ return [
     |
     */
 
-    'failed' => 'These credentials do not match our records.',
+    'failed' => 'Email or password is incorrect.',
     'password' => 'The provided password is incorrect.',
-    'throttle' => 'Too many login attempts. Please try again in :seconds seconds.',
+    'throttle' => 'Too many sign-in attempts. Try again in :seconds seconds.',
+    'email_taken' => 'An account already exists for this email. Sign in, or reset your password if you checked out as a guest.',
 
 ];

@@ -46,4 +46,18 @@ class ApiTest extends TestCase
             ])
             ->assertJsonMissingValidationErrors(['amount']);
     }
+
+    public function test_api_routes_are_rate_limited_per_minute(): void
+    {
+        for ($i = 0; $i < 60; $i++) {
+            $this->getJson('/api/categories')->assertOk();
+        }
+
+        $this->getJson('/api/categories')->assertTooManyRequests();
+    }
+
+    public function test_health_endpoint_is_available(): void
+    {
+        $this->get('/up')->assertOk();
+    }
 }

@@ -22,6 +22,7 @@ class OrderResource extends JsonResource
             'id' => $this->id,
             'transaction_id' => $this->transaction_id,
             'total' => $this->total,
+            'created_at' => $this->created_at?->toIso8601String(),
             'products' => $this->whenLoaded('products', fn () => $this->products->map(fn ($product) => [
                 'id' => $product->id,
                 'name' => $product->name,

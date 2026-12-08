@@ -26,6 +26,7 @@
             </div>
 
             <div class="ml-auto flex items-center gap-2 md:ml-0">
+                <AccountLink />
                 <CartTag />
                 <div class="lg:hidden">
                     <MobileMenu />
@@ -36,6 +37,7 @@
 </template>
 
 <script setup lang="ts">
+import AccountLink from "./AccountLink.vue";
 import AppMark from "./AppMark.vue";
 import CartTag from "./CartTag.vue";
 import MobileMenu from "./MobileMenu.vue";

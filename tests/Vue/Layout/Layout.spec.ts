@@ -45,3 +45,21 @@ test("wraps the routed page with header, demo notice and footer, and the skip li
     );
     expect(main).toHaveFocus();
 });
+
+test("checks the session once on load, and settles even if that fails", async () => {
+    const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [{ path: "/", component: { template: "<p />" } }],
+    });
+    await router.push("/");
+    const { useAuth } = await import("../../../resources/js/store/useAuth");
+    const auth = useAuth();
+    const ensure = vi
+        .spyOn(auth, "ensureLoaded")
+        .mockRejectedValue(new Error("offline"));
+
+    render(Layout, { global: { plugins: [router] } });
+
+    expect(ensure).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(auth.ready).toBe(true));
+});

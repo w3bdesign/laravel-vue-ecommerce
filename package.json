@@ -16,6 +16,7 @@
     "dependencies": {
         "@fontsource-variable/archivo": "^5.3.0",
         "@formkit/addons": "2.10.0",
+        "@formkit/core": "2.10.0",
         "@formkit/themes": "2.10.0",
         "@formkit/vue": "2.10.0",
         "@lucide/vue": "^1.84.0",
