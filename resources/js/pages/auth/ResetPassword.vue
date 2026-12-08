@@ -4,14 +4,14 @@
 
         <FormAlert :message="error" />
 
-        <FormKit
+        <form-kit
             type="form"
             :actions="false"
             :incomplete-message="false"
             :value="{ email: initialEmail }"
             @submit="submit"
         >
-            <FormKit
+            <form-kit
                 type="email"
                 name="email"
                 label="Email"
@@ -39,7 +39,7 @@
                 />
                 {{ busy ? "Saving…" : "Save password and sign in" }}
             </BaseButton>
-        </FormKit>
+        </form-kit>
 
         <template #footer>
             Link expired?

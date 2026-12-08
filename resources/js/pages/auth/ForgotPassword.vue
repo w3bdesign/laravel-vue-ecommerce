@@ -30,13 +30,13 @@
         <template v-else>
             <FormAlert :message="error" />
 
-            <FormKit
+            <form-kit
                 type="form"
                 :actions="false"
                 :incomplete-message="false"
                 @submit="submit"
             >
-                <FormKit
+                <form-kit
                     type="email"
                     name="email"
                     label="Email"
@@ -57,7 +57,7 @@
                     />
                     {{ busy ? "Sending link…" : "Email me a reset link" }}
                 </BaseButton>
-            </FormKit>
+            </form-kit>
         </template>
 
         <template #footer>

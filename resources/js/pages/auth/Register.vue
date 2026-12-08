@@ -6,13 +6,13 @@
 
         <FormAlert :message="error" />
 
-        <FormKit
+        <form-kit
             type="form"
             :actions="false"
             :incomplete-message="false"
             @submit="submit"
         >
-            <FormKit
+            <form-kit
                 type="text"
                 name="name"
                 label="Name"
@@ -20,7 +20,7 @@
                 validation="required|length:1,255"
                 validation-visibility="blur"
             />
-            <FormKit
+            <form-kit
                 type="email"
                 name="email"
                 label="Email"
@@ -49,7 +49,7 @@
                 />
                 {{ busy ? "Creating account…" : "Create account" }}
             </BaseButton>
-        </FormKit>
+        </form-kit>
 
         <p class="mt-5 text-sm text-ink-soft">
             Checked out as a guest before? Your email already has an account.

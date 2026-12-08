@@ -1,5 +1,5 @@
 <template>
-    <FormKit
+    <form-kit
         type="form"
         :actions="false"
         :value="initialValues"
@@ -7,7 +7,7 @@
         @submit="store.saveCustomerDetails"
     >
         <div class="grid gap-x-4 sm:grid-cols-2">
-            <FormKit
+            <form-kit
                 v-for="field in fields"
                 :key="field.name"
                 type="text"
@@ -16,12 +16,12 @@
                 validation-visibility="blur"
             />
         </div>
-        <FormKit
+        <form-kit
             type="submit"
             label="Save details"
             :input-class="buttonClass('secondary', 'lg')"
         />
-    </FormKit>
+    </form-kit>
 </template>
 
 <script setup lang="ts">

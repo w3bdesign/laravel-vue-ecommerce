@@ -4,13 +4,13 @@
 
         <FormAlert :message="error" />
 
-        <FormKit
+        <form-kit
             type="form"
             :actions="false"
             :incomplete-message="false"
             @submit="submit"
         >
-            <FormKit
+            <form-kit
                 type="email"
                 name="email"
                 label="Email"
@@ -29,7 +29,7 @@
                     >Forgot your password?</RouterLink
                 >
             </p>
-            <FormKit
+            <form-kit
                 type="checkbox"
                 name="remember"
                 label="Keep me signed in on this device"
@@ -45,7 +45,7 @@
                 />
                 {{ busy ? "Signing in…" : "Sign in" }}
             </BaseButton>
-        </FormKit>
+        </form-kit>
 
         <template #footer>
             New to Hyllekant?

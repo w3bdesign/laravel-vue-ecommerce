@@ -1,5 +1,5 @@
 <template>
-    <FormKit
+    <form-kit
         type="password"
         :name="name"
         :label="label"
@@ -24,7 +24,7 @@
                 {{ visible ? "Hide" : "Show" }}
             </button>
         </template>
-    </FormKit>
+    </form-kit>
 </template>
 
 <script setup lang="ts">
