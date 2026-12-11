@@ -6497,6 +6497,129 @@ export default defineConfig({
 });
 ````
 
+## File: .github/workflows/coverage.yml
+````yaml
+name: Coverage
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  vitest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      # Fails the job if any metric drops below the 90% thresholds in vitest.config.ts.
+      - name: Run Vitest with coverage
+        run: npm test
+      # Upload even when thresholds fail, so Codecov shows the drop.
+      - name: Upload coverage to Codecov
+        if: ${{ !cancelled() }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage/lcov.info
+          fail_ci_if_error: true
+````
+
+## File: .github/workflows/repomix.yml
+````yaml
+name: Repository Documentation
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch: # allows manual triggering
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # fetch all history for better context
+      - name: Wait for other checks
+        run: |
+          echo "Waiting for 5 minutes to allow other checks to complete..."
+          sleep 300
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - name: Install Repomix
+        run: npm install -g repomix@1.19.0
+      - name: Generate Repository Documentation
+        run: |
+          echo "Creating DOCS directory..."
+          mkdir -p DOCS
+          echo "Running Repomix..."
+          if ! repomix --output DOCS/repository_context.txt --style markdown --remove-empty-lines --verbose; then
+            echo "Error: Repomix command failed" >&2
+            # Print directory contents for debugging
+            echo "DOCS directory contents:"
+            ls -la DOCS/
+            exit 1
+          fi
+          echo "Verifying output file..."
+          if [ ! -f "DOCS/repository_context.txt" ]; then
+            echo "Error: repository_context.txt was not created" >&2
+            # Print directory contents for debugging
+            echo "DOCS directory contents:"
+            ls -la DOCS/
+            exit 1
+          fi
+          if [ ! -s "DOCS/repository_context.txt" ]; then
+            echo "Error: repository_context.txt is empty" >&2
+            exit 1
+          fi
+          echo "Repository context file generated successfully"
+          echo "File size: $(stat --format=%s "DOCS/repository_context.txt") bytes"
+          echo "First few lines of the file:"
+          head -n 5 "DOCS/repository_context.txt"
+      # Update Documentation
+      - name: Commit and Push Changes
+        run: |
+          echo "Configuring git..."
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          echo "Checking for changes..."
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo "Changes detected, committing..."
+            # Stage only repository_context.txt to avoid unintended changes
+            if ! git add DOCS/repository_context.txt; then
+              echo "Error: Failed to stage repository_context.txt" >&2
+              exit 1
+            fi
+            if ! git commit -m "docs: update repository context via Repomix [skip ci]"; then
+              echo "Error: Failed to create commit" >&2
+              exit 1
+            fi
+            echo "Pushing to main branch..."
+            if ! git push; then
+              echo "Error: Failed to push changes" >&2
+              exit 1
+            fi
+            echo "Successfully updated repository context"
+          else
+            echo "No changes detected in repository_context.txt"
+          fi
+````
+
 ## File: app/Actions/Fortify/CreateNewUser.php
 ````php
 <?php
@@ -14216,43 +14339,6 @@ workflows:
       - vue-tests
 ````
 
-## File: .github/workflows/coverage.yml
-````yaml
-name: Coverage
-on:
-  push:
-    branches:
-      - main
-  pull_request:
-  workflow_dispatch:
-permissions:
-  contents: read
-jobs:
-  vitest:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "26"
-          cache: npm
-      - name: Install dependencies
-        run: npm ci
-      # Fails the job if any metric drops below the 90% thresholds in vitest.config.ts.
-      - name: Run Vitest with coverage
-        run: npm test
-      # Upload even when thresholds fail, so Codecov shows the drop.
-      - name: Upload coverage to Codecov
-        if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage/lcov.info
-          fail_ci_if_error: true
-````
-
 ## File: .github/workflows/phpmd.yml
 ````yaml
 name: PHPMD
@@ -14291,92 +14377,6 @@ jobs:
         run: composer install -n --prefer-dist --no-progress
       - name: PHPMD
         run: composer phpmd -- --format github --no-progress
-````
-
-## File: .github/workflows/repomix.yml
-````yaml
-name: Repository Documentation
-on:
-  push:
-    branches:
-      - main
-  workflow_dispatch: # allows manual triggering
-permissions:
-  contents: write
-  pull-requests: write
-jobs:
-  analyze:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0 # fetch all history for better context
-      - name: Wait for other checks
-        run: |
-          echo "Waiting for 5 minutes to allow other checks to complete..."
-          sleep 300
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "26"
-      - name: Install Repomix
-        run: npm install -g repomix@1.19.0
-      - name: Generate Repository Documentation
-        run: |
-          echo "Creating DOCS directory..."
-          mkdir -p DOCS
-          echo "Running Repomix..."
-          if ! repomix --output DOCS/repository_context.txt --style markdown --remove-empty-lines --verbose; then
-            echo "Error: Repomix command failed" >&2
-            # Print directory contents for debugging
-            echo "DOCS directory contents:"
-            ls -la DOCS/
-            exit 1
-          fi
-          echo "Verifying output file..."
-          if [ ! -f "DOCS/repository_context.txt" ]; then
-            echo "Error: repository_context.txt was not created" >&2
-            # Print directory contents for debugging
-            echo "DOCS directory contents:"
-            ls -la DOCS/
-            exit 1
-          fi
-          if [ ! -s "DOCS/repository_context.txt" ]; then
-            echo "Error: repository_context.txt is empty" >&2
-            exit 1
-          fi
-          echo "Repository context file generated successfully"
-          echo "File size: $(stat --format=%s "DOCS/repository_context.txt") bytes"
-          echo "First few lines of the file:"
-          head -n 5 "DOCS/repository_context.txt"
-      # Update Documentation
-      - name: Commit and Push Changes
-        run: |
-          echo "Configuring git..."
-          git config --local user.email "github-actions[bot]@users.noreply.github.com"
-          git config --local user.name "github-actions[bot]"
-          echo "Checking for changes..."
-          if [[ -n "$(git status --porcelain)" ]]; then
-            echo "Changes detected, committing..."
-            # Stage only repository_context.txt to avoid unintended changes
-            if ! git add DOCS/repository_context.txt; then
-              echo "Error: Failed to stage repository_context.txt" >&2
-              exit 1
-            fi
-            if ! git commit -m "docs: update repository context via Repomix [skip ci]"; then
-              echo "Error: Failed to create commit" >&2
-              exit 1
-            fi
-            echo "Pushing to main branch..."
-            if ! git push; then
-              echo "Error: Failed to push changes" >&2
-              exit 1
-            fi
-            echo "Successfully updated repository context"
-          else
-            echo "No changes detected in repository_context.txt"
-          fi
 ````
 
 ## File: app/Http/Resources/OrderResource.php
@@ -18021,6 +18021,142 @@ test("a failed load can be retried", async () => {
 });
 ````
 
+## File: tests/Vue/Products/ShowallProducts.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, render, screen } from "@testing-library/vue";
+import { createPinia } from "pinia";
+import useSWRV from "swrv";
+import ShowAllProducts from "../../../resources/js/components/Products/ShowAllProducts.vue";
+import formatPrice from "../../../resources/js/utils/functions";
+import type { Product } from "../../../resources/js/types/api";
+import { RouterLink, swrvResponse } from "../helpers";
+vi.mock("swrv", () => ({ default: vi.fn() }));
+const products: Product[] = [
+    {
+        id: 1,
+        name: "Aurora Air 13",
+        price: 12990,
+        slug: "aurora-air-13",
+        description: "",
+        imageUrl: "/images/products/aurora-air-13.jpg",
+        specs: {
+            processor: "8-core",
+            memory: "16 GB",
+            storage: "512 GB",
+            display: "13.3 inch",
+        },
+        categories: [{ id: 1, name: "Ultrabooks", slug: "ultrabooks" }],
+    },
+    {
+        id: 2,
+        name: "Pebble Chromebook 14",
+        price: 4990,
+        slug: "pebble-chromebook-14",
+        description: "",
+        imageUrl: "/images/products/pebble-chromebook-14.jpg",
+        specs: {},
+        categories: [{ id: 2, name: "Everyday", slug: "everyday" }],
+    },
+];
+const renderList = (props: { category?: string; sort?: string } = {}) =>
+    render(ShowAllProducts, {
+        props,
+        global: {
+            plugins: [createPinia()],
+            components: { RouterLink },
+        },
+    });
+test("renders a shelf tag per product with name link, photo, specs and price", () => {
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse(products),
+    );
+    const { container } = renderList();
+    for (const product of products) {
+        const heading = screen.getByRole("heading", { name: product.name });
+        expect(heading.querySelector("a")).toBeInTheDocument();
+        expect(
+            screen.getByText(formatPrice(product.price).replace(/\s/g, " ")),
+        ).toBeInTheDocument();
+        expect(
+            container.querySelector(`img[src="${product.imageUrl}"]`),
+        ).toBeInTheDocument();
+    }
+    expect(screen.getByText("16 GB · 512 GB")).toBeInTheDocument();
+    expect(
+        screen.getAllByRole("button", { name: /add to cart/i }),
+    ).toHaveLength(products.length);
+});
+test("sorts by price when asked", () => {
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse(products),
+    );
+    renderList({ sort: "price-asc" });
+    const names = screen
+        .getAllByRole("heading")
+        .map((heading) => heading.textContent?.trim());
+    expect(names).toEqual(["Pebble Chromebook 14", "Aurora Air 13"]);
+});
+test("shows an error with a retry button that refetches", async () => {
+    const response = swrvResponse<Product[]>(undefined, new Error("boom"));
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(response);
+    renderList();
+    expect(screen.getByText("Error loading products")).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(response.mutate).toHaveBeenCalledTimes(1);
+});
+test("shows a loading shelf before data arrives", () => {
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse<Product[]>(undefined),
+    );
+    renderList();
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("No laptops on this shelf yet.")).toBeNull();
+});
+const third: Product = {
+    ...products[0]!,
+    id: 3,
+    name: "Basalt 16",
+    price: 8990,
+    slug: "basalt-16",
+};
+test.each([
+    ["price-desc", ["Aurora Air 13", "Basalt 16", "Pebble Chromebook 14"]],
+    ["name", ["Aurora Air 13", "Basalt 16", "Pebble Chromebook 14"]],
+    ["featured", ["Aurora Air 13", "Pebble Chromebook 14", "Basalt 16"]],
+    ["unknown", ["Aurora Air 13", "Pebble Chromebook 14", "Basalt 16"]],
+])("sort %s orders the shelf", (sort, expected) => {
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse([...products, third]),
+    );
+    renderList({ sort });
+    const names = screen
+        .getAllByRole("heading")
+        .map((heading) => heading.textContent?.trim());
+    expect(names).toEqual(expected);
+});
+test("requests the given category", () => {
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse(products),
+    );
+    renderList({ category: "gaming" });
+    const key = vi.mocked(useSWRV).mock.lastCall?.[0];
+    expect(typeof key === "function" ? key() : key).toBe(
+        "/api/products?category=gaming",
+    );
+});
+test("shows the empty state for an empty shelf", () => {
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse<Product[]>([]),
+    );
+    renderList({ category: "gaming" });
+    expect(
+        screen.getByText("No laptops on this shelf yet."),
+    ).toBeInTheDocument();
+});
+````
+
 ## File: composer.json
 ````json
 {
@@ -18809,142 +18945,6 @@ class ShopTest extends DuskTestCase
         });
     }
 }
-````
-
-## File: tests/Vue/Products/ShowallProducts.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/vue";
-import { createPinia } from "pinia";
-import useSWRV from "swrv";
-import ShowAllProducts from "../../../resources/js/components/Products/ShowAllProducts.vue";
-import formatPrice from "../../../resources/js/utils/functions";
-import type { Product } from "../../../resources/js/types/api";
-import { RouterLink, swrvResponse } from "../helpers";
-vi.mock("swrv", () => ({ default: vi.fn() }));
-const products: Product[] = [
-    {
-        id: 1,
-        name: "Aurora Air 13",
-        price: 12990,
-        slug: "aurora-air-13",
-        description: "",
-        imageUrl: "/images/products/aurora-air-13.jpg",
-        specs: {
-            processor: "8-core",
-            memory: "16 GB",
-            storage: "512 GB",
-            display: "13.3 inch",
-        },
-        categories: [{ id: 1, name: "Ultrabooks", slug: "ultrabooks" }],
-    },
-    {
-        id: 2,
-        name: "Pebble Chromebook 14",
-        price: 4990,
-        slug: "pebble-chromebook-14",
-        description: "",
-        imageUrl: "/images/products/pebble-chromebook-14.jpg",
-        specs: {},
-        categories: [{ id: 2, name: "Everyday", slug: "everyday" }],
-    },
-];
-const renderList = (props: { category?: string; sort?: string } = {}) =>
-    render(ShowAllProducts, {
-        props,
-        global: {
-            plugins: [createPinia()],
-            components: { RouterLink },
-        },
-    });
-test("renders a shelf tag per product with name link, photo, specs and price", () => {
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
-        swrvResponse(products),
-    );
-    const { container } = renderList();
-    for (const product of products) {
-        const heading = screen.getByRole("heading", { name: product.name });
-        expect(heading.querySelector("a")).toBeInTheDocument();
-        expect(
-            screen.getByText(formatPrice(product.price).replace(/\s/g, " ")),
-        ).toBeInTheDocument();
-        expect(
-            container.querySelector(`img[src="${product.imageUrl}"]`),
-        ).toBeInTheDocument();
-    }
-    expect(screen.getByText("16 GB · 512 GB")).toBeInTheDocument();
-    expect(
-        screen.getAllByRole("button", { name: /add to cart/i }),
-    ).toHaveLength(products.length);
-});
-test("sorts by price when asked", () => {
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
-        swrvResponse(products),
-    );
-    renderList({ sort: "price-asc" });
-    const names = screen
-        .getAllByRole("heading")
-        .map((heading) => heading.textContent?.trim());
-    expect(names).toEqual(["Pebble Chromebook 14", "Aurora Air 13"]);
-});
-test("shows an error with a retry button that refetches", async () => {
-    const response = swrvResponse<Product[]>(undefined, new Error("boom"));
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(response);
-    renderList();
-    expect(screen.getByText("Error loading products")).toBeInTheDocument();
-    await fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(response.mutate).toHaveBeenCalledTimes(1);
-});
-test("shows a loading shelf before data arrives", () => {
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
-        swrvResponse<Product[]>(undefined),
-    );
-    renderList();
-    expect(screen.queryByRole("heading")).toBeNull();
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.queryByText("No laptops on this shelf yet.")).toBeNull();
-});
-const third: Product = {
-    ...products[0]!,
-    id: 3,
-    name: "Basalt 16",
-    price: 8990,
-    slug: "basalt-16",
-};
-test.each([
-    ["price-desc", ["Aurora Air 13", "Basalt 16", "Pebble Chromebook 14"]],
-    ["name", ["Aurora Air 13", "Basalt 16", "Pebble Chromebook 14"]],
-    ["featured", ["Aurora Air 13", "Pebble Chromebook 14", "Basalt 16"]],
-    ["unknown", ["Aurora Air 13", "Pebble Chromebook 14", "Basalt 16"]],
-])("sort %s orders the shelf", (sort, expected) => {
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
-        swrvResponse([...products, third]),
-    );
-    renderList({ sort });
-    const names = screen
-        .getAllByRole("heading")
-        .map((heading) => heading.textContent?.trim());
-    expect(names).toEqual(expected);
-});
-test("requests the given category", () => {
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
-        swrvResponse(products),
-    );
-    renderList({ category: "gaming" });
-    const key = vi.mocked(useSWRV).mock.lastCall?.[0];
-    expect(typeof key === "function" ? key() : key).toBe(
-        "/api/products?category=gaming",
-    );
-});
-test("shows the empty state for an empty shelf", () => {
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
-        swrvResponse<Product[]>([]),
-    );
-    renderList({ category: "gaming" });
-    expect(
-        screen.getByText("No laptops on this shelf yet."),
-    ).toBeInTheDocument();
-});
 ````
 
 ## File: tests/Vue/Products/SingleProduct.spec.ts
