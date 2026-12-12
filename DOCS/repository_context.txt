@@ -5019,6 +5019,180 @@ test("renders the brand, main navigation, search, cart and menu toggle", async (
 });
 ````
 
+## File: tests/Vue/Header/Search.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, render, screen } from "@testing-library/vue";
+import useSWRV from "swrv";
+import Search from "../../../resources/js/components/Header/Search.vue";
+import type { Product } from "../../../resources/js/types/api";
+import { swrvResponse } from "../helpers";
+import { makeRouter } from "./testRouter";
+vi.mock("swrv", () => ({ default: vi.fn() }));
+const product = (id: number, name: string, slug: string): Product => ({
+    id,
+    name,
+    slug,
+    price: 19990,
+    imageUrl: `/images/products/${slug}.jpg`,
+    description: "",
+    specs: {},
+    categories: [{ id: 1, name: "Everyday", slug: "everyday" }],
+});
+const products = [
+    product(1, "Kestrel Pro 14", "kestrel-pro-14"),
+    product(2, "Kestrel Air 13", "kestrel-air-13"),
+];
+const mockResults = (data: Product[] | undefined) =>
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(swrvResponse(data));
+const renderSearch = async () => {
+    const router = makeRouter();
+    await router.push("/");
+    await router.isReady();
+    const push = vi.spyOn(router, "push");
+    const view = render(Search, { global: { plugins: [router] } });
+    const input = screen.getByRole("combobox", { name: "Search laptops" });
+    return { push, input, ...view };
+};
+const search = async (input: HTMLElement, term: string) => {
+    await fireEvent.focus(input);
+    await fireEvent.update(input, term);
+    await vi.advanceTimersByTimeAsync(200);
+};
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+test("shows debounced results with category and price, and the slash hint only when empty", async () => {
+    mockResults(products);
+    const { input, container } = await renderSearch();
+    expect(container.querySelector("kbd")).toBeInTheDocument();
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    await fireEvent.focus(input);
+    await fireEvent.update(input, "  kestrel ");
+    expect(container.querySelector("kbd")).toBeNull();
+    // Still inside the debounce window.
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(2);
+    expect(options[0]).toHaveTextContent("Kestrel Pro 14");
+    expect(options[0]).toHaveTextContent("Everyday");
+});
+test("tells the user when nothing matches", async () => {
+    mockResults([]);
+    const { input } = await renderSearch();
+    await search(input, "zzz");
+    expect(screen.getByText("No laptops match “zzz”.")).toBeVisible();
+});
+test("stays closed while results are loading", async () => {
+    mockResults(undefined);
+    const { input } = await renderSearch();
+    await search(input, "kes");
+    expect(input).toHaveAttribute("aria-expanded", "false");
+});
+test("arrow keys wrap through results and Enter opens the active product", async () => {
+    mockResults(products);
+    const { input, push } = await renderSearch();
+    await search(input, "kes");
+    await fireEvent.keyDown(input, { key: "Enter" });
+    expect(push).not.toHaveBeenCalled();
+    await fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).toHaveAttribute("aria-activedescendant", "search-option-0");
+    await fireEvent.keyDown(input, { key: "ArrowDown" });
+    await fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).toHaveAttribute("aria-activedescendant", "search-option-0");
+    await fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(input).toHaveAttribute("aria-activedescendant", "search-option-1");
+    expect(screen.getAllByRole("option")[1]).toHaveAttribute(
+        "aria-selected",
+        "true",
+    );
+    await fireEvent.keyDown(input, { key: "Enter" });
+    expect(push).toHaveBeenCalledWith({
+        name: "single.product",
+        params: { slug: "kestrel-air-13" },
+    });
+    expect(input).toHaveValue("");
+    expect(input).toHaveAttribute("aria-expanded", "false");
+});
+test("arrow keys do nothing without results", async () => {
+    mockResults([]);
+    const { input } = await renderSearch();
+    await search(input, "zzz");
+    await fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).not.toHaveAttribute("aria-activedescendant");
+});
+test("hovering highlights and pressing an option opens it", async () => {
+    mockResults(products);
+    const { input, push } = await renderSearch();
+    await search(input, "kes");
+    const [first] = screen.getAllByRole("option");
+    if (!first) throw new Error("no option");
+    await fireEvent.mouseMove(first);
+    expect(input).toHaveAttribute("aria-activedescendant", "search-option-0");
+    await fireEvent.mouseDown(first);
+    expect(push).toHaveBeenCalledWith({
+        name: "single.product",
+        params: { slug: "kestrel-pro-14" },
+    });
+});
+test("Escape and pointer presses outside close the results", async () => {
+    mockResults(products);
+    const { input } = await renderSearch();
+    await search(input, "kes");
+    await fireEvent.keyDown(input, { key: "Escape" });
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    await fireEvent.focus(input);
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    await fireEvent.pointerDown(input);
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    await fireEvent.pointerDown(document.body);
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    await fireEvent.focus(input);
+    document.dispatchEvent(new Event("pointerdown"));
+    await Promise.resolve();
+    expect(input).toHaveAttribute("aria-expanded", "false");
+});
+test("the slash key focuses the search unless the user is typing or using a modifier", async () => {
+    mockResults(undefined);
+    const { input, unmount } = await renderSearch();
+    const other = document.createElement("textarea");
+    document.body.append(other);
+    await fireEvent.keyDown(document, { key: "/", ctrlKey: true });
+    await fireEvent.keyDown(document, { key: "/", metaKey: true });
+    await fireEvent.keyDown(document, { key: "a" });
+    expect(input).not.toHaveFocus();
+    other.focus();
+    await fireEvent.keyDown(document, { key: "/" });
+    expect(other).toHaveFocus();
+    other.blur();
+    await fireEvent.keyDown(document, { key: "/" });
+    expect(input).toHaveFocus();
+    other.remove();
+    unmount();
+});
+test("the slash key still works when nothing has focus", async () => {
+    mockResults(undefined);
+    const { input, unmount } = await renderSearch();
+    const activeElement = vi
+        .spyOn(document, "activeElement", "get")
+        .mockReturnValue(null);
+    await fireEvent.keyDown(document, { key: "/" });
+    activeElement.mockRestore();
+    expect(input).toHaveFocus();
+    unmount();
+});
+test("only queries the API once there is a trimmed search term", async () => {
+    mockResults(undefined);
+    const { input } = await renderSearch();
+    const key = vi.mocked(useSWRV<Product[], Error>).mock.lastCall?.[0];
+    if (typeof key !== "function") throw new Error("expected a key getter");
+    expect(key()).toBeNull();
+    await search(input, " kestrel ");
+    expect(key()).toBe("/api/products?q=kestrel");
+});
+````
+
 ## File: tests/Vue/Header/testRouter.ts
 ````typescript
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
@@ -5698,6 +5872,28 @@ indent_size = 4
 
 /.github export-ignore
 CHANGELOG.md export-ignore
+````
+
+## File: .gitignore
+````
+/node_modules
+/public/hot
+/public/storage
+/storage/*.key
+/vendor
+.phpunit.result.cache
+Homestead.json
+Homestead.yaml
+npm-debug.log
+yarn-error.log
+/.idea
+/.vscode
+.env
+.env.testing
+/public/build
+/.phpunit.cache
+*.tsbuildinfo
+/coverage
 ````
 
 ## File: .npmrc
@@ -9330,6 +9526,69 @@ const inCart = computed(() => store.quantityOf(product.slug));
 </script>
 ````
 
+## File: resources/js/components/Products/ShowAllProducts.vue
+````vue
+<template>
+    <div v-if="error" role="alert" class="border border-signal bg-tag p-6">
+        <h2 class="text-xl font-bold">Error loading products</h2>
+        <p class="mt-1 text-ink-soft">
+            The shelf could not be stocked. Check your connection and try again.
+        </p>
+        <BaseButton variant="outline" class="mt-4" @click="mutate()"
+            >Try again</BaseButton
+        >
+    </div>
+    <BaseLoadingSpinner v-else-if="!sortedProducts" :count="8" />
+    <p
+        v-else-if="!sortedProducts.length"
+        class="border border-rule bg-tag p-6 text-ink-soft"
+    >
+        No laptops on this shelf yet.
+    </p>
+    <ul
+        v-else
+        class="grid grid-cols-1 gap-y-12 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+    >
+        <li v-for="product in sortedProducts" :key="product.id">
+            <ShelfTag :product="product" :heading-level="headingLevel" />
+        </li>
+    </ul>
+</template>
+<script setup lang="ts">
+import { computed } from "vue";
+import BaseButton from "../base/BaseButton.vue";
+import BaseLoadingSpinner from "../base/BaseLoadingSpinner.vue";
+import ShelfTag from "./ShelfTag.vue";
+import { useProducts } from "../../composables/useApi";
+import type { Product } from "../../types/api";
+const {
+    category = "",
+    sort = "featured",
+    headingLevel = 2,
+} = defineProps<{
+    category?: string;
+    sort?: string;
+    headingLevel?: number;
+}>();
+const { data, error, mutate } = useProducts(() => ({ category }));
+type Sorter = (a: Product, b: Product) => number;
+const sorters: Record<string, Sorter> = {
+    "price-asc": (a, b) => a.price - b.price,
+    "price-desc": (a, b) => b.price - a.price,
+    name: (a, b) => a.name.localeCompare(b.name),
+};
+// Sorted once per data or sort change, not on every render.
+// Undefined while the products are still loading.
+const sortedProducts = computed(() => {
+    if (!data.value) {
+        return undefined;
+    }
+    const sorter = sorters[sort];
+    return sorter ? [...data.value].sort(sorter) : data.value;
+});
+</script>
+````
+
 ## File: resources/js/composables/useAfterSignIn.ts
 ````typescript
 import { useRoute, useRouter } from "vue-router";
@@ -9503,6 +9762,63 @@ import OrderCheckout from "../components/Checkout/OrderCheckout.vue";
 import BaseButton from "../components/base/BaseButton.vue";
 import { usePageTitle } from "../composables/usePageTitle";
 usePageTitle("Not found");
+</script>
+````
+
+## File: resources/js/pages/Products.vue
+````vue
+<template>
+    <BasePageTitle :title="activeCategory?.name ?? 'All laptops'">
+        {{ subtitle }}
+        <template #actions>
+            <label class="flex items-center gap-2 text-sm font-semibold">
+                Sort
+                <select
+                    v-model="sort"
+                    class="min-h-10 rounded-tag border border-ink-faint bg-tag px-3 font-normal"
+                >
+                    <option value="featured">Featured</option>
+                    <option value="price-asc">Price: low to high</option>
+                    <option value="price-desc">Price: high to low</option>
+                    <option value="name">Name</option>
+                </select>
+            </label>
+        </template>
+    </BasePageTitle>
+    <CategoryFilter
+        :categories="categories ?? []"
+        :active="category"
+        :query="route.query"
+        class="mb-10"
+    />
+    <ShowAllProducts :category="category" :sort="sort" />
+</template>
+<script setup lang="ts">
+import { computed } from "vue";
+import { useRoute, useRouter, type LocationQueryRaw } from "vue-router";
+import BasePageTitle from "../components/base/BasePageTitle.vue";
+import CategoryFilter from "../components/Products/CategoryFilter.vue";
+import ShowAllProducts from "../components/Products/ShowAllProducts.vue";
+import { useCategories } from "../composables/useApi";
+const route = useRoute();
+const router = useRouter();
+const { data: categories } = useCategories();
+const updateQuery = (changes: LocationQueryRaw) =>
+    router.replace({ query: { ...route.query, ...changes } });
+const category = computed(() => String(route.query.category ?? ""));
+const sort = computed({
+    get: () => String(route.query.sort ?? "featured"),
+    set: (value: string) =>
+        updateQuery({ sort: value === "featured" ? undefined : value }),
+});
+const activeCategory = computed(() =>
+    categories.value?.find((item) => item.slug === category.value),
+);
+const subtitle = computed(() =>
+    activeCategory.value
+        ? `${activeCategory.value.products_count} laptops in this aisle.`
+        : "Every model on one shelf. Filter by aisle or sort by price.",
+);
 </script>
 ````
 
@@ -11070,177 +11386,163 @@ test("links customers to their account", async () => {
 });
 ````
 
-## File: tests/Vue/Header/Search.spec.ts
+## File: tests/Vue/Header/MobileMenu.spec.ts
 ````typescript
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/vue";
-import useSWRV from "swrv";
-import Search from "../../../resources/js/components/Header/Search.vue";
-import type { Product } from "../../../resources/js/types/api";
-import { swrvResponse } from "../helpers";
-import { makeRouter } from "./testRouter";
-vi.mock("swrv", () => ({ default: vi.fn() }));
-const product = (id: number, name: string, slug: string): Product => ({
-    id,
-    name,
-    slug,
-    price: 19990,
-    imageUrl: `/images/products/${slug}.jpg`,
-    description: "",
-    specs: {},
-    categories: [{ id: 1, name: "Everyday", slug: "everyday" }],
+import { fireEvent, render, screen, waitFor } from "@testing-library/vue";
+import { nextTick } from "vue";
+import { createPinia, setActivePinia } from "pinia";
+import MobileMenu from "../../../resources/js/components/Header/MobileMenu.vue";
+import { makeRouter, stubBrowserApis } from "./testRouter";
+let browser: ReturnType<typeof stubBrowserApis>;
+beforeEach(() => {
+    setActivePinia(createPinia());
+    browser = stubBrowserApis();
 });
-const products = [
-    product(1, "Kestrel Pro 14", "kestrel-pro-14"),
-    product(2, "Kestrel Air 13", "kestrel-air-13"),
-];
-const mockResults = (data: Product[] | undefined) =>
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(swrvResponse(data));
-const renderSearch = async () => {
+afterEach(() => vi.unstubAllGlobals());
+const renderMenu = async () => {
     const router = makeRouter();
     await router.push("/");
     await router.isReady();
-    const push = vi.spyOn(router, "push");
-    const view = render(Search, { global: { plugins: [router] } });
-    const input = screen.getByRole("combobox", { name: "Search laptops" });
-    return { push, input, ...view };
+    const view = render(MobileMenu, {
+        global: { plugins: [router], stubs: { transition: false } },
+    });
+    return { router, ...view };
 };
-const search = async (input: HTMLElement, term: string) => {
-    await fireEvent.focus(input);
-    await fireEvent.update(input, term);
-    await vi.advanceTimersByTimeAsync(200);
+const openMenu = async () => {
+    await fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
+    return screen.getByRole("dialog", { name: "Menu", hidden: true });
 };
-beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
-test("shows debounced results with category and price, and the slash hint only when empty", async () => {
-    mockResults(products);
-    const { input, container } = await renderSearch();
-    expect(container.querySelector("kbd")).toBeInTheDocument();
-    expect(input).toHaveAttribute("aria-expanded", "false");
-    await fireEvent.focus(input);
-    await fireEvent.update(input, "  kestrel ");
-    expect(container.querySelector("kbd")).toBeNull();
-    // Still inside the debounce window.
-    expect(screen.queryAllByRole("option")).toHaveLength(0);
-    await vi.advanceTimersByTimeAsync(200);
-    expect(input).toHaveAttribute("aria-expanded", "true");
-    const options = screen.getAllByRole("option");
-    expect(options).toHaveLength(2);
-    expect(options[0]).toHaveTextContent("Kestrel Pro 14");
-    expect(options[0]).toHaveTextContent("Everyday");
-});
-test("tells the user when nothing matches", async () => {
-    mockResults([]);
-    const { input } = await renderSearch();
-    await search(input, "zzz");
-    expect(screen.getByText("No laptops match “zzz”.")).toBeVisible();
-});
-test("stays closed while results are loading", async () => {
-    mockResults(undefined);
-    const { input } = await renderSearch();
-    await search(input, "kes");
-    expect(input).toHaveAttribute("aria-expanded", "false");
-});
-test("arrow keys wrap through results and Enter opens the active product", async () => {
-    mockResults(products);
-    const { input, push } = await renderSearch();
-    await search(input, "kes");
-    await fireEvent.keyDown(input, { key: "Enter" });
-    expect(push).not.toHaveBeenCalled();
-    await fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(input).toHaveAttribute("aria-activedescendant", "search-option-0");
-    await fireEvent.keyDown(input, { key: "ArrowDown" });
-    await fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(input).toHaveAttribute("aria-activedescendant", "search-option-0");
-    await fireEvent.keyDown(input, { key: "ArrowUp" });
-    expect(input).toHaveAttribute("aria-activedescendant", "search-option-1");
-    expect(screen.getAllByRole("option")[1]).toHaveAttribute(
-        "aria-selected",
-        "true",
+test("opens as a modal dialog, locks scrolling and focuses the first link", async () => {
+    await renderMenu();
+    const toggle = screen.getByRole("button", { name: "Open menu" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const dialog = await openMenu();
+    await waitFor(() =>
+        expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled(),
     );
-    await fireEvent.keyDown(input, { key: "Enter" });
-    expect(push).toHaveBeenCalledWith({
-        name: "single.product",
-        params: { slug: "kestrel-air-13" },
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    await waitFor(() =>
+        expect(screen.getByRole("link", { name: /home/i })).toHaveFocus(),
+    );
+    expect(dialog).toBeInTheDocument();
+});
+test("the toggle closes the menu and focus returns to it", async () => {
+    await renderMenu();
+    await openMenu();
+    const toggle = screen.getAllByRole("button", { name: "Close menu" })[0];
+    if (!toggle) throw new Error("toggle missing");
+    await fireEvent.click(toggle);
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+    expect(document.documentElement.style.overflow).toBe("");
+    await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Open menu" })).toHaveFocus(),
+    );
+});
+test("closes with Escape, the cancel event and the in-panel close button", async () => {
+    await renderMenu();
+    let dialog = await openMenu();
+    await fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+    dialog = await openMenu();
+    await fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+    dialog = await openMenu();
+    const buttons = screen.getAllByRole("button", {
+        name: "Close menu",
+        hidden: true,
     });
-    expect(input).toHaveValue("");
-    expect(input).toHaveAttribute("aria-expanded", "false");
+    const inPanel = buttons.find((button) => dialog.contains(button));
+    if (!inPanel) throw new Error("close button missing");
+    await fireEvent.click(inPanel);
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
 });
-test("arrow keys do nothing without results", async () => {
-    mockResults([]);
-    const { input } = await renderSearch();
-    await search(input, "zzz");
-    await fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(input).not.toHaveAttribute("aria-activedescendant");
+test("closes on a backdrop click but not on clicks inside the panel", async () => {
+    await renderMenu();
+    const dialog = await openMenu();
+    await fireEvent.click(screen.getByText("Hyllekant"));
+    expect(screen.getByRole("dialog", { hidden: true })).toBeInTheDocument();
+    await fireEvent.click(dialog);
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
 });
-test("hovering highlights and pressing an option opens it", async () => {
-    mockResults(products);
-    const { input, push } = await renderSearch();
-    await search(input, "kes");
-    const [first] = screen.getAllByRole("option");
-    if (!first) throw new Error("no option");
-    await fireEvent.mouseMove(first);
-    expect(input).toHaveAttribute("aria-activedescendant", "search-option-0");
-    await fireEvent.mouseDown(first);
-    expect(push).toHaveBeenCalledWith({
-        name: "single.product",
-        params: { slug: "kestrel-pro-14" },
-    });
+test("closes when a link is followed or the route changes", async () => {
+    const { router } = await renderMenu();
+    await openMenu();
+    await fireEvent.click(
+        screen.getByRole("link", { name: /all laptops/i, hidden: true }),
+    );
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+    await waitFor(() =>
+        expect(router.currentRoute.value.fullPath).toBe("/products"),
+    );
+    await openMenu();
+    await router.push("/categories");
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+    // A route change is not a user dismissal, so focus is not pulled back.
+    expect(screen.getByRole("button", { name: "Open menu" })).not.toHaveFocus();
 });
-test("Escape and pointer presses outside close the results", async () => {
-    mockResults(products);
-    const { input } = await renderSearch();
-    await search(input, "kes");
-    await fireEvent.keyDown(input, { key: "Escape" });
-    expect(input).toHaveAttribute("aria-expanded", "false");
-    await fireEvent.focus(input);
-    expect(input).toHaveAttribute("aria-expanded", "true");
-    await fireEvent.pointerDown(input);
-    expect(input).toHaveAttribute("aria-expanded", "true");
-    await fireEvent.pointerDown(document.body);
-    expect(input).toHaveAttribute("aria-expanded", "false");
-    await fireEvent.focus(input);
-    document.dispatchEvent(new Event("pointerdown"));
+test("closes when the viewport grows to desktop and cleans up on unmount", async () => {
+    const { unmount } = await renderMenu();
+    await openMenu();
+    browser.emitViewport(false);
     await Promise.resolve();
-    expect(input).toHaveAttribute("aria-expanded", "false");
-});
-test("the slash key focuses the search unless the user is typing or using a modifier", async () => {
-    mockResults(undefined);
-    const { input, unmount } = await renderSearch();
-    const other = document.createElement("textarea");
-    document.body.append(other);
-    await fireEvent.keyDown(document, { key: "/", ctrlKey: true });
-    await fireEvent.keyDown(document, { key: "/", metaKey: true });
-    await fireEvent.keyDown(document, { key: "a" });
-    expect(input).not.toHaveFocus();
-    other.focus();
-    await fireEvent.keyDown(document, { key: "/" });
-    expect(other).toHaveFocus();
-    other.blur();
-    await fireEvent.keyDown(document, { key: "/" });
-    expect(input).toHaveFocus();
-    other.remove();
+    expect(screen.getByRole("dialog", { hidden: true })).toBeInTheDocument();
+    browser.emitViewport(true);
+    await waitFor(() =>
+        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
+    );
+    await openMenu();
     unmount();
+    expect(browser.mediaQuery.removeEventListener).toHaveBeenCalledWith(
+        "change",
+        expect.any(Function),
+    );
+    expect(document.documentElement.style.overflow).toBe("");
 });
-test("the slash key still works when nothing has focus", async () => {
-    mockResults(undefined);
-    const { input, unmount } = await renderSearch();
-    const activeElement = vi
-        .spyOn(document, "activeElement", "get")
-        .mockReturnValue(null);
-    await fireEvent.keyDown(document, { key: "/" });
-    activeElement.mockRestore();
-    expect(input).toHaveFocus();
-    unmount();
+test("unmounting while the menu is opening skips the modal and focus", async () => {
+    const { unmount } = await renderMenu();
+    // A plain click doesn't wait for Vue, so this unmount is queued before the
+    // open watcher resumes after its nextTick and the panel is already gone.
+    screen.getByRole("button", { name: "Open menu" }).click();
+    await nextTick(() => unmount());
+    await nextTick();
+    expect(HTMLDialogElement.prototype.showModal).not.toHaveBeenCalled();
+    expect(document.documentElement.style.overflow).toBe("");
 });
-test("only queries the API once there is a trimmed search term", async () => {
-    mockResults(undefined);
-    const { input } = await renderSearch();
-    const key = vi.mocked(useSWRV<Product[], Error>).mock.lastCall?.[0];
-    if (typeof key !== "function") throw new Error("expected a key getter");
-    expect(key()).toBeNull();
-    await search(input, " kestrel ");
-    expect(key()).toBe("/api/products?q=kestrel");
+test("offers sign-in, or the account once signed in", async () => {
+    const { router } = await renderMenu();
+    router.addRoute({ path: "/login", component: { template: "<div />" } });
+    router.addRoute({ path: "/account", component: { template: "<div />" } });
+    await openMenu();
+    expect(
+        screen.getByRole("link", { name: "Sign in", hidden: true }),
+    ).toHaveAttribute("href", "/login");
+    const { useAuth } = await import("../../../resources/js/store/useAuth");
+    useAuth().user = {
+        id: 1,
+        name: "Kari",
+        email: "k@example.com",
+        emailVerified: true,
+    };
+    await nextTick();
+    expect(
+        screen.getByRole("link", { name: "Your account", hidden: true }),
+    ).toHaveAttribute("href", "/account");
 });
 ````
 
@@ -12278,28 +12580,6 @@ PLACEHOLDER_LARGE_IMAGE_URL="changeme"
 
 VITE_PLACEHOLDER_SMALL_IMAGE_URL="${PLACEHOLDER_SMALL_IMAGE_URL}"
 VITE_PLACEHOLDER_LARGE_IMAGE_URL="${PLACEHOLDER_LARGE_IMAGE_URL}"
-````
-
-## File: .gitignore
-````
-/node_modules
-/public/hot
-/public/storage
-/storage/*.key
-/vendor
-.phpunit.result.cache
-Homestead.json
-Homestead.yaml
-npm-debug.log
-yarn-error.log
-/.idea
-/.vscode
-.env
-.env.testing
-/public/build
-/.phpunit.cache
-*.tsbuildinfo
-/coverage
 ````
 
 ## File: .phpstorm.meta.php
@@ -15349,66 +15629,225 @@ watch(
 </script>
 ````
 
-## File: resources/js/components/Products/ShowAllProducts.vue
+## File: resources/js/components/Products/SingleProduct.vue
 ````vue
 <template>
-    <div v-if="error" role="alert" class="border border-signal bg-tag p-6">
-        <h2 class="text-xl font-bold">Error loading products</h2>
-        <p class="mt-1 text-ink-soft">
-            The shelf could not be stocked. Check your connection and try again.
+    <div
+        v-if="error"
+        role="alert"
+        class="mx-auto max-w-xl border border-rule bg-tag p-8 text-center"
+    >
+        <h1 class="text-2xl font-bold">This laptop isn't on the shelf</h1>
+        <p class="mt-2 text-ink-soft">
+            It may have been moved or the link is wrong.
         </p>
-        <BaseButton variant="outline" class="mt-4" @click="mutate()"
-            >Try again</BaseButton
+        <BaseButton to="/products" variant="secondary" class="mt-6"
+            >Browse all laptops</BaseButton
         >
     </div>
-    <BaseLoadingSpinner v-else-if="!sortedProducts" :count="8" />
-    <p
-        v-else-if="!sortedProducts.length"
-        class="border border-rule bg-tag p-6 text-ink-soft"
-    >
-        No laptops on this shelf yet.
-    </p>
-    <ul
-        v-else
-        class="grid grid-cols-1 gap-y-12 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-    >
-        <li v-for="product in sortedProducts" :key="product.id">
-            <ShelfTag :product="product" :heading-level="headingLevel" />
-        </li>
-    </ul>
+    <BaseLoadingSpinner
+        v-else-if="!data"
+        label="Loading product ..."
+        :count="1"
+    />
+    <article v-else>
+        <nav aria-label="Breadcrumb" class="mb-6 text-sm text-ink-soft">
+            <ol class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                <li>
+                    <RouterLink to="/" class="hover:text-ink">Home</RouterLink>
+                </li>
+                <li aria-hidden="true">
+                    <ChevronRight :size="14" />
+                </li>
+                <li>
+                    <RouterLink to="/products" class="hover:text-ink"
+                        >All laptops</RouterLink
+                    >
+                </li>
+                <template v-if="category">
+                    <li aria-hidden="true">
+                        <ChevronRight :size="14" />
+                    </li>
+                    <li>
+                        <RouterLink
+                            :to="{
+                                path: '/products',
+                                query: { category: category.slug },
+                            }"
+                            class="hover:text-ink"
+                            >{{ category.name }}</RouterLink
+                        >
+                    </li>
+                </template>
+                <li aria-hidden="true">
+                    <ChevronRight :size="14" />
+                </li>
+                <li aria-current="page" class="font-semibold text-ink">
+                    {{ data.name }}
+                </li>
+            </ol>
+        </nav>
+        <div class="grid gap-8 lg:grid-cols-12 lg:gap-12">
+            <div class="lg:col-span-7">
+                <p class="mb-2 text-xs text-ink-faint">
+                    Item no. {{ data.id }}
+                </p>
+                <ProductStage
+                    :src="data.imageUrl"
+                    :alt="data.name"
+                    eager
+                    class="aspect-4/3 border border-rule"
+                />
+            </div>
+            <div class="lg:col-span-5 lg:pt-6">
+                <p
+                    v-if="category"
+                    class="inline-flex items-center gap-2 border border-rule bg-tag px-2.5 py-1 text-xs font-semibold tracking-wide text-ink-soft uppercase"
+                >
+                    <span
+                        class="size-2.5"
+                        :style="{ background: lineColor(category.slug) }"
+                        aria-hidden="true"
+                    />
+                    {{ category.name }}
+                </p>
+                <h1
+                    class="mt-3 font-condensed text-4xl leading-none font-black tracking-tight sm:text-5xl"
+                >
+                    {{ data.name }}
+                </h1>
+                <p
+                    v-if="summary"
+                    data-testid="spec-summary"
+                    class="mt-3 text-[1.05rem] text-ink-soft"
+                >
+                    {{ summary }}
+                </p>
+                <div class="mt-6 inline-block bg-price px-3 pt-3 pb-2">
+                    <Price :value="data.price" size="xl" />
+                </div>
+                <div
+                    class="mt-6 border border-dashed border-ink-faint bg-shelf p-5"
+                >
+                    <p
+                        class="inline-block bg-ink px-2 py-1 text-xs font-bold tracking-wide text-white uppercase"
+                    >
+                        Demo store
+                    </p>
+                    <ul class="mt-4 space-y-3 text-[0.95rem]">
+                        <li
+                            v-for="fact in demoFacts"
+                            :key="fact.text"
+                            class="flex items-start gap-3"
+                        >
+                            <component
+                                :is="fact.icon"
+                                :size="20"
+                                class="mt-0.5 shrink-0"
+                                aria-hidden="true"
+                            />
+                            <span>{{ fact.text }}</span>
+                        </li>
+                    </ul>
+                </div>
+                <AddToCartButton :product="data" size="lg" block class="mt-6" />
+                <p
+                    v-if="store.quantityOf(data.slug)"
+                    class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-4 text-sm"
+                    aria-live="polite"
+                >
+                    <span
+                        ><strong>{{ store.quantityOf(data.slug) }}</strong> in
+                        your cart</span
+                    >
+                    <RouterLink to="/checkout" class="font-semibold underline"
+                        >Go to checkout</RouterLink
+                    >
+                </p>
+            </div>
+        </div>
+        <div
+            class="mt-12 grid gap-8 border-t-2 border-ink pt-10 lg:grid-cols-12 lg:gap-12"
+        >
+            <section aria-labelledby="about-heading" class="lg:col-span-5">
+                <h2
+                    id="about-heading"
+                    class="font-expanded text-sm font-bold tracking-wide uppercase"
+                >
+                    About this laptop
+                </h2>
+                <p class="mt-4 max-w-prose text-[1.05rem] leading-relaxed">
+                    {{ data.description }}
+                </p>
+            </section>
+            <section
+                v-if="specs.length"
+                aria-labelledby="spec-heading"
+                class="lg:col-span-7"
+            >
+                <h2
+                    id="spec-heading"
+                    class="font-expanded text-sm font-bold tracking-wide uppercase"
+                >
+                    Product data sheet
+                </h2>
+                <dl class="mt-4 divide-y divide-rule border border-rule bg-tag">
+                    <div
+                        v-for="spec in specs"
+                        :key="spec.key"
+                        class="grid grid-cols-[8rem_1fr] gap-4 px-4 py-3 text-[0.95rem] sm:grid-cols-[10rem_1fr] sm:px-5"
+                    >
+                        <dt class="text-ink-soft">{{ spec.label }}</dt>
+                        <dd class="font-medium">{{ spec.value }}</dd>
+                    </div>
+                </dl>
+            </section>
+        </div>
+    </article>
 </template>
 <script setup lang="ts">
 import { computed } from "vue";
+import { useRoute } from "vue-router";
+import {
+    ChevronRight,
+    CreditCard,
+    PackageCheck,
+    ShieldCheck,
+} from "@lucide/vue";
 import BaseButton from "../base/BaseButton.vue";
 import BaseLoadingSpinner from "../base/BaseLoadingSpinner.vue";
-import ShelfTag from "./ShelfTag.vue";
-import { useProducts } from "../../composables/useApi";
-import type { Product } from "../../types/api";
-const {
-    category = "",
-    sort = "featured",
-    headingLevel = 2,
-} = defineProps<{
-    category?: string;
-    sort?: string;
-    headingLevel?: number;
-}>();
-const { data, error, mutate } = useProducts(() => ({ category }));
-type Sorter = (a: Product, b: Product) => number;
-const sorters: Record<string, Sorter> = {
-    "price-asc": (a, b) => a.price - b.price,
-    "price-desc": (a, b) => b.price - a.price,
-    name: (a, b) => a.name.localeCompare(b.name),
-};
-// Sorted once per data or sort change, not on every render.
-// Undefined while the products are still loading.
-const sortedProducts = computed(() => {
-    if (!data.value) {
-        return undefined;
-    }
-    const sorter = sorters[sort];
-    return sorter ? [...data.value].sort(sorter) : data.value;
+import Price from "./Price.vue";
+import ProductStage from "./ProductStage.vue";
+import AddToCartButton from "./AddToCartButton.vue";
+import { useProduct } from "../../composables/useApi";
+import { usePageTitle } from "../../composables/usePageTitle";
+import { MAX_QUANTITY, useCart } from "../../store/useCart";
+import { lineColor, primaryCategory } from "../../data/categories";
+import { specSheet, specSummary } from "../../utils/specs";
+const route = useRoute();
+const store = useCart();
+const { data, error } = useProduct(() => {
+    const { slug } = route.params;
+    return Array.isArray(slug) ? slug[0] : slug;
 });
+const category = computed(() => primaryCategory(data.value));
+const specs = computed(() => specSheet(data.value?.specs));
+const summary = computed(() => specSummary(data.value?.specs).join(" · "));
+const demoFacts = [
+    {
+        icon: CreditCard,
+        text: "Test payments only. Pay with card 4242 4242 4242 4242.",
+    },
+    {
+        icon: ShieldCheck,
+        text: "The price is looked up again on the server at checkout.",
+    },
+    {
+        icon: PackageCheck,
+        text: `Up to ${MAX_QUANTITY} of each laptop per order.`,
+    },
+];
+usePageTitle(() => data.value?.name);
 </script>
 ````
 
@@ -15459,60 +15898,179 @@ onMounted(() => {
 </script>
 ````
 
-## File: resources/js/pages/Products.vue
+## File: resources/js/pages/Index.vue
 ````vue
 <template>
-    <BasePageTitle :title="activeCategory?.name ?? 'All laptops'">
-        {{ subtitle }}
-        <template #actions>
-            <label class="flex items-center gap-2 text-sm font-semibold">
-                Sort
-                <select
-                    v-model="sort"
-                    class="min-h-10 rounded-tag border border-ink-faint bg-tag px-3 font-normal"
+    <section aria-labelledby="hero-heading" class="-mt-2">
+        <div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+            <h1
+                id="hero-heading"
+                class="max-w-3xl font-condensed text-[2.4rem] leading-[0.95] font-black tracking-tight sm:text-6xl"
+            >
+                Laptops, priced at the shelf edge.
+            </h1>
+            <div class="flex items-center gap-2">
+                <BaseButton
+                    to="/products"
+                    variant="secondary"
+                    class="hidden! sm:inline-flex!"
                 >
-                    <option value="featured">Featured</option>
-                    <option value="price-asc">Price: low to high</option>
-                    <option value="price-desc">Price: high to low</option>
-                    <option value="name">Name</option>
-                </select>
-            </label>
-        </template>
-    </BasePageTitle>
-    <CategoryFilter
-        :categories="categories ?? []"
-        :active="category"
-        :query="route.query"
-        class="mb-10"
-    />
-    <ShowAllProducts :category="category" :sort="sort" />
+                    Browse all <ArrowRight :size="18" aria-hidden="true" />
+                </BaseButton>
+            </div>
+        </div>
+        <BaseLoadingSpinner v-if="!products && !error" class="mt-6" />
+        <p
+            v-else-if="error"
+            role="alert"
+            class="mt-6 border border-signal bg-tag p-6"
+        >
+            Error loading products
+        </p>
+        <ProductCarousel
+            v-else-if="slides.length"
+            :products="slides"
+            class="mt-6"
+        />
+        <BaseButton
+            to="/products"
+            variant="secondary"
+            block
+            class="mt-4 sm:hidden!"
+        >
+            Browse all laptops <ArrowRight :size="18" aria-hidden="true" />
+        </BaseButton>
+    </section>
+    <section
+        v-if="categories?.length"
+        aria-labelledby="aisles-heading"
+        class="mt-20"
+    >
+        <h2
+            id="aisles-heading"
+            class="font-condensed text-3xl font-black tracking-tight sm:text-4xl"
+        >
+            Shop by aisle
+        </h2>
+        <ul class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+            <li v-for="category in categories" :key="category.slug">
+                <RouterLink
+                    :to="{
+                        path: '/products',
+                        query: { category: category.slug },
+                    }"
+                    class="on-rail rail group relative flex min-h-28 flex-col justify-between gap-4 p-4 text-white no-underline sm:min-h-32 sm:p-5"
+                >
+                    <span
+                        class="absolute inset-x-0 top-0 h-1.5"
+                        :style="{ background: lineColor(category.slug) }"
+                        aria-hidden="true"
+                    />
+                    <span class="font-expanded text-lg font-black sm:text-xl">{{
+                        category.name
+                    }}</span>
+                    <span
+                        class="flex items-center justify-between text-sm text-white/75"
+                    >
+                        {{ category.products_count }}
+                        {{
+                            category.products_count === 1 ? "laptop" : "laptops"
+                        }}
+                        <ArrowRight
+                            :size="18"
+                            class="transition-transform group-hover:translate-x-1"
+                            aria-hidden="true"
+                        />
+                    </span>
+                </RouterLink>
+            </li>
+        </ul>
+    </section>
+    <section
+        v-if="byPrice.length"
+        aria-labelledby="range-heading"
+        class="mt-20"
+    >
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <h2
+                id="range-heading"
+                class="font-condensed text-3xl font-black tracking-tight sm:text-4xl"
+            >
+                Compare the range
+            </h2>
+            <p class="text-ink-soft">
+                Sorted by price. Select a model for its full data sheet.
+            </p>
+        </div>
+        <div class="mt-6"><RangeTable :products="byPrice" /></div>
+    </section>
+    <section
+        aria-labelledby="built-heading"
+        class="mt-20 grid gap-8 border-t-2 border-ink pt-10 lg:grid-cols-[1fr_1.4fr]"
+    >
+        <h2
+            id="built-heading"
+            class="font-condensed text-3xl font-black tracking-tight sm:text-4xl"
+        >
+            How this demo works
+        </h2>
+        <dl class="grid gap-6 sm:grid-cols-2">
+            <div v-for="fact in facts" :key="fact.term">
+                <dt class="font-bold">{{ fact.term }}</dt>
+                <dd class="mt-1 text-ink-soft">{{ fact.detail }}</dd>
+            </div>
+        </dl>
+    </section>
 </template>
 <script setup lang="ts">
 import { computed } from "vue";
-import { useRoute, useRouter, type LocationQueryRaw } from "vue-router";
-import BasePageTitle from "../components/base/BasePageTitle.vue";
-import CategoryFilter from "../components/Products/CategoryFilter.vue";
-import ShowAllProducts from "../components/Products/ShowAllProducts.vue";
-import { useCategories } from "../composables/useApi";
-const route = useRoute();
-const router = useRouter();
+import { ArrowRight } from "@lucide/vue";
+import BaseButton from "../components/base/BaseButton.vue";
+import BaseLoadingSpinner from "../components/base/BaseLoadingSpinner.vue";
+import ProductCarousel from "../components/Index/ProductCarousel.vue";
+import RangeTable from "../components/Index/RangeTable.vue";
+import { useCategories, useProducts } from "../composables/useApi";
+import { usePageTitle } from "../composables/usePageTitle";
+import { lineColor } from "../data/categories";
+const FEATURED_SLUG = "aurora-air-13";
+const { data: products, error } = useProducts();
 const { data: categories } = useCategories();
-const updateQuery = (changes: LocationQueryRaw) =>
-    router.replace({ query: { ...route.query, ...changes } });
-const category = computed(() => String(route.query.category ?? ""));
-const sort = computed({
-    get: () => String(route.query.sort ?? "featured"),
-    set: (value: string) =>
-        updateQuery({ sort: value === "featured" ? undefined : value }),
-});
-const activeCategory = computed(() =>
-    categories.value?.find((item) => item.slug === category.value),
+const list = computed(() => products.value ?? []);
+const featured = computed(
+    () =>
+        list.value.find((product) => product.slug === FEATURED_SLUG) ??
+        list.value[0],
 );
-const subtitle = computed(() =>
-    activeCategory.value
-        ? `${activeCategory.value.products_count} laptops in this aisle.`
-        : "Every model on one shelf. Filter by aisle or sort by price.",
+const slides = computed(() =>
+    featured.value
+        ? [
+              featured.value,
+              ...list.value.filter((product) => product !== featured.value),
+          ]
+        : [],
 );
+const byPrice = computed(() =>
+    [...list.value].sort((a, b) => a.price - b.price),
+);
+const facts = [
+    {
+        term: "Server-side prices",
+        detail: "The cart sends product IDs and quantities only. Laravel looks up every price and computes the total before charging.",
+    },
+    {
+        term: "Stripe test mode",
+        detail: "Card entry runs on Stripe Elements. Use 4242 4242 4242 4242 with any future date and CVC.",
+    },
+    {
+        term: "Laravel 13 and Vue 3.5",
+        detail: "A JSON API with form requests and API resources, consumed by a Vue SPA built with Vite and Tailwind CSS 4.",
+    },
+    {
+        term: "Tested end to end",
+        detail: "PHPUnit covers the API and checkout, Vitest the components, and Laravel Dusk drives the full flow in Chrome.",
+    },
+];
+usePageTitle(null);
 </script>
 ````
 
@@ -16295,166 +16853,6 @@ test("uses the singular, and announces additions and removals", async () => {
     store.setQuantity({ item: laptop, quantity: 1 });
     await nextTick();
     expect(live(container)?.textContent).toBe(one);
-});
-````
-
-## File: tests/Vue/Header/MobileMenu.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/vue";
-import { nextTick } from "vue";
-import { createPinia, setActivePinia } from "pinia";
-import MobileMenu from "../../../resources/js/components/Header/MobileMenu.vue";
-import { makeRouter, stubBrowserApis } from "./testRouter";
-let browser: ReturnType<typeof stubBrowserApis>;
-beforeEach(() => {
-    setActivePinia(createPinia());
-    browser = stubBrowserApis();
-});
-afterEach(() => vi.unstubAllGlobals());
-const renderMenu = async () => {
-    const router = makeRouter();
-    await router.push("/");
-    await router.isReady();
-    const view = render(MobileMenu, {
-        global: { plugins: [router], stubs: { transition: false } },
-    });
-    return { router, ...view };
-};
-const openMenu = async () => {
-    await fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
-    return screen.getByRole("dialog", { name: "Menu", hidden: true });
-};
-test("opens as a modal dialog, locks scrolling and focuses the first link", async () => {
-    await renderMenu();
-    const toggle = screen.getByRole("button", { name: "Open menu" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    const dialog = await openMenu();
-    await waitFor(() =>
-        expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled(),
-    );
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(document.documentElement.style.overflow).toBe("hidden");
-    await waitFor(() =>
-        expect(screen.getByRole("link", { name: /home/i })).toHaveFocus(),
-    );
-    expect(dialog).toBeInTheDocument();
-});
-test("the toggle closes the menu and focus returns to it", async () => {
-    await renderMenu();
-    await openMenu();
-    const toggle = screen.getAllByRole("button", { name: "Close menu" })[0];
-    if (!toggle) throw new Error("toggle missing");
-    await fireEvent.click(toggle);
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-    expect(document.documentElement.style.overflow).toBe("");
-    await waitFor(() =>
-        expect(screen.getByRole("button", { name: "Open menu" })).toHaveFocus(),
-    );
-});
-test("closes with Escape, the cancel event and the in-panel close button", async () => {
-    await renderMenu();
-    let dialog = await openMenu();
-    await fireEvent.keyDown(dialog, { key: "Escape" });
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-    dialog = await openMenu();
-    await fireEvent(dialog, new Event("cancel", { cancelable: true }));
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-    dialog = await openMenu();
-    const buttons = screen.getAllByRole("button", {
-        name: "Close menu",
-        hidden: true,
-    });
-    const inPanel = buttons.find((button) => dialog.contains(button));
-    if (!inPanel) throw new Error("close button missing");
-    await fireEvent.click(inPanel);
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-});
-test("closes on a backdrop click but not on clicks inside the panel", async () => {
-    await renderMenu();
-    const dialog = await openMenu();
-    await fireEvent.click(screen.getByText("Hyllekant"));
-    expect(screen.getByRole("dialog", { hidden: true })).toBeInTheDocument();
-    await fireEvent.click(dialog);
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-});
-test("closes when a link is followed or the route changes", async () => {
-    const { router } = await renderMenu();
-    await openMenu();
-    await fireEvent.click(
-        screen.getByRole("link", { name: /all laptops/i, hidden: true }),
-    );
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-    await waitFor(() =>
-        expect(router.currentRoute.value.fullPath).toBe("/products"),
-    );
-    await openMenu();
-    await router.push("/categories");
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-    // A route change is not a user dismissal, so focus is not pulled back.
-    expect(screen.getByRole("button", { name: "Open menu" })).not.toHaveFocus();
-});
-test("closes when the viewport grows to desktop and cleans up on unmount", async () => {
-    const { unmount } = await renderMenu();
-    await openMenu();
-    browser.emitViewport(false);
-    await Promise.resolve();
-    expect(screen.getByRole("dialog", { hidden: true })).toBeInTheDocument();
-    browser.emitViewport(true);
-    await waitFor(() =>
-        expect(screen.queryByRole("dialog", { hidden: true })).toBeNull(),
-    );
-    await openMenu();
-    unmount();
-    expect(browser.mediaQuery.removeEventListener).toHaveBeenCalledWith(
-        "change",
-        expect.any(Function),
-    );
-    expect(document.documentElement.style.overflow).toBe("");
-});
-test("unmounting while the menu is opening skips the modal and focus", async () => {
-    const { unmount } = await renderMenu();
-    // A plain click doesn't wait for Vue, so this unmount is queued before the
-    // open watcher resumes after its nextTick and the panel is already gone.
-    screen.getByRole("button", { name: "Open menu" }).click();
-    await nextTick(() => unmount());
-    await nextTick();
-    expect(HTMLDialogElement.prototype.showModal).not.toHaveBeenCalled();
-    expect(document.documentElement.style.overflow).toBe("");
-});
-test("offers sign-in, or the account once signed in", async () => {
-    const { router } = await renderMenu();
-    router.addRoute({ path: "/login", component: { template: "<div />" } });
-    router.addRoute({ path: "/account", component: { template: "<div />" } });
-    await openMenu();
-    expect(
-        screen.getByRole("link", { name: "Sign in", hidden: true }),
-    ).toHaveAttribute("href", "/login");
-    const { useAuth } = await import("../../../resources/js/store/useAuth");
-    useAuth().user = {
-        id: 1,
-        name: "Kari",
-        email: "k@example.com",
-        emailVerified: true,
-    };
-    await nextTick();
-    expect(
-        screen.getByRole("link", { name: "Your account", hidden: true }),
-    ).toHaveAttribute("href", "/account");
 });
 ````
 
@@ -17540,228 +17938,6 @@ defineProps<{ products: Product[] }>();
 </script>
 ````
 
-## File: resources/js/components/Products/SingleProduct.vue
-````vue
-<template>
-    <div
-        v-if="error"
-        role="alert"
-        class="mx-auto max-w-xl border border-rule bg-tag p-8 text-center"
-    >
-        <h1 class="text-2xl font-bold">This laptop isn't on the shelf</h1>
-        <p class="mt-2 text-ink-soft">
-            It may have been moved or the link is wrong.
-        </p>
-        <BaseButton to="/products" variant="secondary" class="mt-6"
-            >Browse all laptops</BaseButton
-        >
-    </div>
-    <BaseLoadingSpinner
-        v-else-if="!data"
-        label="Loading product ..."
-        :count="1"
-    />
-    <article v-else>
-        <nav aria-label="Breadcrumb" class="mb-6 text-sm text-ink-soft">
-            <ol class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                <li>
-                    <RouterLink to="/" class="hover:text-ink">Home</RouterLink>
-                </li>
-                <li aria-hidden="true">
-                    <ChevronRight :size="14" />
-                </li>
-                <li>
-                    <RouterLink to="/products" class="hover:text-ink"
-                        >All laptops</RouterLink
-                    >
-                </li>
-                <template v-if="category">
-                    <li aria-hidden="true">
-                        <ChevronRight :size="14" />
-                    </li>
-                    <li>
-                        <RouterLink
-                            :to="{
-                                path: '/products',
-                                query: { category: category.slug },
-                            }"
-                            class="hover:text-ink"
-                            >{{ category.name }}</RouterLink
-                        >
-                    </li>
-                </template>
-                <li aria-hidden="true">
-                    <ChevronRight :size="14" />
-                </li>
-                <li aria-current="page" class="font-semibold text-ink">
-                    {{ data.name }}
-                </li>
-            </ol>
-        </nav>
-        <div class="grid gap-8 lg:grid-cols-12 lg:gap-12">
-            <div class="lg:col-span-7">
-                <p class="mb-2 text-xs text-ink-faint">
-                    Item no. {{ data.id }}
-                </p>
-                <ProductStage
-                    :src="data.imageUrl"
-                    :alt="data.name"
-                    eager
-                    class="aspect-4/3 border border-rule"
-                />
-            </div>
-            <div class="lg:col-span-5 lg:pt-6">
-                <p
-                    v-if="category"
-                    class="inline-flex items-center gap-2 border border-rule bg-tag px-2.5 py-1 text-xs font-semibold tracking-wide text-ink-soft uppercase"
-                >
-                    <span
-                        class="size-2.5"
-                        :style="{ background: lineColor(category.slug) }"
-                        aria-hidden="true"
-                    />
-                    {{ category.name }}
-                </p>
-                <h1
-                    class="mt-3 font-condensed text-4xl leading-none font-black tracking-tight sm:text-5xl"
-                >
-                    {{ data.name }}
-                </h1>
-                <p
-                    v-if="summary"
-                    data-testid="spec-summary"
-                    class="mt-3 text-[1.05rem] text-ink-soft"
-                >
-                    {{ summary }}
-                </p>
-                <div class="mt-6 inline-block bg-price px-3 pt-3 pb-2">
-                    <Price :value="data.price" size="xl" />
-                </div>
-                <div
-                    class="mt-6 border border-dashed border-ink-faint bg-shelf p-5"
-                >
-                    <p
-                        class="inline-block bg-ink px-2 py-1 text-xs font-bold tracking-wide text-white uppercase"
-                    >
-                        Demo store
-                    </p>
-                    <ul class="mt-4 space-y-3 text-[0.95rem]">
-                        <li
-                            v-for="fact in demoFacts"
-                            :key="fact.text"
-                            class="flex items-start gap-3"
-                        >
-                            <component
-                                :is="fact.icon"
-                                :size="20"
-                                class="mt-0.5 shrink-0"
-                                aria-hidden="true"
-                            />
-                            <span>{{ fact.text }}</span>
-                        </li>
-                    </ul>
-                </div>
-                <AddToCartButton :product="data" size="lg" block class="mt-6" />
-                <p
-                    v-if="store.quantityOf(data.slug)"
-                    class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-4 text-sm"
-                    aria-live="polite"
-                >
-                    <span
-                        ><strong>{{ store.quantityOf(data.slug) }}</strong> in
-                        your cart</span
-                    >
-                    <RouterLink to="/checkout" class="font-semibold underline"
-                        >Go to checkout</RouterLink
-                    >
-                </p>
-            </div>
-        </div>
-        <div
-            class="mt-12 grid gap-8 border-t-2 border-ink pt-10 lg:grid-cols-12 lg:gap-12"
-        >
-            <section aria-labelledby="about-heading" class="lg:col-span-5">
-                <h2
-                    id="about-heading"
-                    class="font-expanded text-sm font-bold tracking-wide uppercase"
-                >
-                    About this laptop
-                </h2>
-                <p class="mt-4 max-w-prose text-[1.05rem] leading-relaxed">
-                    {{ data.description }}
-                </p>
-            </section>
-            <section
-                v-if="specs.length"
-                aria-labelledby="spec-heading"
-                class="lg:col-span-7"
-            >
-                <h2
-                    id="spec-heading"
-                    class="font-expanded text-sm font-bold tracking-wide uppercase"
-                >
-                    Product data sheet
-                </h2>
-                <dl class="mt-4 divide-y divide-rule border border-rule bg-tag">
-                    <div
-                        v-for="spec in specs"
-                        :key="spec.key"
-                        class="grid grid-cols-[8rem_1fr] gap-4 px-4 py-3 text-[0.95rem] sm:grid-cols-[10rem_1fr] sm:px-5"
-                    >
-                        <dt class="text-ink-soft">{{ spec.label }}</dt>
-                        <dd class="font-medium">{{ spec.value }}</dd>
-                    </div>
-                </dl>
-            </section>
-        </div>
-    </article>
-</template>
-<script setup lang="ts">
-import { computed } from "vue";
-import { useRoute } from "vue-router";
-import {
-    ChevronRight,
-    CreditCard,
-    PackageCheck,
-    ShieldCheck,
-} from "@lucide/vue";
-import BaseButton from "../base/BaseButton.vue";
-import BaseLoadingSpinner from "../base/BaseLoadingSpinner.vue";
-import Price from "./Price.vue";
-import ProductStage from "./ProductStage.vue";
-import AddToCartButton from "./AddToCartButton.vue";
-import { useProduct } from "../../composables/useApi";
-import { usePageTitle } from "../../composables/usePageTitle";
-import { MAX_QUANTITY, useCart } from "../../store/useCart";
-import { lineColor, primaryCategory } from "../../data/categories";
-import { specSheet, specSummary } from "../../utils/specs";
-const route = useRoute();
-const store = useCart();
-const { data, error } = useProduct(() => {
-    const { slug } = route.params;
-    return Array.isArray(slug) ? slug[0] : slug;
-});
-const category = computed(() => primaryCategory(data.value));
-const specs = computed(() => specSheet(data.value?.specs));
-const summary = computed(() => specSummary(data.value?.specs).join(" · "));
-const demoFacts = [
-    {
-        icon: CreditCard,
-        text: "Test payments only. Pay with card 4242 4242 4242 4242.",
-    },
-    {
-        icon: ShieldCheck,
-        text: "The price is looked up again on the server at checkout.",
-    },
-    {
-        icon: PackageCheck,
-        text: `Up to ${MAX_QUANTITY} of each laptop per order.`,
-    },
-];
-usePageTitle(() => data.value?.name);
-</script>
-````
-
 ## File: resources/js/composables/useAuthForm.ts
 ````typescript
 import { nextTick, shallowRef } from "vue";
@@ -17821,182 +17997,6 @@ export const useAuthForm = <T>(
     };
     return { busy, error, submit };
 };
-````
-
-## File: resources/js/pages/Index.vue
-````vue
-<template>
-    <section aria-labelledby="hero-heading" class="-mt-2">
-        <div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-            <h1
-                id="hero-heading"
-                class="max-w-3xl font-condensed text-[2.4rem] leading-[0.95] font-black tracking-tight sm:text-6xl"
-            >
-                Laptops, priced at the shelf edge.
-            </h1>
-            <div class="flex items-center gap-2">
-                <BaseButton
-                    to="/products"
-                    variant="secondary"
-                    class="hidden! sm:inline-flex!"
-                >
-                    Browse all <ArrowRight :size="18" aria-hidden="true" />
-                </BaseButton>
-            </div>
-        </div>
-        <BaseLoadingSpinner v-if="!products && !error" class="mt-6" />
-        <p
-            v-else-if="error"
-            role="alert"
-            class="mt-6 border border-signal bg-tag p-6"
-        >
-            Error loading products
-        </p>
-        <ProductCarousel
-            v-else-if="slides.length"
-            :products="slides"
-            class="mt-6"
-        />
-        <BaseButton
-            to="/products"
-            variant="secondary"
-            block
-            class="mt-4 sm:hidden!"
-        >
-            Browse all laptops <ArrowRight :size="18" aria-hidden="true" />
-        </BaseButton>
-    </section>
-    <section
-        v-if="categories?.length"
-        aria-labelledby="aisles-heading"
-        class="mt-20"
-    >
-        <h2
-            id="aisles-heading"
-            class="font-condensed text-3xl font-black tracking-tight sm:text-4xl"
-        >
-            Shop by aisle
-        </h2>
-        <ul class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <li v-for="category in categories" :key="category.slug">
-                <RouterLink
-                    :to="{
-                        path: '/products',
-                        query: { category: category.slug },
-                    }"
-                    class="on-rail rail group relative flex min-h-28 flex-col justify-between gap-4 p-4 text-white no-underline sm:min-h-32 sm:p-5"
-                >
-                    <span
-                        class="absolute inset-x-0 top-0 h-1.5"
-                        :style="{ background: lineColor(category.slug) }"
-                        aria-hidden="true"
-                    />
-                    <span class="font-expanded text-lg font-black sm:text-xl">{{
-                        category.name
-                    }}</span>
-                    <span
-                        class="flex items-center justify-between text-sm text-white/75"
-                    >
-                        {{ category.products_count }}
-                        {{
-                            category.products_count === 1 ? "laptop" : "laptops"
-                        }}
-                        <ArrowRight
-                            :size="18"
-                            class="transition-transform group-hover:translate-x-1"
-                            aria-hidden="true"
-                        />
-                    </span>
-                </RouterLink>
-            </li>
-        </ul>
-    </section>
-    <section
-        v-if="byPrice.length"
-        aria-labelledby="range-heading"
-        class="mt-20"
-    >
-        <div class="flex flex-wrap items-end justify-between gap-3">
-            <h2
-                id="range-heading"
-                class="font-condensed text-3xl font-black tracking-tight sm:text-4xl"
-            >
-                Compare the range
-            </h2>
-            <p class="text-ink-soft">
-                Sorted by price. Select a model for its full data sheet.
-            </p>
-        </div>
-        <div class="mt-6"><RangeTable :products="byPrice" /></div>
-    </section>
-    <section
-        aria-labelledby="built-heading"
-        class="mt-20 grid gap-8 border-t-2 border-ink pt-10 lg:grid-cols-[1fr_1.4fr]"
-    >
-        <h2
-            id="built-heading"
-            class="font-condensed text-3xl font-black tracking-tight sm:text-4xl"
-        >
-            How this demo works
-        </h2>
-        <dl class="grid gap-6 sm:grid-cols-2">
-            <div v-for="fact in facts" :key="fact.term">
-                <dt class="font-bold">{{ fact.term }}</dt>
-                <dd class="mt-1 text-ink-soft">{{ fact.detail }}</dd>
-            </div>
-        </dl>
-    </section>
-</template>
-<script setup lang="ts">
-import { computed } from "vue";
-import { ArrowRight } from "@lucide/vue";
-import BaseButton from "../components/base/BaseButton.vue";
-import BaseLoadingSpinner from "../components/base/BaseLoadingSpinner.vue";
-import ProductCarousel from "../components/Index/ProductCarousel.vue";
-import RangeTable from "../components/Index/RangeTable.vue";
-import { useCategories, useProducts } from "../composables/useApi";
-import { usePageTitle } from "../composables/usePageTitle";
-import { lineColor } from "../data/categories";
-const FEATURED_SLUG = "aurora-air-13";
-const { data: products, error } = useProducts();
-const { data: categories } = useCategories();
-const list = computed(() => products.value ?? []);
-const featured = computed(
-    () =>
-        list.value.find((product) => product.slug === FEATURED_SLUG) ??
-        list.value[0],
-);
-const slides = computed(() =>
-    featured.value
-        ? [
-              featured.value,
-              ...list.value.filter((product) => product !== featured.value),
-          ]
-        : [],
-);
-const byPrice = computed(() =>
-    [...list.value].sort((a, b) => a.price - b.price),
-);
-const facts = [
-    {
-        term: "Server-side prices",
-        detail: "The cart sends product IDs and quantities only. Laravel looks up every price and computes the total before charging.",
-    },
-    {
-        term: "Stripe test mode",
-        detail: "Card entry runs on Stripe Elements. Use 4242 4242 4242 4242 with any future date and CVC.",
-    },
-    {
-        term: "Laravel 13 and Vue 3.5",
-        detail: "A JSON API with form requests and API resources, consumed by a Vue SPA built with Vite and Tailwind CSS 4.",
-    },
-    {
-        term: "Tested end to end",
-        detail: "PHPUnit covers the API and checkout, Vitest the components, and Laravel Dusk drives the full flow in Chrome.",
-    },
-];
-usePageTitle(null);
-</script>
 ````
 
 ## File: tests/Vue/Account/Account.spec.ts
