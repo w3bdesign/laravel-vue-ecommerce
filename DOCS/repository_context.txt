@@ -460,6 +460,43 @@ vitest.config.ts
 
 # Files
 
+## File: .github/workflows/coverage.yml
+````yaml
+name: Coverage
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  vitest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      # Fails the job if any metric drops below the 90% thresholds in vitest.config.ts.
+      - name: Run Vitest with coverage
+        run: npm test
+      # Upload even when thresholds fail, so Codecov shows the drop.
+      - name: Upload coverage to Codecov
+        if: ${{ !cancelled() }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage/lcov.info
+          fail_ci_if_error: true
+````
+
 ## File: app/Http/Controllers/Api/CategoryController.php
 ````php
 <?php
@@ -6497,43 +6534,6 @@ export default defineConfig({
 });
 ````
 
-## File: .github/workflows/coverage.yml
-````yaml
-name: Coverage
-on:
-  push:
-    branches:
-      - main
-  pull_request:
-  workflow_dispatch:
-permissions:
-  contents: read
-jobs:
-  vitest:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: "26"
-          cache: npm
-      - name: Install dependencies
-        run: npm ci
-      # Fails the job if any metric drops below the 90% thresholds in vitest.config.ts.
-      - name: Run Vitest with coverage
-        run: npm test
-      # Upload even when thresholds fail, so Codecov shows the drop.
-      - name: Upload coverage to Codecov
-        if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage/lcov.info
-          fail_ci_if_error: true
-````
-
 ## File: .github/workflows/repomix.yml
 ````yaml
 name: Repository Documentation
@@ -11730,6 +11730,142 @@ test("drops the backdrop when there is no photo or it fails, until the src chang
 });
 ````
 
+## File: tests/Vue/Products/ShowallProducts.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, render, screen } from "@testing-library/vue";
+import { createPinia } from "pinia";
+import useSWRV from "swrv";
+import ShowAllProducts from "../../../resources/js/components/Products/ShowAllProducts.vue";
+import formatPrice from "../../../resources/js/utils/functions";
+import type { Product } from "../../../resources/js/types/api";
+import { RouterLink, swrvResponse } from "../helpers";
+vi.mock("swrv", () => ({ default: vi.fn() }));
+const products: Product[] = [
+    {
+        id: 1,
+        name: "Aurora Air 13",
+        price: 12990,
+        slug: "aurora-air-13",
+        description: "",
+        imageUrl: "/images/products/aurora-air-13.jpg",
+        specs: {
+            processor: "8-core",
+            memory: "16 GB",
+            storage: "512 GB",
+            display: "13.3 inch",
+        },
+        categories: [{ id: 1, name: "Ultrabooks", slug: "ultrabooks" }],
+    },
+    {
+        id: 2,
+        name: "Pebble Chromebook 14",
+        price: 4990,
+        slug: "pebble-chromebook-14",
+        description: "",
+        imageUrl: "/images/products/pebble-chromebook-14.jpg",
+        specs: {},
+        categories: [{ id: 2, name: "Everyday", slug: "everyday" }],
+    },
+];
+const renderList = (props: { category?: string; sort?: string } = {}) =>
+    render(ShowAllProducts, {
+        props,
+        global: {
+            plugins: [createPinia()],
+            components: { RouterLink },
+        },
+    });
+test("renders a shelf tag per product with name link, photo, specs and price", () => {
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse(products),
+    );
+    const { container } = renderList();
+    for (const product of products) {
+        const heading = screen.getByRole("heading", { name: product.name });
+        expect(heading.querySelector("a")).toBeInTheDocument();
+        expect(
+            screen.getByText(formatPrice(product.price).replace(/\s/g, " ")),
+        ).toBeInTheDocument();
+        expect(
+            container.querySelector(`img[src="${product.imageUrl}"]`),
+        ).toBeInTheDocument();
+    }
+    expect(screen.getByText("16 GB · 512 GB")).toBeInTheDocument();
+    expect(
+        screen.getAllByRole("button", { name: /add to cart/i }),
+    ).toHaveLength(products.length);
+});
+test("sorts by price when asked", () => {
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse(products),
+    );
+    renderList({ sort: "price-asc" });
+    const names = screen
+        .getAllByRole("heading")
+        .map((heading) => heading.textContent?.trim());
+    expect(names).toEqual(["Pebble Chromebook 14", "Aurora Air 13"]);
+});
+test("shows an error with a retry button that refetches", async () => {
+    const response = swrvResponse<Product[]>(undefined, new Error("boom"));
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(response);
+    renderList();
+    expect(screen.getByText("Error loading products")).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(response.mutate).toHaveBeenCalledTimes(1);
+});
+test("shows a loading shelf before data arrives", () => {
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse<Product[]>(undefined),
+    );
+    renderList();
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("No laptops on this shelf yet.")).toBeNull();
+});
+const third: Product = {
+    ...products[0]!,
+    id: 3,
+    name: "Basalt 16",
+    price: 8990,
+    slug: "basalt-16",
+};
+test.each([
+    ["price-desc", ["Aurora Air 13", "Basalt 16", "Pebble Chromebook 14"]],
+    ["name", ["Aurora Air 13", "Basalt 16", "Pebble Chromebook 14"]],
+    ["featured", ["Aurora Air 13", "Pebble Chromebook 14", "Basalt 16"]],
+    ["unknown", ["Aurora Air 13", "Pebble Chromebook 14", "Basalt 16"]],
+])("sort %s orders the shelf", (sort, expected) => {
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse([...products, third]),
+    );
+    renderList({ sort });
+    const names = screen
+        .getAllByRole("heading")
+        .map((heading) => heading.textContent?.trim());
+    expect(names).toEqual(expected);
+});
+test("requests the given category", () => {
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse(products),
+    );
+    renderList({ category: "gaming" });
+    const key = vi.mocked(useSWRV).mock.lastCall?.[0];
+    expect(typeof key === "function" ? key() : key).toBe(
+        "/api/products?category=gaming",
+    );
+});
+test("shows the empty state for an empty shelf", () => {
+    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
+        swrvResponse<Product[]>([]),
+    );
+    renderList({ category: "gaming" });
+    expect(
+        screen.getByText("No laptops on this shelf yet."),
+    ).toBeInTheDocument();
+});
+````
+
 ## File: tests/Vue/Router/guards.spec.ts
 ````typescript
 import { createPinia, setActivePinia } from "pinia";
@@ -12142,6 +12278,28 @@ PLACEHOLDER_LARGE_IMAGE_URL="changeme"
 
 VITE_PLACEHOLDER_SMALL_IMAGE_URL="${PLACEHOLDER_SMALL_IMAGE_URL}"
 VITE_PLACEHOLDER_LARGE_IMAGE_URL="${PLACEHOLDER_LARGE_IMAGE_URL}"
+````
+
+## File: .gitignore
+````
+/node_modules
+/public/hot
+/public/storage
+/storage/*.key
+/vendor
+.phpunit.result.cache
+Homestead.json
+Homestead.yaml
+npm-debug.log
+yarn-error.log
+/.idea
+/.vscode
+.env
+.env.testing
+/public/build
+/.phpunit.cache
+*.tsbuildinfo
+/coverage
 ````
 
 ## File: .phpstorm.meta.php
@@ -16500,6 +16658,124 @@ test("arrow keys on an empty track do nothing", async () => {
 });
 ````
 
+## File: tests/Vue/Products/SingleProduct.spec.ts
+````typescript
+import { fireEvent, render, screen } from "@testing-library/vue";
+import { createPinia, setActivePinia } from "pinia";
+import useSWRV from "swrv";
+import SingleProduct from "../../../resources/js/components/Products/SingleProduct.vue";
+import { useCart } from "../../../resources/js/store/useCart";
+import formatPrice from "../../../resources/js/utils/functions";
+import type { Product } from "../../../resources/js/types/api";
+import { RouterLink, swrvResponse } from "../helpers";
+vi.mock("swrv", () => ({ default: vi.fn() }));
+const route = vi.hoisted(() => ({
+    params: { slug: "kestrel-pro-14" } as { slug: string | string[] },
+}));
+vi.mock("vue-router", () => ({
+    useRoute: vi.fn(() => route),
+}));
+const product: Product = {
+    id: 3,
+    name: "Kestrel Pro 14",
+    price: 24990,
+    slug: "kestrel-pro-14",
+    imageUrl: "/images/products/kestrel-pro-14.jpg",
+    description: "A compact workstation.",
+    specs: { display: "14.5 inch OLED", memory: "32 GB" },
+    categories: [{ id: 2, name: "Creator", slug: "creator" }],
+};
+beforeEach(() => {
+    setActivePinia(createPinia());
+    route.params = { slug: "kestrel-pro-14" };
+});
+const renderProduct = () =>
+    render(SingleProduct, {
+        global: { components: { RouterLink } },
+    });
+const swrvKey = (): unknown => {
+    const key = vi.mocked(useSWRV).mock.lastCall?.[0];
+    return typeof key === "function" ? key() : key;
+};
+test("shows the product, its data sheet, and adds it to the cart", async () => {
+    vi.mocked(useSWRV<Product, Error>).mockReturnValue(swrvResponse(product));
+    const addToCart = vi.spyOn(useCart(), "addToCart");
+    render(SingleProduct, {
+        global: { components: { RouterLink } },
+    });
+    expect(
+        screen.getByRole("heading", { level: 1, name: product.name }),
+    ).toBeInTheDocument();
+    expect(
+        screen.getByText(formatPrice(product.price).replace(/\s/g, " ")),
+    ).toBeInTheDocument();
+    expect(screen.getByText(product.description)).toBeInTheDocument();
+    expect(screen.getByText("14.5 inch OLED")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Creator" })).toBeInTheDocument();
+    expect(screen.getByText("Item no. 3")).toBeInTheDocument();
+    expect(screen.getByTestId("spec-summary")).toHaveTextContent(
+        "32 GB · 14.5 inch OLED",
+    );
+    expect(screen.getByRole("img", { name: product.name })).toHaveAttribute(
+        "src",
+        product.imageUrl,
+    );
+    await fireEvent.click(screen.getByRole("button", { name: /add to cart/i }));
+    expect(addToCart).toHaveBeenCalledTimes(1);
+    expect(addToCart).toHaveBeenCalledWith({ item: product });
+});
+test("shows a not-found message when the product does not exist", () => {
+    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
+        swrvResponse<Product>(undefined, new Error("404")),
+    );
+    render(SingleProduct, {
+        global: { components: { RouterLink } },
+    });
+    expect(
+        screen.getByRole("heading", { name: "This laptop isn't on the shelf" }),
+    ).toBeInTheDocument();
+});
+test("shows a loading state until the product arrives", () => {
+    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
+        swrvResponse<Product>(undefined),
+    );
+    renderProduct();
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(swrvKey()).toBe("/api/product/kestrel-pro-14");
+});
+test("uses the first slug segment when the route param is repeated", () => {
+    route.params = { slug: ["kestrel-pro-14", "extra"] };
+    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
+        swrvResponse<Product>(undefined),
+    );
+    renderProduct();
+    expect(swrvKey()).toBe("/api/product/kestrel-pro-14");
+});
+test("names the page after the product and links to checkout once in the cart", async () => {
+    vi.mocked(useSWRV<Product, Error>).mockReturnValue(swrvResponse(product));
+    useCart().addToCart({ item: product });
+    renderProduct();
+    expect(document.title).toBe(`${product.name} · Hyllekant`);
+    expect(screen.getByText("1")).toBeInTheDocument();
+    expect(screen.getByText(/in your cart/)).toBeInTheDocument();
+    expect(
+        screen.getByRole("link", { name: "Go to checkout" }),
+    ).toBeInTheDocument();
+});
+test("skips the aisle crumb and data sheet when the product has neither", () => {
+    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
+        swrvResponse<Product>({ ...product, specs: {}, categories: [] }),
+    );
+    renderProduct();
+    expect(screen.queryByRole("link", { name: "Creator" })).toBeNull();
+    expect(screen.queryByText("Product data sheet")).toBeNull();
+    expect(screen.queryByTestId("spec-summary")).toBeNull();
+    expect(screen.getByText("About this laptop")).toBeInTheDocument();
+    expect(screen.queryByText(/in your cart/)).toBeNull();
+});
+````
+
 ## File: tests/Vue/Store/auth.spec.ts
 ````typescript
 import axios from "axios";
@@ -16614,28 +16890,6 @@ test("resendVerification posts to Fortify", async () => {
     await useAuth().resendVerification();
     expect(post).toHaveBeenCalledWith("/auth/email/verification-notification");
 });
-````
-
-## File: .gitignore
-````
-/node_modules
-/public/hot
-/public/storage
-/storage/*.key
-/vendor
-.phpunit.result.cache
-Homestead.json
-Homestead.yaml
-npm-debug.log
-yarn-error.log
-/.idea
-/.vscode
-.env
-.env.testing
-/public/build
-/.phpunit.cache
-*.tsbuildinfo
-/coverage
 ````
 
 ## File: DESIGN.md
@@ -18021,142 +18275,6 @@ test("a failed load can be retried", async () => {
 });
 ````
 
-## File: tests/Vue/Products/ShowallProducts.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/vue";
-import { createPinia } from "pinia";
-import useSWRV from "swrv";
-import ShowAllProducts from "../../../resources/js/components/Products/ShowAllProducts.vue";
-import formatPrice from "../../../resources/js/utils/functions";
-import type { Product } from "../../../resources/js/types/api";
-import { RouterLink, swrvResponse } from "../helpers";
-vi.mock("swrv", () => ({ default: vi.fn() }));
-const products: Product[] = [
-    {
-        id: 1,
-        name: "Aurora Air 13",
-        price: 12990,
-        slug: "aurora-air-13",
-        description: "",
-        imageUrl: "/images/products/aurora-air-13.jpg",
-        specs: {
-            processor: "8-core",
-            memory: "16 GB",
-            storage: "512 GB",
-            display: "13.3 inch",
-        },
-        categories: [{ id: 1, name: "Ultrabooks", slug: "ultrabooks" }],
-    },
-    {
-        id: 2,
-        name: "Pebble Chromebook 14",
-        price: 4990,
-        slug: "pebble-chromebook-14",
-        description: "",
-        imageUrl: "/images/products/pebble-chromebook-14.jpg",
-        specs: {},
-        categories: [{ id: 2, name: "Everyday", slug: "everyday" }],
-    },
-];
-const renderList = (props: { category?: string; sort?: string } = {}) =>
-    render(ShowAllProducts, {
-        props,
-        global: {
-            plugins: [createPinia()],
-            components: { RouterLink },
-        },
-    });
-test("renders a shelf tag per product with name link, photo, specs and price", () => {
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
-        swrvResponse(products),
-    );
-    const { container } = renderList();
-    for (const product of products) {
-        const heading = screen.getByRole("heading", { name: product.name });
-        expect(heading.querySelector("a")).toBeInTheDocument();
-        expect(
-            screen.getByText(formatPrice(product.price).replace(/\s/g, " ")),
-        ).toBeInTheDocument();
-        expect(
-            container.querySelector(`img[src="${product.imageUrl}"]`),
-        ).toBeInTheDocument();
-    }
-    expect(screen.getByText("16 GB · 512 GB")).toBeInTheDocument();
-    expect(
-        screen.getAllByRole("button", { name: /add to cart/i }),
-    ).toHaveLength(products.length);
-});
-test("sorts by price when asked", () => {
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
-        swrvResponse(products),
-    );
-    renderList({ sort: "price-asc" });
-    const names = screen
-        .getAllByRole("heading")
-        .map((heading) => heading.textContent?.trim());
-    expect(names).toEqual(["Pebble Chromebook 14", "Aurora Air 13"]);
-});
-test("shows an error with a retry button that refetches", async () => {
-    const response = swrvResponse<Product[]>(undefined, new Error("boom"));
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(response);
-    renderList();
-    expect(screen.getByText("Error loading products")).toBeInTheDocument();
-    await fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(response.mutate).toHaveBeenCalledTimes(1);
-});
-test("shows a loading shelf before data arrives", () => {
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
-        swrvResponse<Product[]>(undefined),
-    );
-    renderList();
-    expect(screen.queryByRole("heading")).toBeNull();
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.queryByText("No laptops on this shelf yet.")).toBeNull();
-});
-const third: Product = {
-    ...products[0]!,
-    id: 3,
-    name: "Basalt 16",
-    price: 8990,
-    slug: "basalt-16",
-};
-test.each([
-    ["price-desc", ["Aurora Air 13", "Basalt 16", "Pebble Chromebook 14"]],
-    ["name", ["Aurora Air 13", "Basalt 16", "Pebble Chromebook 14"]],
-    ["featured", ["Aurora Air 13", "Pebble Chromebook 14", "Basalt 16"]],
-    ["unknown", ["Aurora Air 13", "Pebble Chromebook 14", "Basalt 16"]],
-])("sort %s orders the shelf", (sort, expected) => {
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
-        swrvResponse([...products, third]),
-    );
-    renderList({ sort });
-    const names = screen
-        .getAllByRole("heading")
-        .map((heading) => heading.textContent?.trim());
-    expect(names).toEqual(expected);
-});
-test("requests the given category", () => {
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
-        swrvResponse(products),
-    );
-    renderList({ category: "gaming" });
-    const key = vi.mocked(useSWRV).mock.lastCall?.[0];
-    expect(typeof key === "function" ? key() : key).toBe(
-        "/api/products?category=gaming",
-    );
-});
-test("shows the empty state for an empty shelf", () => {
-    vi.mocked(useSWRV<Product[], Error>).mockReturnValue(
-        swrvResponse<Product[]>([]),
-    );
-    renderList({ category: "gaming" });
-    expect(
-        screen.getByText("No laptops on this shelf yet."),
-    ).toBeInTheDocument();
-});
-````
-
 ## File: composer.json
 ````json
 {
@@ -18945,124 +19063,6 @@ class ShopTest extends DuskTestCase
         });
     }
 }
-````
-
-## File: tests/Vue/Products/SingleProduct.spec.ts
-````typescript
-import { fireEvent, render, screen } from "@testing-library/vue";
-import { createPinia, setActivePinia } from "pinia";
-import useSWRV from "swrv";
-import SingleProduct from "../../../resources/js/components/Products/SingleProduct.vue";
-import { useCart } from "../../../resources/js/store/useCart";
-import formatPrice from "../../../resources/js/utils/functions";
-import type { Product } from "../../../resources/js/types/api";
-import { RouterLink, swrvResponse } from "../helpers";
-vi.mock("swrv", () => ({ default: vi.fn() }));
-const route = vi.hoisted(() => ({
-    params: { slug: "kestrel-pro-14" } as { slug: string | string[] },
-}));
-vi.mock("vue-router", () => ({
-    useRoute: vi.fn(() => route),
-}));
-const product: Product = {
-    id: 3,
-    name: "Kestrel Pro 14",
-    price: 24990,
-    slug: "kestrel-pro-14",
-    imageUrl: "/images/products/kestrel-pro-14.jpg",
-    description: "A compact workstation.",
-    specs: { display: "14.5 inch OLED", memory: "32 GB" },
-    categories: [{ id: 2, name: "Creator", slug: "creator" }],
-};
-beforeEach(() => {
-    setActivePinia(createPinia());
-    route.params = { slug: "kestrel-pro-14" };
-});
-const renderProduct = () =>
-    render(SingleProduct, {
-        global: { components: { RouterLink } },
-    });
-const swrvKey = (): unknown => {
-    const key = vi.mocked(useSWRV).mock.lastCall?.[0];
-    return typeof key === "function" ? key() : key;
-};
-test("shows the product, its data sheet, and adds it to the cart", async () => {
-    vi.mocked(useSWRV<Product, Error>).mockReturnValue(swrvResponse(product));
-    const addToCart = vi.spyOn(useCart(), "addToCart");
-    render(SingleProduct, {
-        global: { components: { RouterLink } },
-    });
-    expect(
-        screen.getByRole("heading", { level: 1, name: product.name }),
-    ).toBeInTheDocument();
-    expect(
-        screen.getByText(formatPrice(product.price).replace(/\s/g, " ")),
-    ).toBeInTheDocument();
-    expect(screen.getByText(product.description)).toBeInTheDocument();
-    expect(screen.getByText("14.5 inch OLED")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Creator" })).toBeInTheDocument();
-    expect(screen.getByText("Item no. 3")).toBeInTheDocument();
-    expect(screen.getByTestId("spec-summary")).toHaveTextContent(
-        "32 GB · 14.5 inch OLED",
-    );
-    expect(screen.getByRole("img", { name: product.name })).toHaveAttribute(
-        "src",
-        product.imageUrl,
-    );
-    await fireEvent.click(screen.getByRole("button", { name: /add to cart/i }));
-    expect(addToCart).toHaveBeenCalledTimes(1);
-    expect(addToCart).toHaveBeenCalledWith({ item: product });
-});
-test("shows a not-found message when the product does not exist", () => {
-    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
-        swrvResponse<Product>(undefined, new Error("404")),
-    );
-    render(SingleProduct, {
-        global: { components: { RouterLink } },
-    });
-    expect(
-        screen.getByRole("heading", { name: "This laptop isn't on the shelf" }),
-    ).toBeInTheDocument();
-});
-test("shows a loading state until the product arrives", () => {
-    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
-        swrvResponse<Product>(undefined),
-    );
-    renderProduct();
-    expect(screen.queryByRole("heading")).toBeNull();
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(swrvKey()).toBe("/api/product/kestrel-pro-14");
-});
-test("uses the first slug segment when the route param is repeated", () => {
-    route.params = { slug: ["kestrel-pro-14", "extra"] };
-    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
-        swrvResponse<Product>(undefined),
-    );
-    renderProduct();
-    expect(swrvKey()).toBe("/api/product/kestrel-pro-14");
-});
-test("names the page after the product and links to checkout once in the cart", async () => {
-    vi.mocked(useSWRV<Product, Error>).mockReturnValue(swrvResponse(product));
-    useCart().addToCart({ item: product });
-    renderProduct();
-    expect(document.title).toBe(`${product.name} · Hyllekant`);
-    expect(screen.getByText("1")).toBeInTheDocument();
-    expect(screen.getByText(/in your cart/)).toBeInTheDocument();
-    expect(
-        screen.getByRole("link", { name: "Go to checkout" }),
-    ).toBeInTheDocument();
-});
-test("skips the aisle crumb and data sheet when the product has neither", () => {
-    vi.mocked(useSWRV<Product, Error>).mockReturnValue(
-        swrvResponse<Product>({ ...product, specs: {}, categories: [] }),
-    );
-    renderProduct();
-    expect(screen.queryByRole("link", { name: "Creator" })).toBeNull();
-    expect(screen.queryByText("Product data sheet")).toBeNull();
-    expect(screen.queryByTestId("spec-summary")).toBeNull();
-    expect(screen.getByText("About this laptop")).toBeInTheDocument();
-    expect(screen.queryByText(/in your cart/)).toBeNull();
-});
 ````
 
 ## File: CLAUDE.md
