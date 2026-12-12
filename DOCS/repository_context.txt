@@ -19197,7 +19197,7 @@ Tokens are defined in `resources/css/app.css` (`@theme`). Follow `DESIGN.md` whe
         "prettier": "3.10.2",
         "tailwindcss": "4.3.5",
         "typescript": "^6.0.3",
-        "vite": "8.4.1",
+        "vite": "8.4.2",
         "vitest": "5.1.2",
         "vue-tsc": "^3.3.14"
     },
