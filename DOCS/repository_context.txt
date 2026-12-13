@@ -5246,6 +5246,206 @@ export const stubBrowserApis = () => {
 };
 ````
 
+## File: tests/Vue/Index/ProductCarousel.spec.ts
+````typescript
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, render, screen, within } from "@testing-library/vue";
+import ProductCarousel from "../../../resources/js/components/Index/ProductCarousel.vue";
+import formatPrice from "../../../resources/js/utils/functions";
+import { makeRouter, products } from "../Products/fixtures";
+const WIDTH = 1000;
+const renderCarousel = async (list = products) => {
+    const router = makeRouter();
+    await router.push("/");
+    await router.isReady();
+    const view = render(ProductCarousel, {
+        props: { products: list },
+        global: { plugins: [router] },
+    });
+    const track = document.getElementById("hero-carousel");
+    if (!track) throw new Error("carousel track not rendered");
+    Object.defineProperty(track, "clientWidth", {
+        value: WIDTH,
+        configurable: true,
+    });
+    const scrollTo = vi.fn();
+    track.scrollTo = scrollTo;
+    return { ...view, track, scrollTo };
+};
+const current = () =>
+    screen
+        .getAllByRole("button", { name: /^Show slide/ })
+        .find((dot) => dot.getAttribute("aria-current") === "true")
+        ?.getAttribute("aria-label");
+const mockReducedMotion = (reduce: boolean) =>
+    vi.stubGlobal(
+        "matchMedia",
+        vi.fn((query: string) => ({
+            matches: reduce && query.includes("reduce"),
+            media: query,
+        })),
+    );
+afterEach(() => {
+    vi.unstubAllGlobals();
+});
+test("renders one equal slide per product with its name and price", async () => {
+    await renderCarousel();
+    const slides = within(
+        screen.getByRole("region", { name: "Featured laptops" }),
+    ).getAllByRole("article");
+    expect(slides).toHaveLength(3);
+    expect(slides[0]).toHaveAttribute("aria-label", "1 of 3");
+    expect(
+        within(slides[0]!).getByRole("heading", { level: 2 }),
+    ).toHaveTextContent("Aurora Air 13");
+    expect(
+        within(slides[1]!).getByText(formatPrice(4990).replace(/\s/g, " ")),
+    ).toBeInTheDocument();
+    expect(within(slides[2]!).getByRole("link")).toHaveAttribute(
+        "href",
+        "/product/kestrel-pro-14",
+    );
+});
+test("next and previous scroll by one slide and wrap around", async () => {
+    mockReducedMotion(false);
+    const { scrollTo } = await renderCarousel();
+    expect(current()).toBe("Show slide 1: Aurora Air 13");
+    await fireEvent.click(screen.getByRole("button", { name: "Next laptop" }));
+    expect(scrollTo).toHaveBeenLastCalledWith({
+        left: WIDTH,
+        behavior: "smooth",
+    });
+    expect(current()).toBe("Show slide 2: Pebble Chromebook 14");
+    await fireEvent.click(
+        screen.getByRole("button", { name: "Previous laptop" }),
+    );
+    await fireEvent.click(
+        screen.getByRole("button", { name: "Previous laptop" }),
+    );
+    expect(scrollTo).toHaveBeenLastCalledWith({
+        left: 2 * WIDTH,
+        behavior: "smooth",
+    });
+    expect(current()).toBe("Show slide 3: Kestrel Pro 14");
+    await fireEvent.click(screen.getByRole("button", { name: "Next laptop" }));
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: 0, behavior: "smooth" });
+});
+test("dots jump to a slide and the counter follows", async () => {
+    const { scrollTo } = await renderCarousel();
+    await fireEvent.click(
+        screen.getByRole("button", { name: "Show slide 3: Kestrel Pro 14" }),
+    );
+    expect(scrollTo).toHaveBeenLastCalledWith(
+        expect.objectContaining({ left: 2 * WIDTH }),
+    );
+    expect(current()).toBe("Show slide 3: Kestrel Pro 14");
+    expect(screen.getByText("3 / 3")).toBeInTheDocument();
+});
+test("arrow keys on the track move between slides", async () => {
+    const { track, scrollTo } = await renderCarousel();
+    await fireEvent.keyDown(track, { key: "ArrowRight" });
+    expect(scrollTo).toHaveBeenLastCalledWith(
+        expect.objectContaining({ left: WIDTH }),
+    );
+    await fireEvent.keyDown(track, { key: "ArrowLeft" });
+    expect(scrollTo).toHaveBeenLastCalledWith(
+        expect.objectContaining({ left: 0 }),
+    );
+});
+test("jumps without smooth scrolling when reduced motion is preferred", async () => {
+    mockReducedMotion(true);
+    const { scrollTo } = await renderCarousel();
+    await fireEvent.click(screen.getByRole("button", { name: "Next laptop" }));
+    expect(scrollTo).toHaveBeenLastCalledWith({
+        left: WIDTH,
+        behavior: "auto",
+    });
+});
+test("syncs the active dot with swipes and native scrolling", async () => {
+    const { track } = await renderCarousel();
+    track.scrollLeft = 1.6 * WIDTH;
+    await fireEvent.scroll(track);
+    expect(current()).toBe("Show slide 3: Kestrel Pro 14");
+    track.scrollLeft = 9 * WIDTH;
+    await fireEvent.scroll(track);
+    expect(current()).toBe("Show slide 3: Kestrel Pro 14");
+});
+test("ignores scroll events before the track has a width", async () => {
+    const { track } = await renderCarousel();
+    Object.defineProperty(track, "clientWidth", { value: 0 });
+    track.scrollLeft = 500;
+    await fireEvent.scroll(track);
+    expect(current()).toBe("Show slide 1: Aurora Air 13");
+});
+test("hides the controls and the track tab stop for a single product", async () => {
+    const { track } = await renderCarousel(products.slice(0, 1));
+    expect(screen.queryByRole("button", { name: "Next laptop" })).toBeNull();
+    expect(track).not.toHaveAttribute("tabindex");
+    expect(track).not.toHaveAttribute("aria-label");
+});
+test("mid-animation scroll events don't pull back a programmatic move", async () => {
+    vi.useFakeTimers();
+    const { track, scrollTo } = await renderCarousel();
+    const next = screen.getByRole("button", { name: "Next laptop" });
+    await fireEvent.click(next);
+    // Smooth scroll toward slide 2 is under way, still nearer slide 1.
+    track.scrollLeft = 0.3 * WIDTH;
+    await fireEvent.scroll(track);
+    expect(current()).toBe("Show slide 2: Pebble Chromebook 14");
+    // A second press continues from the target, not the in-between position.
+    await fireEvent.click(next);
+    expect(scrollTo).toHaveBeenLastCalledWith(
+        expect.objectContaining({ left: 2 * WIDTH }),
+    );
+    // Arriving releases the lock, so later swipes are tracked again.
+    track.scrollLeft = 2 * WIDTH;
+    await fireEvent.scroll(track);
+    track.scrollLeft = 1 * WIDTH;
+    await fireEvent.scroll(track);
+    expect(current()).toBe("Show slide 2: Pebble Chromebook 14");
+    vi.useRealTimers();
+});
+test("scrollend and the timeout fallback both resume scroll tracking", async () => {
+    vi.useFakeTimers();
+    const { track } = await renderCarousel();
+    await fireEvent.click(screen.getByRole("button", { name: "Next laptop" }));
+    track.scrollLeft = 2 * WIDTH;
+    await fireEvent(track, new Event("scrollend"));
+    expect(current()).toBe("Show slide 3: Kestrel Pro 14");
+    await fireEvent.click(screen.getByRole("button", { name: "Next laptop" }));
+    vi.advanceTimersByTime(1000);
+    track.scrollLeft = 1 * WIDTH;
+    await fireEvent.scroll(track);
+    expect(current()).toBe("Show slide 2: Pebble Chromebook 14");
+    vi.useRealTimers();
+});
+test("only the visible slide's link is a tab stop", async () => {
+    await renderCarousel();
+    const links = () =>
+        within(screen.getByRole("region", { name: "Featured laptops" }))
+            .getAllByRole("link")
+            .map((link) => link.getAttribute("tabindex"));
+    expect(links()).toEqual([null, "-1", "-1"]);
+    await fireEvent.click(screen.getByRole("button", { name: "Next laptop" }));
+    expect(links()).toEqual(["-1", null, "-1"]);
+});
+test("clamps the active slide when the product list shrinks", async () => {
+    const { rerender } = await renderCarousel();
+    await fireEvent.click(
+        screen.getByRole("button", { name: "Show slide 3: Kestrel Pro 14" }),
+    );
+    await rerender({ products: products.slice(0, 2) });
+    expect(current()).toBe("Show slide 2: Pebble Chromebook 14");
+    expect(screen.getByText("2 / 2")).toBeInTheDocument();
+});
+test("arrow keys on an empty track do nothing", async () => {
+    const { track, scrollTo } = await renderCarousel([]);
+    await fireEvent.keyDown(track, { key: "ArrowRight" });
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(within(track).queryAllByRole("article")).toHaveLength(0);
+});
+````
+
 ## File: tests/Vue/Index/RangeTable.spec.ts
 ````typescript
 import "@testing-library/jest-dom/vitest";
@@ -9622,6 +9822,216 @@ onBeforeUnmount(() => {
 </script>
 ````
 
+## File: resources/js/components/Index/ProductCarousel.vue
+````vue
+<template>
+    <section aria-roledescription="carousel" aria-label="Featured laptops">
+        <div
+            id="hero-carousel"
+            ref="track"
+            :tabindex="browsable ? 0 : undefined"
+            :aria-label="
+                browsable
+                    ? 'Slides. Use the left and right arrow keys to browse.'
+                    : undefined
+            "
+            class="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            @scroll.passive="syncIndex"
+            @scrollend="settle"
+            @keydown.left.prevent="step(-1)"
+            @keydown.right.prevent="step(1)"
+        >
+            <article
+                v-for="(product, index) in products"
+                :key="product.id"
+                aria-roledescription="slide"
+                :aria-label="`${index + 1} of ${products.length}`"
+                class="w-full shrink-0 snap-center"
+            >
+                <RouterLink
+                    :to="{
+                        name: 'single.product',
+                        params: { slug: product.slug },
+                    }"
+                    :tabindex="index === active ? undefined : -1"
+                    class="group relative block no-underline after:pointer-events-none after:absolute after:inset-0 after:z-10 focus-visible:outline-none focus-visible:after:shadow-[inset_0_0_0_3px_var(--color-ink),inset_0_0_0_5px_var(--color-tag)]"
+                >
+                    <ProductStage
+                        :src="product.imageUrl"
+                        :eager="index === 0"
+                        class="aspect-4/3 sm:aspect-auto sm:h-[min(52vh,26rem)]"
+                    />
+                    <div class="rail h-2.5" aria-hidden="true" />
+                    <div
+                        class="relative flex h-16 items-center justify-between gap-4 border border-t-0 border-rule bg-tag px-4 sm:h-20 sm:px-6"
+                    >
+                        <span
+                            class="absolute inset-x-0 top-0 h-1"
+                            :style="{
+                                background: lineColor(
+                                    primaryCategory(product)?.slug,
+                                ),
+                            }"
+                            aria-hidden="true"
+                        />
+                        <h2
+                            class="line-clamp-2 min-w-0 font-expanded text-base leading-tight font-bold group-hover:underline group-focus-visible:underline sm:line-clamp-1 sm:text-2xl"
+                        >
+                            {{ product.name }}
+                        </h2>
+                        <span
+                            class="shrink-0 bg-price px-2.5 pt-2 pb-1.5 text-ink"
+                        >
+                            <Price :value="product.price" size="md" />
+                        </span>
+                    </div>
+                </RouterLink>
+            </article>
+        </div>
+        <div
+            v-if="browsable"
+            class="mt-4 flex items-center justify-between gap-4"
+        >
+            <button
+                type="button"
+                class="inline-flex size-11 shrink-0 items-center justify-center rounded-tag border border-ink bg-tag hover:bg-shelf-deep"
+                aria-label="Previous laptop"
+                aria-controls="hero-carousel"
+                @click="step(-1)"
+            >
+                <ChevronLeft :size="20" aria-hidden="true" />
+            </button>
+            <p
+                class="text-sm font-semibold tabular-nums sm:hidden"
+                aria-live="polite"
+            >
+                {{ active + 1 }} / {{ products.length }}
+            </p>
+            <ol class="hidden flex-wrap items-center justify-center sm:flex">
+                <li v-for="(product, index) in products" :key="product.id">
+                    <button
+                        type="button"
+                        class="group grid size-6 place-items-center"
+                        :aria-label="`Show slide ${index + 1}: ${product.name}`"
+                        :aria-current="index === active ? 'true' : undefined"
+                        aria-controls="hero-carousel"
+                        @click="goTo(index)"
+                    >
+                        <span
+                            class="block size-2.5 rounded-full border border-ink transition-colors"
+                            :class="
+                                index === active
+                                    ? 'bg-ink'
+                                    : 'bg-tag group-hover:bg-shelf-deep'
+                            "
+                            aria-hidden="true"
+                        />
+                    </button>
+                </li>
+            </ol>
+            <button
+                type="button"
+                class="inline-flex size-11 shrink-0 items-center justify-center rounded-tag border border-ink bg-tag hover:bg-shelf-deep"
+                aria-label="Next laptop"
+                aria-controls="hero-carousel"
+                @click="step(1)"
+            >
+                <ChevronRight :size="20" aria-hidden="true" />
+            </button>
+        </div>
+    </section>
+</template>
+<script setup lang="ts">
+import {
+    computed,
+    onBeforeUnmount,
+    shallowRef,
+    useTemplateRef,
+    watch,
+} from "vue";
+import { ChevronLeft, ChevronRight } from "@lucide/vue";
+import Price from "../Products/Price.vue";
+import ProductStage from "../Products/ProductStage.vue";
+import { lineColor, primaryCategory } from "../../data/categories";
+import type { Product } from "../../types/api";
+const { products } = defineProps<{ products: Product[] }>();
+/** Quiet time after the last scroll event before tracking resumes without `scrollend`. */
+const SETTLE_FALLBACK_MS = 1000;
+const track = useTemplateRef<HTMLElement>("track");
+const active = shallowRef(0);
+const browsable = computed(() => products.length > 1);
+/**
+ * The slide a programmatic scroll is heading for. While set, intermediate
+ * scroll positions are ignored so the dots, the counter and repeated
+ * next/prev presses aren't pulled back mid-animation.
+ */
+let pending: number | null = null;
+let settleTimer: ReturnType<typeof setTimeout> | undefined;
+const clearPending = () => {
+    pending = null;
+    clearTimeout(settleTimer);
+};
+/** Release the lock once scrolling has been quiet for a while (no `scrollend` support). */
+const armFallback = () => {
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(clearPending, SETTLE_FALLBACK_MS);
+};
+const prefersReducedMotion = () =>
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const indexAt = (el: HTMLElement) =>
+    Math.min(
+        products.length - 1,
+        Math.max(0, Math.round(el.scrollLeft / el.clientWidth)),
+    );
+const goTo = (index: number) => {
+    const count = products.length;
+    if (!track.value || count === 0) {
+        return;
+    }
+    const target = ((index % count) + count) % count;
+    active.value = target;
+    pending = target;
+    armFallback();
+    track.value.scrollTo({
+        left: target * track.value.clientWidth,
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
+};
+const step = (delta: number) => goTo(active.value + delta);
+const syncIndex = () => {
+    const el = track.value;
+    if (!el || el.clientWidth === 0) {
+        return;
+    }
+    const index = indexAt(el);
+    if (pending !== null) {
+        // Arrived (instant scrolls land here at once); otherwise still moving.
+        if (Math.abs(el.scrollLeft - pending * el.clientWidth) < 2) {
+            clearPending();
+        } else {
+            armFallback();
+        }
+        return;
+    }
+    active.value = index;
+};
+/** Native `scrollend`: any scroll, programmatic or a swipe, has come to rest. */
+const settle = () => {
+    clearPending();
+    syncIndex();
+};
+watch(
+    () => products.length,
+    (count) => {
+        clearPending();
+        active.value = Math.min(active.value, Math.max(0, count - 1));
+    },
+);
+onBeforeUnmount(() => clearTimeout(settleTimer));
+</script>
+````
+
 ## File: resources/js/components/Index/RangeTable.vue
 ````vue
 <template>
@@ -11382,6 +11792,148 @@ abstract class Page extends BasePage
 }
 ````
 
+## File: tests/Browser/ShopTest.php
+````php
+<?php
+namespace Tests\Browser;
+use App\Models\Product;
+use Laravel\Dusk\Browser;
+use Tests\DuskTestCase;
+class ShopTest extends DuskTestCase
+{
+    private const CART_COUNT = '[dusk=cart-count]';
+    private const SITE_SEARCH = '#site-search';
+    private const MENU_TOGGLE = '[aria-controls=mobile-menu]';
+    private const MOBILE_MENU = '#mobile-menu';
+    private const ADD_TO_CART = 'Add To Cart';
+    private function product(): Product
+    {
+        return Product::query()->orderBy('id')->first()
+            ?? Product::factory()->create(['price' => 500]);
+    }
+    /**
+     * Fail on JavaScript errors originating from our own bundle.
+     */
+    private function assertNoAppConsoleErrors(Browser $browser): void
+    {
+        $appUrl = config('app.url');
+        $appHost = is_string($appUrl) ? parse_url($appUrl, PHP_URL_HOST) : null;
+        $this->assertIsString($appHost, 'APP_URL must include a host.');
+        $errors = [];
+        foreach ($browser->driver->manage()->getLog('browser') as $entry) {
+            if (! is_array($entry) || ($entry['level'] ?? null) !== 'SEVERE' || ! is_string($entry['message'] ?? null)) {
+                continue;
+            }
+            $message = $entry['message'];
+            // External resources (faker image hosts, js.stripe.com) are outside the app's control.
+            if (str_contains($message, $appHost) && ! str_contains($message, 'Failed to load resource')) {
+                $errors[] = $message;
+            }
+        }
+        $this->assertEmpty($errors, "Console errors:\n".implode("\n", $errors));
+    }
+    public function test_home_carousel_opens_a_product(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $browser->visit('/')
+                ->waitFor('#hero-carousel')
+                ->assertSee('Shop by aisle')
+                ->assertSee('Compare the range')
+                ->click('[aria-label^="Show slide 2:"]')
+                ->waitFor('[aria-label^="Show slide 2:"][aria-current=true]')
+                ->click('[aria-label="Next laptop"]')
+                ->waitFor('[aria-label^="Show slide 3:"][aria-current=true]')
+                ->screenshot('home')
+                ->click('#hero-carousel > article:nth-child(3) a')
+                ->waitUntil("window.location.hash.startsWith('#/product/')")
+                ->waitFor('#spec-heading')
+                ->assertSee(self::ADD_TO_CART);
+            $this->assertNoAppConsoleErrors($browser);
+        });
+    }
+    public function test_search_opens_a_product(): void
+    {
+        $product = $this->product();
+        $this->browse(function (Browser $browser) use ($product) {
+            $browser->visit('/')
+                ->waitFor(self::SITE_SEARCH)
+                ->type(self::SITE_SEARCH, substr($product->name, 0, 6))
+                ->waitFor('#search-results [role=option]')
+                ->assertSeeIn('#search-results', $product->name)
+                ->keys(self::SITE_SEARCH, '{arrow_down}', '{enter}')
+                ->waitUntil("window.location.hash === '#/product/{$product->slug}'")
+                ->waitFor('#spec-heading');
+            $this->assertNoAppConsoleErrors($browser);
+        });
+    }
+    public function test_mobile_menu_opens_and_closes_with_escape(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $browser->resize(390, 844)
+                ->visit('/')
+                ->waitFor(self::MENU_TOGGLE)
+                ->click(self::MENU_TOGGLE)
+                ->waitFor(self::MOBILE_MENU)
+                ->assertSeeIn(self::MOBILE_MENU, 'All laptops')
+                ->keys(self::MOBILE_MENU.' a', '{escape}')
+                ->waitUntilMissing(self::MOBILE_MENU)
+                ->assertFocused(self::MENU_TOGGLE);
+            $browser->resize(1440, 900);
+        });
+    }
+    public function test_products_page_lists_products(): void
+    {
+        $product = $this->product();
+        $this->browse(function (Browser $browser) use ($product) {
+            $browser->visit('/#/products')
+                ->waitForText($product->name)
+                ->assertPresent('a[href="#/product/'.$product->slug.'"]')
+                ->screenshot('products');
+            $this->assertNoAppConsoleErrors($browser);
+        });
+    }
+    public function test_product_can_be_added_to_cart_and_checked_out(): void
+    {
+        $product = $this->product();
+        $this->browse(function (Browser $browser) use ($product) {
+            $browser->visit('/')
+                ->script('window.localStorage.clear();');
+            $browser->refresh()
+                ->visit('/#/product/'.$product->slug)
+                ->waitForText(self::ADD_TO_CART)
+                ->assertSee($product->name)
+                ->press(self::ADD_TO_CART)
+                ->press(self::ADD_TO_CART)
+                ->waitForTextIn(self::CART_COUNT, '2')
+                ->assertSee('2 in your cart')
+                ->screenshot('product')
+                ->click('[dusk=cart-link]');
+            $browser
+                ->waitForText('Cart summary')
+                ->assertSee($product->name)
+                ->type('input[name=firstName]', 'Ola')
+                ->type('input[name=lastName]', 'Nordmann')
+                ->type('input[name=address]', 'Karl Johans gate 1')
+                ->type('input[name=zipcode]', '0154')
+                ->type('input[name=city]', 'Oslo')
+                ->type('input[name=state]', 'Oslo')
+                ->type('input[name=email]', 'ola@example.com')
+                ->press('Save details')
+                ->waitForText('Ola Nordmann')
+                ->assertSee('Stripe payment')
+                ->assertSee('ola@example.com')
+                ->assertPresent('#card-element')
+                ->assertSee('Submit order')
+                ->screenshot('checkout')
+                ->press('Remove')
+                ->waitForText('Cart is currently empty')
+                ->assertSeeIn(self::CART_COUNT, '0');
+            $this->assertNoAppConsoleErrors($browser);
+        });
+    }
+}
+````
+
 ## File: tests/Feature/CheckoutTest.php
 ````php
 <?php
@@ -12488,206 +13040,6 @@ test("offers sign-in, or the account once signed in", async () => {
     expect(
         screen.getByRole("link", { name: "Your account", hidden: true }),
     ).toHaveAttribute("href", "/account");
-});
-````
-
-## File: tests/Vue/Index/ProductCarousel.spec.ts
-````typescript
-import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, within } from "@testing-library/vue";
-import ProductCarousel from "../../../resources/js/components/Index/ProductCarousel.vue";
-import formatPrice from "../../../resources/js/utils/functions";
-import { makeRouter, products } from "../Products/fixtures";
-const WIDTH = 1000;
-const renderCarousel = async (list = products) => {
-    const router = makeRouter();
-    await router.push("/");
-    await router.isReady();
-    const view = render(ProductCarousel, {
-        props: { products: list },
-        global: { plugins: [router] },
-    });
-    const track = document.getElementById("hero-carousel");
-    if (!track) throw new Error("carousel track not rendered");
-    Object.defineProperty(track, "clientWidth", {
-        value: WIDTH,
-        configurable: true,
-    });
-    const scrollTo = vi.fn();
-    track.scrollTo = scrollTo;
-    return { ...view, track, scrollTo };
-};
-const current = () =>
-    screen
-        .getAllByRole("button", { name: /^Show slide/ })
-        .find((dot) => dot.getAttribute("aria-current") === "true")
-        ?.getAttribute("aria-label");
-const mockReducedMotion = (reduce: boolean) =>
-    vi.stubGlobal(
-        "matchMedia",
-        vi.fn((query: string) => ({
-            matches: reduce && query.includes("reduce"),
-            media: query,
-        })),
-    );
-afterEach(() => {
-    vi.unstubAllGlobals();
-});
-test("renders one equal slide per product with its name and price", async () => {
-    await renderCarousel();
-    const slides = within(
-        screen.getByRole("region", { name: "Featured laptops" }),
-    ).getAllByRole("article");
-    expect(slides).toHaveLength(3);
-    expect(slides[0]).toHaveAttribute("aria-label", "1 of 3");
-    expect(
-        within(slides[0]!).getByRole("heading", { level: 2 }),
-    ).toHaveTextContent("Aurora Air 13");
-    expect(
-        within(slides[1]!).getByText(formatPrice(4990).replace(/\s/g, " ")),
-    ).toBeInTheDocument();
-    expect(within(slides[2]!).getByRole("link")).toHaveAttribute(
-        "href",
-        "/product/kestrel-pro-14",
-    );
-});
-test("next and previous scroll by one slide and wrap around", async () => {
-    mockReducedMotion(false);
-    const { scrollTo } = await renderCarousel();
-    expect(current()).toBe("Show slide 1: Aurora Air 13");
-    await fireEvent.click(screen.getByRole("button", { name: "Next laptop" }));
-    expect(scrollTo).toHaveBeenLastCalledWith({
-        left: WIDTH,
-        behavior: "smooth",
-    });
-    expect(current()).toBe("Show slide 2: Pebble Chromebook 14");
-    await fireEvent.click(
-        screen.getByRole("button", { name: "Previous laptop" }),
-    );
-    await fireEvent.click(
-        screen.getByRole("button", { name: "Previous laptop" }),
-    );
-    expect(scrollTo).toHaveBeenLastCalledWith({
-        left: 2 * WIDTH,
-        behavior: "smooth",
-    });
-    expect(current()).toBe("Show slide 3: Kestrel Pro 14");
-    await fireEvent.click(screen.getByRole("button", { name: "Next laptop" }));
-    expect(scrollTo).toHaveBeenLastCalledWith({ left: 0, behavior: "smooth" });
-});
-test("dots jump to a slide and the counter follows", async () => {
-    const { scrollTo } = await renderCarousel();
-    await fireEvent.click(
-        screen.getByRole("button", { name: "Show slide 3: Kestrel Pro 14" }),
-    );
-    expect(scrollTo).toHaveBeenLastCalledWith(
-        expect.objectContaining({ left: 2 * WIDTH }),
-    );
-    expect(current()).toBe("Show slide 3: Kestrel Pro 14");
-    expect(screen.getByText("3 / 3")).toBeInTheDocument();
-});
-test("arrow keys on the track move between slides", async () => {
-    const { track, scrollTo } = await renderCarousel();
-    await fireEvent.keyDown(track, { key: "ArrowRight" });
-    expect(scrollTo).toHaveBeenLastCalledWith(
-        expect.objectContaining({ left: WIDTH }),
-    );
-    await fireEvent.keyDown(track, { key: "ArrowLeft" });
-    expect(scrollTo).toHaveBeenLastCalledWith(
-        expect.objectContaining({ left: 0 }),
-    );
-});
-test("jumps without smooth scrolling when reduced motion is preferred", async () => {
-    mockReducedMotion(true);
-    const { scrollTo } = await renderCarousel();
-    await fireEvent.click(screen.getByRole("button", { name: "Next laptop" }));
-    expect(scrollTo).toHaveBeenLastCalledWith({
-        left: WIDTH,
-        behavior: "auto",
-    });
-});
-test("syncs the active dot with swipes and native scrolling", async () => {
-    const { track } = await renderCarousel();
-    track.scrollLeft = 1.6 * WIDTH;
-    await fireEvent.scroll(track);
-    expect(current()).toBe("Show slide 3: Kestrel Pro 14");
-    track.scrollLeft = 9 * WIDTH;
-    await fireEvent.scroll(track);
-    expect(current()).toBe("Show slide 3: Kestrel Pro 14");
-});
-test("ignores scroll events before the track has a width", async () => {
-    const { track } = await renderCarousel();
-    Object.defineProperty(track, "clientWidth", { value: 0 });
-    track.scrollLeft = 500;
-    await fireEvent.scroll(track);
-    expect(current()).toBe("Show slide 1: Aurora Air 13");
-});
-test("hides the controls and the track tab stop for a single product", async () => {
-    const { track } = await renderCarousel(products.slice(0, 1));
-    expect(screen.queryByRole("button", { name: "Next laptop" })).toBeNull();
-    expect(track).not.toHaveAttribute("tabindex");
-    expect(track).not.toHaveAttribute("aria-label");
-});
-test("mid-animation scroll events don't pull back a programmatic move", async () => {
-    vi.useFakeTimers();
-    const { track, scrollTo } = await renderCarousel();
-    const next = screen.getByRole("button", { name: "Next laptop" });
-    await fireEvent.click(next);
-    // Smooth scroll toward slide 2 is under way, still nearer slide 1.
-    track.scrollLeft = 0.3 * WIDTH;
-    await fireEvent.scroll(track);
-    expect(current()).toBe("Show slide 2: Pebble Chromebook 14");
-    // A second press continues from the target, not the in-between position.
-    await fireEvent.click(next);
-    expect(scrollTo).toHaveBeenLastCalledWith(
-        expect.objectContaining({ left: 2 * WIDTH }),
-    );
-    // Arriving releases the lock, so later swipes are tracked again.
-    track.scrollLeft = 2 * WIDTH;
-    await fireEvent.scroll(track);
-    track.scrollLeft = 1 * WIDTH;
-    await fireEvent.scroll(track);
-    expect(current()).toBe("Show slide 2: Pebble Chromebook 14");
-    vi.useRealTimers();
-});
-test("scrollend and the timeout fallback both resume scroll tracking", async () => {
-    vi.useFakeTimers();
-    const { track } = await renderCarousel();
-    await fireEvent.click(screen.getByRole("button", { name: "Next laptop" }));
-    track.scrollLeft = 2 * WIDTH;
-    await fireEvent(track, new Event("scrollend"));
-    expect(current()).toBe("Show slide 3: Kestrel Pro 14");
-    await fireEvent.click(screen.getByRole("button", { name: "Next laptop" }));
-    vi.advanceTimersByTime(1000);
-    track.scrollLeft = 1 * WIDTH;
-    await fireEvent.scroll(track);
-    expect(current()).toBe("Show slide 2: Pebble Chromebook 14");
-    vi.useRealTimers();
-});
-test("only the visible slide's link is a tab stop", async () => {
-    await renderCarousel();
-    const links = () =>
-        within(screen.getByRole("region", { name: "Featured laptops" }))
-            .getAllByRole("link")
-            .map((link) => link.getAttribute("tabindex"));
-    expect(links()).toEqual([null, "-1", "-1"]);
-    await fireEvent.click(screen.getByRole("button", { name: "Next laptop" }));
-    expect(links()).toEqual(["-1", null, "-1"]);
-});
-test("clamps the active slide when the product list shrinks", async () => {
-    const { rerender } = await renderCarousel();
-    await fireEvent.click(
-        screen.getByRole("button", { name: "Show slide 3: Kestrel Pro 14" }),
-    );
-    await rerender({ products: products.slice(0, 2) });
-    expect(current()).toBe("Show slide 2: Pebble Chromebook 14");
-    expect(screen.getByText("2 / 2")).toBeInTheDocument();
-});
-test("arrow keys on an empty track do nothing", async () => {
-    const { track, scrollTo } = await renderCarousel([]);
-    await fireEvent.keyDown(track, { key: "ArrowRight" });
-    expect(scrollTo).not.toHaveBeenCalled();
-    expect(within(track).queryAllByRole("article")).toHaveLength(0);
 });
 ````
 
@@ -16514,216 +16866,6 @@ onBeforeUnmount(() => {
 </script>
 ````
 
-## File: resources/js/components/Index/ProductCarousel.vue
-````vue
-<template>
-    <section aria-roledescription="carousel" aria-label="Featured laptops">
-        <div
-            id="hero-carousel"
-            ref="track"
-            :tabindex="browsable ? 0 : undefined"
-            :aria-label="
-                browsable
-                    ? 'Slides. Use the left and right arrow keys to browse.'
-                    : undefined
-            "
-            class="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            @scroll.passive="syncIndex"
-            @scrollend="settle"
-            @keydown.left.prevent="step(-1)"
-            @keydown.right.prevent="step(1)"
-        >
-            <article
-                v-for="(product, index) in products"
-                :key="product.id"
-                aria-roledescription="slide"
-                :aria-label="`${index + 1} of ${products.length}`"
-                class="w-full shrink-0 snap-center"
-            >
-                <RouterLink
-                    :to="{
-                        name: 'single.product',
-                        params: { slug: product.slug },
-                    }"
-                    :tabindex="index === active ? undefined : -1"
-                    class="group relative block no-underline after:pointer-events-none after:absolute after:inset-0 after:z-10 focus-visible:outline-none focus-visible:after:shadow-[inset_0_0_0_3px_var(--color-ink),inset_0_0_0_5px_var(--color-tag)]"
-                >
-                    <ProductStage
-                        :src="product.imageUrl"
-                        :eager="index === 0"
-                        class="aspect-4/3 sm:aspect-auto sm:h-[min(52vh,26rem)]"
-                    />
-                    <div class="rail h-2.5" aria-hidden="true" />
-                    <div
-                        class="relative flex h-16 items-center justify-between gap-4 border border-t-0 border-rule bg-tag px-4 sm:h-20 sm:px-6"
-                    >
-                        <span
-                            class="absolute inset-x-0 top-0 h-1"
-                            :style="{
-                                background: lineColor(
-                                    primaryCategory(product)?.slug,
-                                ),
-                            }"
-                            aria-hidden="true"
-                        />
-                        <h2
-                            class="line-clamp-2 min-w-0 font-expanded text-base leading-tight font-bold group-hover:underline group-focus-visible:underline sm:line-clamp-1 sm:text-2xl"
-                        >
-                            {{ product.name }}
-                        </h2>
-                        <span
-                            class="shrink-0 bg-price px-2.5 pt-2 pb-1.5 text-ink"
-                        >
-                            <Price :value="product.price" size="md" />
-                        </span>
-                    </div>
-                </RouterLink>
-            </article>
-        </div>
-        <div
-            v-if="browsable"
-            class="mt-4 flex items-center justify-between gap-4"
-        >
-            <button
-                type="button"
-                class="inline-flex size-11 shrink-0 items-center justify-center rounded-tag border border-ink bg-tag hover:bg-shelf-deep"
-                aria-label="Previous laptop"
-                aria-controls="hero-carousel"
-                @click="step(-1)"
-            >
-                <ChevronLeft :size="20" aria-hidden="true" />
-            </button>
-            <p
-                class="text-sm font-semibold tabular-nums sm:hidden"
-                aria-live="polite"
-            >
-                {{ active + 1 }} / {{ products.length }}
-            </p>
-            <ol class="hidden flex-wrap items-center justify-center sm:flex">
-                <li v-for="(product, index) in products" :key="product.id">
-                    <button
-                        type="button"
-                        class="group grid size-6 place-items-center"
-                        :aria-label="`Show slide ${index + 1}: ${product.name}`"
-                        :aria-current="index === active ? 'true' : undefined"
-                        aria-controls="hero-carousel"
-                        @click="goTo(index)"
-                    >
-                        <span
-                            class="block size-2.5 rounded-full border border-ink transition-colors"
-                            :class="
-                                index === active
-                                    ? 'bg-ink'
-                                    : 'bg-tag group-hover:bg-shelf-deep'
-                            "
-                            aria-hidden="true"
-                        />
-                    </button>
-                </li>
-            </ol>
-            <button
-                type="button"
-                class="inline-flex size-11 shrink-0 items-center justify-center rounded-tag border border-ink bg-tag hover:bg-shelf-deep"
-                aria-label="Next laptop"
-                aria-controls="hero-carousel"
-                @click="step(1)"
-            >
-                <ChevronRight :size="20" aria-hidden="true" />
-            </button>
-        </div>
-    </section>
-</template>
-<script setup lang="ts">
-import {
-    computed,
-    onBeforeUnmount,
-    shallowRef,
-    useTemplateRef,
-    watch,
-} from "vue";
-import { ChevronLeft, ChevronRight } from "@lucide/vue";
-import Price from "../Products/Price.vue";
-import ProductStage from "../Products/ProductStage.vue";
-import { lineColor, primaryCategory } from "../../data/categories";
-import type { Product } from "../../types/api";
-const { products } = defineProps<{ products: Product[] }>();
-/** Quiet time after the last scroll event before tracking resumes without `scrollend`. */
-const SETTLE_FALLBACK_MS = 1000;
-const track = useTemplateRef<HTMLElement>("track");
-const active = shallowRef(0);
-const browsable = computed(() => products.length > 1);
-/**
- * The slide a programmatic scroll is heading for. While set, intermediate
- * scroll positions are ignored so the dots, the counter and repeated
- * next/prev presses aren't pulled back mid-animation.
- */
-let pending: number | null = null;
-let settleTimer: ReturnType<typeof setTimeout> | undefined;
-const clearPending = () => {
-    pending = null;
-    clearTimeout(settleTimer);
-};
-/** Release the lock once scrolling has been quiet for a while (no `scrollend` support). */
-const armFallback = () => {
-    clearTimeout(settleTimer);
-    settleTimer = setTimeout(clearPending, SETTLE_FALLBACK_MS);
-};
-const prefersReducedMotion = () =>
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const indexAt = (el: HTMLElement) =>
-    Math.min(
-        products.length - 1,
-        Math.max(0, Math.round(el.scrollLeft / el.clientWidth)),
-    );
-const goTo = (index: number) => {
-    const count = products.length;
-    if (!track.value || count === 0) {
-        return;
-    }
-    const target = ((index % count) + count) % count;
-    active.value = target;
-    pending = target;
-    armFallback();
-    track.value.scrollTo({
-        left: target * track.value.clientWidth,
-        behavior: prefersReducedMotion() ? "auto" : "smooth",
-    });
-};
-const step = (delta: number) => goTo(active.value + delta);
-const syncIndex = () => {
-    const el = track.value;
-    if (!el || el.clientWidth === 0) {
-        return;
-    }
-    const index = indexAt(el);
-    if (pending !== null) {
-        // Arrived (instant scrolls land here at once); otherwise still moving.
-        if (Math.abs(el.scrollLeft - pending * el.clientWidth) < 2) {
-            clearPending();
-        } else {
-            armFallback();
-        }
-        return;
-    }
-    active.value = index;
-};
-/** Native `scrollend`: any scroll, programmatic or a swipe, has come to rest. */
-const settle = () => {
-    clearPending();
-    syncIndex();
-};
-watch(
-    () => products.length,
-    (count) => {
-        clearPending();
-        active.value = Math.min(active.value, Math.max(0, count - 1));
-    },
-);
-onBeforeUnmount(() => clearTimeout(settleTimer));
-</script>
-````
-
 ## File: resources/js/layout/Layout.vue
 ````vue
 <template>
@@ -16769,148 +16911,6 @@ onMounted(() => {
     });
 });
 </script>
-````
-
-## File: tests/Browser/ShopTest.php
-````php
-<?php
-namespace Tests\Browser;
-use App\Models\Product;
-use Laravel\Dusk\Browser;
-use Tests\DuskTestCase;
-class ShopTest extends DuskTestCase
-{
-    private const CART_COUNT = '[dusk=cart-count]';
-    private const SITE_SEARCH = '#site-search';
-    private const MENU_TOGGLE = '[aria-controls=mobile-menu]';
-    private const MOBILE_MENU = '#mobile-menu';
-    private const ADD_TO_CART = 'Add To Cart';
-    private function product(): Product
-    {
-        return Product::query()->orderBy('id')->first()
-            ?? Product::factory()->create(['price' => 500]);
-    }
-    /**
-     * Fail on JavaScript errors originating from our own bundle.
-     */
-    private function assertNoAppConsoleErrors(Browser $browser): void
-    {
-        $appUrl = config('app.url');
-        $appHost = is_string($appUrl) ? parse_url($appUrl, PHP_URL_HOST) : null;
-        $this->assertIsString($appHost, 'APP_URL must include a host.');
-        $errors = [];
-        foreach ($browser->driver->manage()->getLog('browser') as $entry) {
-            if (! is_array($entry) || ($entry['level'] ?? null) !== 'SEVERE' || ! is_string($entry['message'] ?? null)) {
-                continue;
-            }
-            $message = $entry['message'];
-            // External resources (faker image hosts, js.stripe.com) are outside the app's control.
-            if (str_contains($message, $appHost) && ! str_contains($message, 'Failed to load resource')) {
-                $errors[] = $message;
-            }
-        }
-        $this->assertEmpty($errors, "Console errors:\n".implode("\n", $errors));
-    }
-    public function test_home_carousel_opens_a_product(): void
-    {
-        $this->browse(function (Browser $browser) {
-            $browser->visit('/')
-                ->waitFor('#hero-carousel')
-                ->assertSee('Shop by aisle')
-                ->assertSee('Compare the range')
-                ->click('[aria-label^="Show slide 2:"]')
-                ->waitFor('[aria-label^="Show slide 2:"][aria-current=true]')
-                ->click('[aria-label="Next laptop"]')
-                ->waitFor('[aria-label^="Show slide 3:"][aria-current=true]')
-                ->screenshot('home')
-                ->click('#hero-carousel > article:nth-child(3) a')
-                ->waitUntil("window.location.hash.startsWith('#/product/')")
-                ->waitFor('#spec-heading')
-                ->assertSee(self::ADD_TO_CART);
-            $this->assertNoAppConsoleErrors($browser);
-        });
-    }
-    public function test_search_opens_a_product(): void
-    {
-        $product = $this->product();
-        $this->browse(function (Browser $browser) use ($product) {
-            $browser->visit('/')
-                ->waitFor(self::SITE_SEARCH)
-                ->type(self::SITE_SEARCH, substr($product->name, 0, 6))
-                ->waitFor('#search-results [role=option]')
-                ->assertSeeIn('#search-results', $product->name)
-                ->keys(self::SITE_SEARCH, '{arrow_down}', '{enter}')
-                ->waitUntil("window.location.hash === '#/product/{$product->slug}'")
-                ->waitFor('#spec-heading');
-            $this->assertNoAppConsoleErrors($browser);
-        });
-    }
-    public function test_mobile_menu_opens_and_closes_with_escape(): void
-    {
-        $this->browse(function (Browser $browser) {
-            $browser->resize(390, 844)
-                ->visit('/')
-                ->waitFor(self::MENU_TOGGLE)
-                ->click(self::MENU_TOGGLE)
-                ->waitFor(self::MOBILE_MENU)
-                ->assertSeeIn(self::MOBILE_MENU, 'All laptops')
-                ->keys(self::MOBILE_MENU.' a', '{escape}')
-                ->waitUntilMissing(self::MOBILE_MENU)
-                ->assertFocused(self::MENU_TOGGLE);
-            $browser->resize(1440, 900);
-        });
-    }
-    public function test_products_page_lists_products(): void
-    {
-        $product = $this->product();
-        $this->browse(function (Browser $browser) use ($product) {
-            $browser->visit('/#/products')
-                ->waitForText($product->name)
-                ->assertPresent('a[href="#/product/'.$product->slug.'"]')
-                ->screenshot('products');
-            $this->assertNoAppConsoleErrors($browser);
-        });
-    }
-    public function test_product_can_be_added_to_cart_and_checked_out(): void
-    {
-        $product = $this->product();
-        $this->browse(function (Browser $browser) use ($product) {
-            $browser->visit('/')
-                ->script('window.localStorage.clear();');
-            $browser->refresh()
-                ->visit('/#/product/'.$product->slug)
-                ->waitForText(self::ADD_TO_CART)
-                ->assertSee($product->name)
-                ->press(self::ADD_TO_CART)
-                ->press(self::ADD_TO_CART)
-                ->waitForTextIn(self::CART_COUNT, '2')
-                ->assertSee('2 in your cart')
-                ->screenshot('product')
-                ->click('[dusk=cart-link]');
-            $browser
-                ->waitForText('Cart summary')
-                ->assertSee($product->name)
-                ->type('input[name=firstName]', 'Ola')
-                ->type('input[name=lastName]', 'Nordmann')
-                ->type('input[name=address]', 'Karl Johans gate 1')
-                ->type('input[name=zipcode]', '0154')
-                ->type('input[name=city]', 'Oslo')
-                ->type('input[name=state]', 'Oslo')
-                ->type('input[name=email]', 'ola@example.com')
-                ->press('Save details')
-                ->waitForText('Ola Nordmann')
-                ->assertSee('Stripe payment')
-                ->assertSee('ola@example.com')
-                ->assertPresent('#card-element')
-                ->assertSee('Submit order')
-                ->screenshot('checkout')
-                ->press('Remove')
-                ->waitForText('Cart is currently empty')
-                ->assertSeeIn(self::CART_COUNT, '0');
-            $this->assertNoAppConsoleErrors($browser);
-        });
-    }
-}
 ````
 
 ## File: tests/Feature/Auth/AccountOrdersTest.php
