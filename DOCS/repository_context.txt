@@ -497,6 +497,195 @@ jobs:
           fail_ci_if_error: true
 ````
 
+## File: app/Actions/PlaceOrder.php
+````php
+<?php
+namespace App\Actions;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Laravel\Cashier\Payment;
+use Throwable;
+class PlaceOrder
+{
+    /**
+     * Stripe's minimum charge for NOK, in øre.
+     */
+    public const MINIMUM_AMOUNT = 300;
+    public const MAX_QUANTITY_PER_PRODUCT = 10;
+    /**
+     * Price the cart server-side, charge the customer, then persist the order.
+     *
+     * @param  array{firstName: string, lastName: string, email: string, address: string, city: string, state: string, zipcode: string, payment_method_id: string, cart: array<int, array{id: int, quantity: int}>}  $data
+     *
+     * @throws ValidationException
+     * @throws Throwable
+     */
+    public function handle(array $data): Order
+    {
+        $quantities = $this->mergeCartLines($data['cart']);
+        $products = $this->loadProducts(array_keys($quantities));
+        $amount = $products->sum(fn (Product $product) => $product->price * $quantities[$product->id]) * 100;
+        if ($amount < self::MINIMUM_AMOUNT) {
+            throw ValidationException::withMessages([
+                'cart' => 'The order total must be at least '.(self::MINIMUM_AMOUNT / 100).' NOK.',
+            ]);
+        }
+        $user = $this->resolveCustomer($data);
+        $payment = $this->charge($user, $amount, $data['payment_method_id']);
+        try {
+            return DB::transaction(function () use ($user, $payment, $amount, $products, $quantities) {
+                $order = $user->orders()->create([
+                    'transaction_id' => $payment->asStripePaymentIntent()->id,
+                    'total' => $amount,
+                ]);
+                $order->products()->attach(
+                    $products->mapWithKeys(fn (Product $product) => [
+                        $product->id => [
+                            'quantity' => $quantities[$product->id],
+                            'unit_price' => $product->price,
+                        ],
+                    ])->all()
+                );
+                return $order->load('products');
+            });
+        } catch (Throwable $exception) {
+            $this->refundAfterFailedPersistence($user, $payment);
+            throw $exception;
+        }
+    }
+    public function charge(User $user, int $amountInMinorUnits, string $paymentMethodId): Payment
+    {
+        $user->createOrGetStripeCustomer();
+        return $user->charge($amountInMinorUnits, $paymentMethodId);
+    }
+    /**
+     * @param  array<int, array{id: int, quantity: int}>  $cart
+     * @return array<int, int> Quantity keyed by product id.
+     *
+     * @throws ValidationException
+     */
+    private function mergeCartLines(array $cart): array
+    {
+        $quantities = [];
+        foreach ($cart as $line) {
+            $id = (int) $line['id'];
+            $quantities[$id] = ($quantities[$id] ?? 0) + (int) $line['quantity'];
+        }
+        foreach ($quantities as $quantity) {
+            if ($quantity > self::MAX_QUANTITY_PER_PRODUCT) {
+                throw ValidationException::withMessages([
+                    'cart' => 'You can order at most '.self::MAX_QUANTITY_PER_PRODUCT.' of each product.',
+                ]);
+            }
+        }
+        return $quantities;
+    }
+    /**
+     * @param  array<int, int>  $ids
+     * @return Collection<int, Product>
+     *
+     * @throws ValidationException
+     */
+    private function loadProducts(array $ids): Collection
+    {
+        $products = Product::whereKey($ids)->get();
+        if ($products->count() !== count($ids)) {
+            throw ValidationException::withMessages([
+                'cart' => 'One or more products in your cart are no longer available.',
+            ]);
+        }
+        return $products;
+    }
+    /**
+     * @param  array{firstName: string, lastName: string, email: string, address: string, city: string, state: string, zipcode: string}  $data
+     */
+    private function resolveCustomer(array $data): User
+    {
+        $address = [
+            'address' => $data['address'],
+            'city' => $data['city'],
+            'state' => $data['state'],
+            'zipcode' => $data['zipcode'],
+        ];
+        $user = User::firstOrCreate(['email' => $data['email']], [
+            'name' => trim($data['firstName'].' '.$data['lastName']),
+            'password' => Str::password(),
+            ...$address,
+        ]);
+        if (! $user->wasRecentlyCreated) {
+            $user->update($address);
+        }
+        return $user;
+    }
+    private function refundAfterFailedPersistence(User $user, Payment $payment): void
+    {
+        try {
+            $user->refund($payment->asStripePaymentIntent()->id);
+        } catch (Throwable $refundException) {
+            report($refundException);
+        }
+    }
+}
+````
+
+## File: app/Console/Kernel.php
+````php
+<?php
+namespace App\Console;
+use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
+class Kernel extends ConsoleKernel
+{
+    protected function commands(): void
+    {
+        $this->load(__DIR__.'/Commands');
+        require base_path('routes/console.php');
+    }
+}
+````
+
+## File: app/Exceptions/Handler.php
+````php
+<?php
+namespace App\Exceptions;
+use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
+use Psr\Log\LogLevel;
+use Throwable;
+class Handler extends ExceptionHandler
+{
+    /**
+     * A list of exception types with their corresponding custom log levels.
+     *
+     * @var array<class-string<Throwable>, LogLevel::*>
+     */
+    protected $levels = [
+        //
+    ];
+    /**
+     * A list of the exception types that are not reported.
+     *
+     * @var array<int, class-string<Throwable>>
+     */
+    protected $dontReport = [
+        //
+    ];
+    /**
+     * A list of the inputs that are never flashed to the session on validation exceptions.
+     *
+     * @var array<int, string>
+     */
+    protected $dontFlash = [
+        'current_password',
+        'password',
+        'password_confirmation',
+    ];
+}
+````
+
 ## File: app/Http/Controllers/Api/CategoryController.php
 ````php
 <?php
@@ -517,6 +706,78 @@ class CategoryController extends Controller
     {
         $category->load(['products' => fn ($query) => $query->with('categories')]);
         return new CategoryResource($category->loadCount('products'));
+    }
+}
+````
+
+## File: app/Http/Controllers/Api/OrderController.php
+````php
+<?php
+namespace App\Http\Controllers\Api;
+use App\Actions\PlaceOrder;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreOrderRequest;
+use App\Http\Resources\OrderResource;
+use Illuminate\Http\JsonResponse;
+use Laravel\Cashier\Exceptions\IncompletePayment;
+use Stripe\Exception\ApiErrorException;
+use Stripe\Exception\CardException;
+use Throwable;
+class OrderController extends Controller
+{
+    public function store(StoreOrderRequest $request, PlaceOrder $placeOrder): JsonResponse|OrderResource
+    {
+        try {
+            $order = $placeOrder->handle($request->orderData());
+        } catch (IncompletePayment|CardException|ApiErrorException $exception) {
+            return $this->paymentFailed($exception);
+        }
+        return new OrderResource($order);
+    }
+    private function paymentFailed(Throwable $exception): JsonResponse
+    {
+        // CardException extends ApiErrorException, so it must be matched first.
+        $message = match (true) {
+            $exception instanceof IncompletePayment => 'Your payment requires additional confirmation and could not be completed.',
+            $exception instanceof CardException => 'Your card was declined. Please try a different payment method.',
+            default => null,
+        };
+        if ($message === null) {
+            report($exception);
+            $message = 'We could not process your payment. Please try again.';
+        }
+        return response()->json(['message' => $message], 402);
+    }
+}
+````
+
+## File: app/Http/Controllers/Api/ProductController.php
+````php
+<?php
+namespace App\Http\Controllers\Api;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\ProductResource;
+use App\Models\Product;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+class ProductController extends Controller
+{
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'category' => ['nullable', 'string', 'max:100'],
+        ]);
+        $products = Product::query()
+            ->with('categories')
+            ->when($request->filled('q'), fn ($query) => $query->search($request->string('q')->toString()))
+            ->when($request->filled('category'), fn ($query) => $query->inCategory($request->string('category')->toString()))
+            ->get();
+        return ProductResource::collection($products);
+    }
+    public function show(Product $product): ProductResource
+    {
+        return new ProductResource($product->load('categories'));
     }
 }
 ````
@@ -694,6 +955,127 @@ class VerifyCsrfToken extends Middleware
 }
 ````
 
+## File: app/Http/Requests/StoreOrderRequest.php
+````php
+<?php
+namespace App\Http\Requests;
+use Illuminate\Foundation\Http\FormRequest;
+class StoreOrderRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+    /**
+     * Any client-supplied amount is intentionally not validated or used;
+     * the total is always computed server-side from the cart.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public function rules(): array
+    {
+        return [
+            'firstName' => ['required', 'string', 'max:100'],
+            'lastName' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'email', 'max:255'],
+            'address' => ['required', 'string', 'max:255'],
+            'city' => ['required', 'string', 'max:255'],
+            'state' => ['required', 'string', 'max:255'],
+            'zipcode' => ['required', 'string', 'max:20'],
+            'payment_method_id' => ['required', 'string'],
+            'cart' => ['required', 'array', 'min:1', 'max:50'],
+            'cart.*.id' => ['required', 'integer', 'exists:products,id'],
+            'cart.*.quantity' => ['required', 'integer', 'min:1', 'max:10'],
+        ];
+    }
+    /**
+     * The validated order fields, typed for PlaceOrder::handle().
+     *
+     * @return array{firstName: string, lastName: string, email: string, address: string, city: string, state: string, zipcode: string, payment_method_id: string, cart: array<int, array{id: int, quantity: int}>}
+     */
+    public function orderData(): array
+    {
+        return [
+            'firstName' => $this->string('firstName')->toString(),
+            'lastName' => $this->string('lastName')->toString(),
+            'email' => $this->string('email')->toString(),
+            'address' => $this->string('address')->toString(),
+            'city' => $this->string('city')->toString(),
+            'state' => $this->string('state')->toString(),
+            'zipcode' => $this->string('zipcode')->toString(),
+            'payment_method_id' => $this->string('payment_method_id')->toString(),
+            'cart' => array_map(fn (int|string $line) => [
+                'id' => $this->integer("cart.{$line}.id"),
+                'quantity' => $this->integer("cart.{$line}.quantity"),
+            ], array_keys($this->array('cart'))),
+        ];
+    }
+}
+````
+
+## File: app/Http/Resources/CategoryResource.php
+````php
+<?php
+namespace App\Http\Resources;
+use App\Models\Category;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+/**
+ * @mixin Category
+ */
+class CategoryResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     *
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") The signature is fixed by JsonResource.
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'slug' => $this->slug,
+            'products_count' => $this->whenCounted('products'),
+            'products' => ProductResource::collection($this->whenLoaded('products')),
+        ];
+    }
+}
+````
+
+## File: app/Http/Resources/ProductResource.php
+````php
+<?php
+namespace App\Http\Resources;
+use App\Models\Product;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+/**
+ * @mixin Product
+ */
+class ProductResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     *
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") The signature is fixed by JsonResource.
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'slug' => $this->slug,
+            'description' => $this->description,
+            'imageUrl' => $this->imageUrl,
+            'price' => $this->price,
+            'specs' => $this->specs ?? (object) [],
+            'categories' => CategoryResource::collection($this->whenLoaded('categories')),
+        ];
+    }
+}
+````
+
 ## File: app/Http/Kernel.php
 ````php
 <?php
@@ -778,6 +1160,177 @@ class Kernel extends HttpKernel
         'throttle' => ThrottleRequests::class,
         'verified' => EnsureEmailIsVerified::class,
     ];
+}
+````
+
+## File: app/Models/Category.php
+````php
+<?php
+namespace App\Models;
+use Database\Factories\CategoryFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+class Category extends Model
+{
+    /** @use HasFactory<CategoryFactory> */
+    use HasFactory;
+    protected $fillable = [
+        'name',
+        'slug',
+    ];
+    /**
+     * @return BelongsToMany<Product, $this>
+     */
+    public function products(): BelongsToMany
+    {
+        return $this->belongsToMany(Product::class);
+    }
+}
+````
+
+## File: app/Models/Order.php
+````php
+<?php
+namespace App\Models;
+use Database\Factories\OrderFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+class Order extends Model
+{
+    /** @use HasFactory<OrderFactory> */
+    use HasFactory;
+    protected $fillable = [
+        'transaction_id',
+        'total',
+    ];
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'total' => 'integer',
+        ];
+    }
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+    /**
+     * @return BelongsToMany<Product, $this, OrderProduct>
+     */
+    public function products(): BelongsToMany
+    {
+        return $this->belongsToMany(Product::class)
+            ->using(OrderProduct::class)
+            ->withPivot('quantity', 'unit_price');
+    }
+}
+````
+
+## File: app/Models/OrderProduct.php
+````php
+<?php
+namespace App\Models;
+use Illuminate\Database\Eloquent\Relations\Pivot;
+/**
+ * A product line on an order, priced at the time of purchase.
+ *
+ * @property int $quantity
+ * @property int $unit_price Whole currency units.
+ */
+class OrderProduct extends Pivot
+{
+    protected function casts(): array
+    {
+        return [
+            'quantity' => 'integer',
+            'unit_price' => 'integer',
+        ];
+    }
+}
+````
+
+## File: app/Models/Product.php
+````php
+<?php
+namespace App\Models;
+use Database\Factories\ProductFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+class Product extends Model
+{
+    /** @use HasFactory<ProductFactory> */
+    use HasFactory;
+    protected $fillable = [
+        'name',
+        'slug',
+        'description',
+        'imageUrl',
+        'price',
+        'specs',
+    ];
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'price' => 'integer',
+            'specs' => 'array',
+        ];
+    }
+    /**
+     * @return BelongsToMany<Category, $this>
+     */
+    public function categories(): BelongsToMany
+    {
+        return $this->belongsToMany(Category::class);
+    }
+    /**
+     * @return BelongsToMany<Order, $this, OrderProduct>
+     */
+    public function orders(): BelongsToMany
+    {
+        return $this->belongsToMany(Order::class)
+            ->using(OrderProduct::class)
+            ->withPivot('quantity', 'unit_price');
+    }
+    /**
+     * Match the term against name or description, treating LIKE wildcards literally.
+     *
+     * "!" is used as the escape character because a backslash would need
+     * driver-specific quoting inside the ESCAPE clause. The column names are
+     * not reserved words, so they are left unquoted to keep the SQL literal.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function search(Builder $query, string $term): void
+    {
+        $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%';
+        $query->where(function (Builder $query) use ($pattern) {
+            $query->whereRaw("name like ? escape '!'", [$pattern])
+                ->orWhereRaw("description like ? escape '!'", [$pattern]);
+        });
+    }
+    /**
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function inCategory(Builder $query, string $slug): void
+    {
+        $query->whereHas('categories', fn (Builder $query) => $query->where('slug', $slug));
+    }
 }
 ````
 
@@ -1056,6 +1609,112 @@ return [
 ];
 ````
 
+## File: config/cache.php
+````php
+<?php
+use Illuminate\Support\Str;
+return [
+    /*
+    |--------------------------------------------------------------------------
+    | Default Cache Store
+    |--------------------------------------------------------------------------
+    |
+    | This option controls the default cache connection that gets used while
+    | using this caching library. This connection is used when another is
+    | not explicitly specified when executing a given caching function.
+    |
+    */
+    'default' => env('CACHE_STORE', env('CACHE_DRIVER', 'file')),
+    /*
+    |--------------------------------------------------------------------------
+    | Cache Stores
+    |--------------------------------------------------------------------------
+    |
+    | Here you may define all of the cache "stores" for your application as
+    | well as their drivers. You may even define multiple stores for the
+    | same cache driver to group types of items stored in your caches.
+    |
+    | Supported drivers: "apc", "array", "database", "file",
+    |         "memcached", "redis", "dynamodb", "octane", "null"
+    |
+    */
+    'stores' => [
+        'apc' => [
+            'driver' => 'apc',
+        ],
+        'array' => [
+            'driver' => 'array',
+            'serialize' => false,
+        ],
+        'database' => [
+            'driver' => 'database',
+            'table' => 'cache',
+            'connection' => null,
+            'lock_connection' => null,
+        ],
+        'file' => [
+            'driver' => 'file',
+            'path' => storage_path('framework/cache/data'),
+        ],
+        'memcached' => [
+            'driver' => 'memcached',
+            'persistent_id' => env('MEMCACHED_PERSISTENT_ID'),
+            'sasl' => [
+                env('MEMCACHED_USERNAME'),
+                env('MEMCACHED_PASSWORD'),
+            ],
+            'options' => [
+                // Memcached::OPT_CONNECT_TIMEOUT => 2000,
+            ],
+            'servers' => [
+                [
+                    'host' => env('MEMCACHED_HOST', '127.0.0.1'),
+                    'port' => env('MEMCACHED_PORT', 11211),
+                    'weight' => 100,
+                ],
+            ],
+        ],
+        'redis' => [
+            'driver' => 'redis',
+            'connection' => 'cache',
+            'lock_connection' => 'default',
+        ],
+        'dynamodb' => [
+            'driver' => 'dynamodb',
+            'key' => env('AWS_ACCESS_KEY_ID'),
+            'secret' => env('AWS_SECRET_ACCESS_KEY'),
+            'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
+            'table' => env('DYNAMODB_CACHE_TABLE', 'cache'),
+            'endpoint' => env('DYNAMODB_ENDPOINT'),
+        ],
+        'octane' => [
+            'driver' => 'octane',
+        ],
+    ],
+    /*
+    |--------------------------------------------------------------------------
+    | Cache Key Prefix
+    |--------------------------------------------------------------------------
+    |
+    | When utilizing the APC, database, memcached, Redis, or DynamoDB cache
+    | stores there might be other applications using the same cache. For
+    | that reason, you may prefix every cache key to avoid collisions.
+    |
+    */
+    'prefix' => env('CACHE_PREFIX', Str::slug((string) env('APP_NAME', 'laravel'), '_').'_cache_'),
+    /*
+    |--------------------------------------------------------------------------
+    | Serializable Classes
+    |--------------------------------------------------------------------------
+    |
+    | Classes that may be unserialized from cached values. Set to false to
+    | disallow unserializing objects (Laravel 13 default hardening).
+    |
+    */
+    'serializable_classes' => false,
+];
+````
+
 ## File: config/cors.php
 ````php
 <?php
@@ -1083,6 +1742,149 @@ return [
     'exposed_headers' => [],
     'max_age' => 0,
     'supports_credentials' => false,
+];
+````
+
+## File: config/database.php
+````php
+<?php
+use Illuminate\Support\Str;
+use Pdo\Mysql;
+$mysqlSslCaAttribute = PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA;
+return [
+    /*
+    |--------------------------------------------------------------------------
+    | Default Database Connection Name
+    |--------------------------------------------------------------------------
+    |
+    | Here you may specify which of the database connections below you wish
+    | to use as your default connection for all database work. Of course
+    | you may use many connections at once using the Database library.
+    |
+    */
+    'default' => env('DB_CONNECTION', 'sqlite'),
+    /*
+    |--------------------------------------------------------------------------
+    | Database Connections
+    |--------------------------------------------------------------------------
+    |
+    | Here are each of the database connections setup for your application.
+    | Of course, examples of configuring each database platform that is
+    | supported by Laravel is shown below to make development simple.
+    |
+    |
+    | All database work in Laravel is done through the PHP PDO facilities
+    | so make sure you have the driver for your particular database of
+    | choice installed on your machine before you begin development.
+    |
+    */
+    'connections' => [
+        'sqlite' => [
+            'driver' => 'sqlite',
+            'url' => env('DATABASE_URL'),
+            'database' => env('DB_DATABASE', database_path('database.sqlite')),
+            'prefix' => '',
+            'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
+        ],
+        'sqlite_testing' => [
+            'driver' => 'sqlite',
+            'url' => env('DATABASE_URL'),
+            'database' => env('DB_DATABASE', database_path('testing.sqlite')),
+            'prefix' => '',
+            'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
+        ],
+        'mysql' => [
+            'driver' => 'mysql',
+            'url' => env('DATABASE_URL'),
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '3306'),
+            'database' => env('DB_DATABASE', 'forge'),
+            'username' => env('DB_USERNAME', 'forge'),
+            'password' => env('DB_PASSWORD', ''),
+            'unix_socket' => env('DB_SOCKET', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+            'options' => extension_loaded('pdo_mysql') ? array_filter([
+                $mysqlSslCaAttribute => env('MYSQL_ATTR_SSL_CA'),
+            ]) : [],
+        ],
+        'pgsql' => [
+            'driver' => 'pgsql',
+            'url' => env('DATABASE_URL'),
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '5432'),
+            'database' => env('DB_DATABASE', 'forge'),
+            'username' => env('DB_USERNAME', 'forge'),
+            'password' => env('DB_PASSWORD', ''),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => 'prefer',
+        ],
+        'sqlsrv' => [
+            'driver' => 'sqlsrv',
+            'url' => env('DATABASE_URL'),
+            'host' => env('DB_HOST', 'localhost'),
+            'port' => env('DB_PORT', '1433'),
+            'database' => env('DB_DATABASE', 'forge'),
+            'username' => env('DB_USERNAME', 'forge'),
+            'password' => env('DB_PASSWORD', ''),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            // 'encrypt' => env('DB_ENCRYPT', 'yes'),
+            // 'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'false'),
+        ],
+    ],
+    /*
+    |--------------------------------------------------------------------------
+    | Migration Repository Table
+    |--------------------------------------------------------------------------
+    |
+    | This table keeps track of all the migrations that have already run for
+    | your application. Using this information, we can determine which of
+    | the migrations on disk haven't actually been run in the database.
+    |
+    */
+    'migrations' => 'migrations',
+    /*
+    |--------------------------------------------------------------------------
+    | Redis Databases
+    |--------------------------------------------------------------------------
+    |
+    | Redis is an open source, fast, and advanced key-value store that also
+    | provides a richer body of commands than a typical key-value system
+    | such as APC or Memcached. Laravel makes it easy to dig right in.
+    |
+    */
+    'redis' => [
+        'client' => env('REDIS_CLIENT', 'phpredis'),
+        'options' => [
+            'cluster' => env('REDIS_CLUSTER', 'redis'),
+            'prefix' => env('REDIS_PREFIX', Str::slug((string) env('APP_NAME', 'laravel'), '_').'_database_'),
+        ],
+        'default' => [
+            'url' => env('REDIS_URL'),
+            'host' => env('REDIS_HOST', '127.0.0.1'),
+            'username' => env('REDIS_USERNAME'),
+            'password' => env('REDIS_PASSWORD'),
+            'port' => env('REDIS_PORT', '6379'),
+            'database' => env('REDIS_DB', '0'),
+        ],
+        'cache' => [
+            'url' => env('REDIS_URL'),
+            'host' => env('REDIS_HOST', '127.0.0.1'),
+            'username' => env('REDIS_USERNAME'),
+            'password' => env('REDIS_PASSWORD'),
+            'port' => env('REDIS_PORT', '6379'),
+            'database' => env('REDIS_CACHE_DB', '1'),
+        ],
+    ],
 ];
 ````
 
@@ -1529,6 +2331,179 @@ return [
 ];
 ````
 
+## File: config/session.php
+````php
+<?php
+use Illuminate\Support\Str;
+return [
+    /*
+    |--------------------------------------------------------------------------
+    | Default Session Driver
+    |--------------------------------------------------------------------------
+    |
+    | This option controls the default session "driver" that will be used on
+    | requests. By default, we will use the lightweight native driver but
+    | you may specify any of the other wonderful drivers provided here.
+    |
+    | Supported: "file", "cookie", "database", "apc",
+    |            "memcached", "redis", "dynamodb", "array"
+    |
+    */
+    'driver' => env('SESSION_DRIVER', 'file'),
+    /*
+    |--------------------------------------------------------------------------
+    | Session Lifetime
+    |--------------------------------------------------------------------------
+    |
+    | Here you may specify the number of minutes that you wish the session
+    | to be allowed to remain idle before it expires. If you want them
+    | to immediately expire on the browser closing, set that option.
+    |
+    */
+    'lifetime' => env('SESSION_LIFETIME', 120),
+    'expire_on_close' => false,
+    /*
+    |--------------------------------------------------------------------------
+    | Session Encryption
+    |--------------------------------------------------------------------------
+    |
+    | This option allows you to easily specify that all of your session data
+    | should be encrypted before it is stored. All encryption will be run
+    | automatically by Laravel and you can use the Session like normal.
+    |
+    */
+    'encrypt' => false,
+    /*
+    |--------------------------------------------------------------------------
+    | Session File Location
+    |--------------------------------------------------------------------------
+    |
+    | When using the native session driver, we need a location where session
+    | files may be stored. A default has been set for you but a different
+    | location may be specified. This is only needed for file sessions.
+    |
+    */
+    'files' => storage_path('framework/sessions'),
+    /*
+    |--------------------------------------------------------------------------
+    | Session Database Connection
+    |--------------------------------------------------------------------------
+    |
+    | When using the "database" or "redis" session drivers, you may specify a
+    | connection that should be used to manage these sessions. This should
+    | correspond to a connection in your database configuration options.
+    |
+    */
+    'connection' => env('SESSION_CONNECTION'),
+    /*
+    |--------------------------------------------------------------------------
+    | Session Database Table
+    |--------------------------------------------------------------------------
+    |
+    | When using the "database" session driver, you may specify the table we
+    | should use to manage the sessions. Of course, a sensible default is
+    | provided for you; however, you are free to change this as needed.
+    |
+    */
+    'table' => 'sessions',
+    /*
+    |--------------------------------------------------------------------------
+    | Session Cache Store
+    |--------------------------------------------------------------------------
+    |
+    | While using one of the framework's cache driven session backends you may
+    | list a cache store that should be used for these sessions. This value
+    | must match with one of the application's configured cache "stores".
+    |
+    | Affects: "apc", "dynamodb", "memcached", "redis"
+    |
+    */
+    'store' => env('SESSION_STORE'),
+    /*
+    |--------------------------------------------------------------------------
+    | Session Sweeping Lottery
+    |--------------------------------------------------------------------------
+    |
+    | Some session drivers must manually sweep their storage location to get
+    | rid of old sessions from storage. Here are the chances that it will
+    | happen on a given request. By default, the odds are 2 out of 100.
+    |
+    */
+    'lottery' => [2, 100],
+    /*
+    |--------------------------------------------------------------------------
+    | Session Cookie Name
+    |--------------------------------------------------------------------------
+    |
+    | Here you may change the name of the cookie used to identify a session
+    | instance by ID. The name specified here will get used every time a
+    | new session cookie is created by the framework for every driver.
+    |
+    */
+    'cookie' => env(
+        'SESSION_COOKIE',
+        Str::slug((string) env('APP_NAME', 'laravel'), '_').'_session'
+    ),
+    /*
+    |--------------------------------------------------------------------------
+    | Session Cookie Path
+    |--------------------------------------------------------------------------
+    |
+    | The session cookie path determines the path for which the cookie will
+    | be regarded as available. Typically, this will be the root path of
+    | your application but you are free to change this when necessary.
+    |
+    */
+    'path' => '/',
+    /*
+    |--------------------------------------------------------------------------
+    | Session Cookie Domain
+    |--------------------------------------------------------------------------
+    |
+    | Here you may change the domain of the cookie used to identify a session
+    | in your application. This will determine which domains the cookie is
+    | available to in your application. A sensible default has been set.
+    |
+    */
+    'domain' => env('SESSION_DOMAIN'),
+    /*
+    |--------------------------------------------------------------------------
+    | HTTPS Only Cookies
+    |--------------------------------------------------------------------------
+    |
+    | By setting this option to true, session cookies will only be sent back
+    | to the server if the browser has a HTTPS connection. This will keep
+    | the cookie from being sent to you when it can't be done securely.
+    |
+    */
+    'secure' => env('SESSION_SECURE_COOKIE'),
+    /*
+    |--------------------------------------------------------------------------
+    | HTTP Access Only
+    |--------------------------------------------------------------------------
+    |
+    | Setting this value to true will prevent JavaScript from accessing the
+    | value of the cookie and the cookie will only be accessible through
+    | the HTTP protocol. You are free to modify this option if needed.
+    |
+    */
+    'http_only' => true,
+    /*
+    |--------------------------------------------------------------------------
+    | Same-Site Cookies
+    |--------------------------------------------------------------------------
+    |
+    | This option determines how your cookies behave when cross-site requests
+    | take place, and can be used to mitigate CSRF attacks. By default, we
+    | will set this value to "lax" since this is a secure default value.
+    |
+    | Supported: "lax", "strict", "none", null
+    |
+    */
+    'same_site' => 'lax',
+];
+````
+
 ## File: config/view.php
 ````php
 <?php
@@ -1561,6 +2536,101 @@ return [
         realpath(storage_path('framework/views'))
     ),
 ];
+````
+
+## File: database/factories/CategoryFactory.php
+````php
+<?php
+namespace Database\Factories;
+use App\Models\Category;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
+/**
+ * @extends Factory<Category>
+ */
+class CategoryFactory extends Factory
+{
+    public function definition(): array
+    {
+        $name = Str::title(fake()->unique()->word().' '.fake()->word());
+        return [
+            'name' => $name,
+            'slug' => Str::slug($name),
+        ];
+    }
+}
+````
+
+## File: database/factories/OrderFactory.php
+````php
+<?php
+namespace Database\Factories;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
+/**
+ * @extends Factory<Order>
+ */
+class OrderFactory extends Factory
+{
+    public function definition(): array
+    {
+        return [
+            'user_id' => User::factory(),
+            'transaction_id' => 'pi_'.Str::random(24),
+            'total' => 0,
+        ];
+    }
+    /**
+     * Attach the given products at their current price and set the total to match.
+     *
+     * @param  iterable<array-key, Product>  $products
+     */
+    public function withProducts(iterable $products, int $quantity = 1): static
+    {
+        return $this->afterCreating(function (Order $order) use ($products, $quantity) {
+            $products = collect($products);
+            $order->products()->attach($products->mapWithKeys(fn (Product $product) => [
+                $product->id => ['quantity' => $quantity, 'unit_price' => $product->price],
+            ])->all());
+            $order->update(['total' => $products->sum(fn (Product $product) => $product->price) * $quantity * 100]);
+        });
+    }
+}
+````
+
+## File: database/factories/ProductFactory.php
+````php
+<?php
+namespace Database\Factories;
+use App\Models\Product;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
+/**
+ * @extends Factory<Product>
+ */
+class ProductFactory extends Factory
+{
+    public function definition(): array
+    {
+        $name = Str::title(fake()->unique()->word().' '.fake()->word().' '.fake()->word());
+        $slug = Str::slug($name);
+        return [
+            'name' => $name,
+            'slug' => $slug,
+            'description' => fake()->paragraph(),
+            'price' => fake()->numberBetween(3000, 40000),
+            'imageUrl' => "/images/products/{$slug}.jpg",
+            'specs' => [
+                'display' => fake()->randomElement(['13.3" 2560x1600', '14" 2880x1800', '16" 3200x2000']),
+                'memory' => fake()->randomElement(['8 GB', '16 GB', '32 GB']),
+                'storage' => fake()->randomElement(['256 GB SSD', '512 GB SSD', '1 TB SSD']),
+            ],
+        ];
+    }
+}
 ````
 
 ## File: database/migrations/2014_10_12_000000_create_users_table.php
@@ -2141,6 +3211,31 @@ return new class extends Migration
         });
     }
 };
+````
+
+## File: database/seeders/DatabaseSeeder.php
+````php
+<?php
+namespace Database\Seeders;
+use App\Models\Order;
+use App\Models\Product;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
+class DatabaseSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $this->call(ProductSeeder::class);
+        $this->seedDemoOrders();
+    }
+    private function seedDemoOrders(): void
+    {
+        $products = Product::all();
+        Collection::times(3, fn () => Order::factory()
+            ->withProducts($products->random(2))
+            ->create());
+    }
+}
 ````
 
 ## File: database/seeders/OrderSeeder.php
@@ -4479,6 +5574,26 @@ export {};
 </html>
 ````
 
+## File: routes/channels.php
+````php
+<?php
+use App\Models\User;
+use Illuminate\Support\Facades\Broadcast;
+/*
+|--------------------------------------------------------------------------
+| Broadcast Channels
+|--------------------------------------------------------------------------
+|
+| Here you may register all of the event broadcasting channels that your
+| application supports. The given channel authorization callbacks are
+| used to check if an authenticated user can listen to the channel.
+|
+*/
+Broadcast::channel('App.Models.User.{id}', function (User $user, string $id) {
+    return $user->id === (int) $id;
+});
+````
+
 ## File: routes/console.php
 ````php
 <?php
@@ -4767,6 +5882,42 @@ class ProductApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1)
             ->assertJsonPath('0.id', $match->id);
+    }
+}
+````
+
+## File: tests/Unit/ProductTest.php
+````php
+<?php
+namespace Tests\Unit;
+use App\Models\Product;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+class ProductTest extends TestCase
+{
+    use RefreshDatabase;
+    /**
+     * Test the /api/products endpoint.
+     *
+     * This test sends a GET request to the /api/products endpoint and checks if
+     * the response has a 200 status code and contains the correct product data.
+     *
+     * @return void
+     */
+    public function test_api_products_endpoint()
+    {
+        // Create a sample product
+        $product = Product::factory()->create();
+        // Send a GET request to the /api/products endpoint
+        $response = $this->get('/api/products');
+        // Check that the response has a 200 status code
+        $response->assertStatus(200);
+        // Check that the response contains the sample product data
+        $response->assertJsonPath('0.id', $product->id);
+        $response->assertJsonPath('0.name', $product->name);
+        $response->assertJsonPath('0.imageUrl', $product->imageUrl);
+        $response->assertJsonPath('0.slug', $product->slug);
+        $response->assertJsonPath('0.price', $product->price);
     }
 }
 ````
@@ -6994,6 +8145,77 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 </ruleset>
 ````
 
+## File: phpmd.xml
+````xml
+<?xml version="1.0"?>
+<ruleset name="Laravel Vue eCommerce"
+         xmlns="http://pmd.sf.net/ruleset/1.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sf.net/ruleset/1.0.0 http://pmd.sf.net/ruleset_xml_schema.xsd"
+         xsi:noNamespaceSchemaLocation="http://pmd.sf.net/ruleset_xml_schema.xsd">
+    <description>PHPMD rules for the Laravel backend, tuned for framework idioms.</description>
+    <rule ref="rulesets/cleancode.xml">
+        <!-- Facades, Eloquent statics (Model::query(), Model::factory()) and Resource::collection() are idiomatic Laravel. -->
+        <exclude name="StaticAccess"/>
+    </rule>
+    <rule ref="rulesets/codesize.xml"/>
+    <rule ref="rulesets/controversial.xml"/>
+    <rule ref="rulesets/design.xml"/>
+    <rule ref="rulesets/unusedcode.xml"/>
+    <rule ref="rulesets/naming.xml">
+        <exclude name="ShortVariable"/>
+        <exclude name="ShortMethodName"/>
+    </rule>
+    <rule ref="rulesets/naming.xml/ShortVariable">
+        <properties>
+            <property name="exceptions" value="id"/>
+        </properties>
+    </rule>
+    <rule ref="rulesets/naming.xml/ShortMethodName">
+        <properties>
+            <!-- Migration::up() is a framework method name. -->
+            <property name="exceptions" value="up"/>
+        </properties>
+    </rule>
+</ruleset>
+````
+
+## File: phpunit.xml
+````xml
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="./vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+>
+    <testsuites>
+        <testsuite name="Unit">
+            <directory suffix="Test.php">./tests/Unit</directory>
+        </testsuite>
+        <testsuite name="Feature">
+            <directory suffix="Test.php">./tests/Feature</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>app</directory>
+        </include>
+    </source>
+    <php>
+        <env name="APP_ENV" value="testing"/>
+        <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="BROADCAST_CONNECTION" value="null"/>
+        <env name="CACHE_STORE" value="array"/>
+        <env name="DB_CONNECTION" value="sqlite"/>
+        <env name="DB_DATABASE" value=":memory:"/>
+        <env name="MAIL_MAILER" value="array"/>
+        <env name="QUEUE_CONNECTION" value="sync"/>
+        <env name="SESSION_DRIVER" value="array"/>
+        <env name="TELESCOPE_ENABLED" value="false"/>
+    </php>
+</phpunit>
+````
+
 ## File: Procfile
 ````
 web: vendor/bin/heroku-php-apache2 public/
@@ -7302,195 +8524,6 @@ class ResetUserPassword implements ResetsUserPasswords
 }
 ````
 
-## File: app/Actions/PlaceOrder.php
-````php
-<?php
-namespace App\Actions;
-use App\Models\Order;
-use App\Models\Product;
-use App\Models\User;
-use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
-use Laravel\Cashier\Payment;
-use Throwable;
-class PlaceOrder
-{
-    /**
-     * Stripe's minimum charge for NOK, in øre.
-     */
-    public const MINIMUM_AMOUNT = 300;
-    public const MAX_QUANTITY_PER_PRODUCT = 10;
-    /**
-     * Price the cart server-side, charge the customer, then persist the order.
-     *
-     * @param  array{firstName: string, lastName: string, email: string, address: string, city: string, state: string, zipcode: string, payment_method_id: string, cart: array<int, array{id: int, quantity: int}>}  $data
-     *
-     * @throws ValidationException
-     * @throws Throwable
-     */
-    public function handle(array $data): Order
-    {
-        $quantities = $this->mergeCartLines($data['cart']);
-        $products = $this->loadProducts(array_keys($quantities));
-        $amount = $products->sum(fn (Product $product) => $product->price * $quantities[$product->id]) * 100;
-        if ($amount < self::MINIMUM_AMOUNT) {
-            throw ValidationException::withMessages([
-                'cart' => 'The order total must be at least '.(self::MINIMUM_AMOUNT / 100).' NOK.',
-            ]);
-        }
-        $user = $this->resolveCustomer($data);
-        $payment = $this->charge($user, $amount, $data['payment_method_id']);
-        try {
-            return DB::transaction(function () use ($user, $payment, $amount, $products, $quantities) {
-                $order = $user->orders()->create([
-                    'transaction_id' => $payment->asStripePaymentIntent()->id,
-                    'total' => $amount,
-                ]);
-                $order->products()->attach(
-                    $products->mapWithKeys(fn (Product $product) => [
-                        $product->id => [
-                            'quantity' => $quantities[$product->id],
-                            'unit_price' => $product->price,
-                        ],
-                    ])->all()
-                );
-                return $order->load('products');
-            });
-        } catch (Throwable $exception) {
-            $this->refundAfterFailedPersistence($user, $payment);
-            throw $exception;
-        }
-    }
-    public function charge(User $user, int $amountInMinorUnits, string $paymentMethodId): Payment
-    {
-        $user->createOrGetStripeCustomer();
-        return $user->charge($amountInMinorUnits, $paymentMethodId);
-    }
-    /**
-     * @param  array<int, array{id: int, quantity: int}>  $cart
-     * @return array<int, int> Quantity keyed by product id.
-     *
-     * @throws ValidationException
-     */
-    private function mergeCartLines(array $cart): array
-    {
-        $quantities = [];
-        foreach ($cart as $line) {
-            $id = (int) $line['id'];
-            $quantities[$id] = ($quantities[$id] ?? 0) + (int) $line['quantity'];
-        }
-        foreach ($quantities as $quantity) {
-            if ($quantity > self::MAX_QUANTITY_PER_PRODUCT) {
-                throw ValidationException::withMessages([
-                    'cart' => 'You can order at most '.self::MAX_QUANTITY_PER_PRODUCT.' of each product.',
-                ]);
-            }
-        }
-        return $quantities;
-    }
-    /**
-     * @param  array<int, int>  $ids
-     * @return Collection<int, Product>
-     *
-     * @throws ValidationException
-     */
-    private function loadProducts(array $ids): Collection
-    {
-        $products = Product::whereKey($ids)->get();
-        if ($products->count() !== count($ids)) {
-            throw ValidationException::withMessages([
-                'cart' => 'One or more products in your cart are no longer available.',
-            ]);
-        }
-        return $products;
-    }
-    /**
-     * @param  array{firstName: string, lastName: string, email: string, address: string, city: string, state: string, zipcode: string}  $data
-     */
-    private function resolveCustomer(array $data): User
-    {
-        $address = [
-            'address' => $data['address'],
-            'city' => $data['city'],
-            'state' => $data['state'],
-            'zipcode' => $data['zipcode'],
-        ];
-        $user = User::firstOrCreate(['email' => $data['email']], [
-            'name' => trim($data['firstName'].' '.$data['lastName']),
-            'password' => Str::password(),
-            ...$address,
-        ]);
-        if (! $user->wasRecentlyCreated) {
-            $user->update($address);
-        }
-        return $user;
-    }
-    private function refundAfterFailedPersistence(User $user, Payment $payment): void
-    {
-        try {
-            $user->refund($payment->asStripePaymentIntent()->id);
-        } catch (Throwable $refundException) {
-            report($refundException);
-        }
-    }
-}
-````
-
-## File: app/Console/Kernel.php
-````php
-<?php
-namespace App\Console;
-use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
-class Kernel extends ConsoleKernel
-{
-    protected function commands(): void
-    {
-        $this->load(__DIR__.'/Commands');
-        require base_path('routes/console.php');
-    }
-}
-````
-
-## File: app/Exceptions/Handler.php
-````php
-<?php
-namespace App\Exceptions;
-use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
-use Psr\Log\LogLevel;
-use Throwable;
-class Handler extends ExceptionHandler
-{
-    /**
-     * A list of exception types with their corresponding custom log levels.
-     *
-     * @var array<class-string<Throwable>, LogLevel::*>
-     */
-    protected $levels = [
-        //
-    ];
-    /**
-     * A list of the exception types that are not reported.
-     *
-     * @var array<int, class-string<Throwable>>
-     */
-    protected $dontReport = [
-        //
-    ];
-    /**
-     * A list of the inputs that are never flashed to the session on validation exceptions.
-     *
-     * @var array<int, string>
-     */
-    protected $dontFlash = [
-        'current_password',
-        'password',
-        'password_confirmation',
-    ];
-}
-````
-
 ## File: app/Http/Controllers/Api/AccountController.php
 ````php
 <?php
@@ -7526,147 +8559,17 @@ class AccountController extends Controller
 }
 ````
 
-## File: app/Http/Controllers/Api/OrderController.php
-````php
-<?php
-namespace App\Http\Controllers\Api;
-use App\Actions\PlaceOrder;
-use App\Http\Controllers\Controller;
-use App\Http\Requests\StoreOrderRequest;
-use App\Http\Resources\OrderResource;
-use Illuminate\Http\JsonResponse;
-use Laravel\Cashier\Exceptions\IncompletePayment;
-use Stripe\Exception\ApiErrorException;
-use Stripe\Exception\CardException;
-use Throwable;
-class OrderController extends Controller
-{
-    public function store(StoreOrderRequest $request, PlaceOrder $placeOrder): JsonResponse|OrderResource
-    {
-        try {
-            $order = $placeOrder->handle($request->orderData());
-        } catch (IncompletePayment|CardException|ApiErrorException $exception) {
-            return $this->paymentFailed($exception);
-        }
-        return new OrderResource($order);
-    }
-    private function paymentFailed(Throwable $exception): JsonResponse
-    {
-        // CardException extends ApiErrorException, so it must be matched first.
-        $message = match (true) {
-            $exception instanceof IncompletePayment => 'Your payment requires additional confirmation and could not be completed.',
-            $exception instanceof CardException => 'Your card was declined. Please try a different payment method.',
-            default => null,
-        };
-        if ($message === null) {
-            report($exception);
-            $message = 'We could not process your payment. Please try again.';
-        }
-        return response()->json(['message' => $message], 402);
-    }
-}
-````
-
-## File: app/Http/Controllers/Api/ProductController.php
-````php
-<?php
-namespace App\Http\Controllers\Api;
-use App\Http\Controllers\Controller;
-use App\Http\Resources\ProductResource;
-use App\Models\Product;
-use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-class ProductController extends Controller
-{
-    public function index(Request $request): AnonymousResourceCollection
-    {
-        $request->validate([
-            'q' => ['nullable', 'string', 'max:100'],
-            'category' => ['nullable', 'string', 'max:100'],
-        ]);
-        $products = Product::query()
-            ->with('categories')
-            ->when($request->filled('q'), fn ($query) => $query->search($request->string('q')->toString()))
-            ->when($request->filled('category'), fn ($query) => $query->inCategory($request->string('category')->toString()))
-            ->get();
-        return ProductResource::collection($products);
-    }
-    public function show(Product $product): ProductResource
-    {
-        return new ProductResource($product->load('categories'));
-    }
-}
-````
-
-## File: app/Http/Requests/StoreOrderRequest.php
-````php
-<?php
-namespace App\Http\Requests;
-use Illuminate\Foundation\Http\FormRequest;
-class StoreOrderRequest extends FormRequest
-{
-    public function authorize(): bool
-    {
-        return true;
-    }
-    /**
-     * Any client-supplied amount is intentionally not validated or used;
-     * the total is always computed server-side from the cart.
-     *
-     * @return array<string, array<int, string>>
-     */
-    public function rules(): array
-    {
-        return [
-            'firstName' => ['required', 'string', 'max:100'],
-            'lastName' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:255'],
-            'address' => ['required', 'string', 'max:255'],
-            'city' => ['required', 'string', 'max:255'],
-            'state' => ['required', 'string', 'max:255'],
-            'zipcode' => ['required', 'string', 'max:20'],
-            'payment_method_id' => ['required', 'string'],
-            'cart' => ['required', 'array', 'min:1', 'max:50'],
-            'cart.*.id' => ['required', 'integer', 'exists:products,id'],
-            'cart.*.quantity' => ['required', 'integer', 'min:1', 'max:10'],
-        ];
-    }
-    /**
-     * The validated order fields, typed for PlaceOrder::handle().
-     *
-     * @return array{firstName: string, lastName: string, email: string, address: string, city: string, state: string, zipcode: string, payment_method_id: string, cart: array<int, array{id: int, quantity: int}>}
-     */
-    public function orderData(): array
-    {
-        return [
-            'firstName' => $this->string('firstName')->toString(),
-            'lastName' => $this->string('lastName')->toString(),
-            'email' => $this->string('email')->toString(),
-            'address' => $this->string('address')->toString(),
-            'city' => $this->string('city')->toString(),
-            'state' => $this->string('state')->toString(),
-            'zipcode' => $this->string('zipcode')->toString(),
-            'payment_method_id' => $this->string('payment_method_id')->toString(),
-            'cart' => array_map(fn (int|string $line) => [
-                'id' => $this->integer("cart.{$line}.id"),
-                'quantity' => $this->integer("cart.{$line}.quantity"),
-            ], array_keys($this->array('cart'))),
-        ];
-    }
-}
-````
-
-## File: app/Http/Resources/CategoryResource.php
+## File: app/Http/Resources/OrderResource.php
 ````php
 <?php
 namespace App\Http\Resources;
-use App\Models\Category;
+use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 /**
- * @mixin Category
+ * @mixin Order
  */
-class CategoryResource extends JsonResource
+class OrderResource extends JsonResource
 {
     /**
      * @return array<string, mixed>
@@ -7677,43 +8580,17 @@ class CategoryResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'name' => $this->name,
-            'slug' => $this->slug,
-            'products_count' => $this->whenCounted('products'),
-            'products' => ProductResource::collection($this->whenLoaded('products')),
-        ];
-    }
-}
-````
-
-## File: app/Http/Resources/ProductResource.php
-````php
-<?php
-namespace App\Http\Resources;
-use App\Models\Product;
-use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
-/**
- * @mixin Product
- */
-class ProductResource extends JsonResource
-{
-    /**
-     * @return array<string, mixed>
-     *
-     * @SuppressWarnings("PHPMD.UnusedFormalParameter") The signature is fixed by JsonResource.
-     */
-    public function toArray(Request $request): array
-    {
-        return [
-            'id' => $this->id,
-            'name' => $this->name,
-            'slug' => $this->slug,
-            'description' => $this->description,
-            'imageUrl' => $this->imageUrl,
-            'price' => $this->price,
-            'specs' => $this->specs ?? (object) [],
-            'categories' => CategoryResource::collection($this->whenLoaded('categories')),
+            'transaction_id' => $this->transaction_id,
+            'total' => $this->total,
+            'created_at' => $this->created_at?->toIso8601String(),
+            'products' => $this->whenLoaded('products', fn () => $this->products->map(fn ($product) => [
+                'id' => $product->id,
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'imageUrl' => $product->imageUrl,
+                'quantity' => $product->pivot->quantity,
+                'unit_price' => $product->pivot->unit_price,
+            ])),
         ];
     }
 }
@@ -7775,48 +8652,41 @@ class FailedPasswordResetLinkRequestResponse extends FortifyResponse
 }
 ````
 
-## File: app/Models/Category.php
+## File: app/Models/User.php
 ````php
 <?php
 namespace App\Models;
-use Database\Factories\CategoryFactory;
+use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-class Category extends Model
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Laravel\Cashier\Billable;
+class User extends Authenticatable implements MustVerifyEmail
 {
-    /** @use HasFactory<CategoryFactory> */
-    use HasFactory;
+    /** @use HasFactory<UserFactory> */
+    use Billable, HasFactory, Notifiable;
+    /**
+     * Stripe columns are deliberately excluded; Cashier manages them.
+     *
+     * @var list<string>
+     */
     protected $fillable = [
         'name',
-        'slug',
+        'email',
+        'password',
+        'address',
+        'city',
+        'state',
+        'zipcode',
     ];
     /**
-     * @return BelongsToMany<Product, $this>
+     * @var list<string>
      */
-    public function products(): BelongsToMany
-    {
-        return $this->belongsToMany(Product::class);
-    }
-}
-````
-
-## File: app/Models/Order.php
-````php
-<?php
-namespace App\Models;
-use Database\Factories\OrderFactory;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-class Order extends Model
-{
-    /** @use HasFactory<OrderFactory> */
-    use HasFactory;
-    protected $fillable = [
-        'transaction_id',
-        'total',
+    protected $hidden = [
+        'password',
+        'remember_token',
     ];
     /**
      * @return array<string, string>
@@ -7824,124 +8694,16 @@ class Order extends Model
     protected function casts(): array
     {
         return [
-            'total' => 'integer',
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
         ];
     }
     /**
-     * @return BelongsTo<User, $this>
+     * @return HasMany<Order, $this>
      */
-    public function user(): BelongsTo
+    public function orders(): HasMany
     {
-        return $this->belongsTo(User::class);
-    }
-    /**
-     * @return BelongsToMany<Product, $this, OrderProduct>
-     */
-    public function products(): BelongsToMany
-    {
-        return $this->belongsToMany(Product::class)
-            ->using(OrderProduct::class)
-            ->withPivot('quantity', 'unit_price');
-    }
-}
-````
-
-## File: app/Models/OrderProduct.php
-````php
-<?php
-namespace App\Models;
-use Illuminate\Database\Eloquent\Relations\Pivot;
-/**
- * A product line on an order, priced at the time of purchase.
- *
- * @property int $quantity
- * @property int $unit_price Whole currency units.
- */
-class OrderProduct extends Pivot
-{
-    protected function casts(): array
-    {
-        return [
-            'quantity' => 'integer',
-            'unit_price' => 'integer',
-        ];
-    }
-}
-````
-
-## File: app/Models/Product.php
-````php
-<?php
-namespace App\Models;
-use Database\Factories\ProductFactory;
-use Illuminate\Database\Eloquent\Attributes\Scope;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-class Product extends Model
-{
-    /** @use HasFactory<ProductFactory> */
-    use HasFactory;
-    protected $fillable = [
-        'name',
-        'slug',
-        'description',
-        'imageUrl',
-        'price',
-        'specs',
-    ];
-    /**
-     * @return array<string, string>
-     */
-    protected function casts(): array
-    {
-        return [
-            'price' => 'integer',
-            'specs' => 'array',
-        ];
-    }
-    /**
-     * @return BelongsToMany<Category, $this>
-     */
-    public function categories(): BelongsToMany
-    {
-        return $this->belongsToMany(Category::class);
-    }
-    /**
-     * @return BelongsToMany<Order, $this, OrderProduct>
-     */
-    public function orders(): BelongsToMany
-    {
-        return $this->belongsToMany(Order::class)
-            ->using(OrderProduct::class)
-            ->withPivot('quantity', 'unit_price');
-    }
-    /**
-     * Match the term against name or description, treating LIKE wildcards literally.
-     *
-     * "!" is used as the escape character because a backslash would need
-     * driver-specific quoting inside the ESCAPE clause. The column names are
-     * not reserved words, so they are left unquoted to keep the SQL literal.
-     *
-     * @param  Builder<self>  $query
-     */
-    #[Scope]
-    protected function search(Builder $query, string $term): void
-    {
-        $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%';
-        $query->where(function (Builder $query) use ($pattern) {
-            $query->whereRaw("name like ? escape '!'", [$pattern])
-                ->orWhereRaw("description like ? escape '!'", [$pattern]);
-        });
-    }
-    /**
-     * @param  Builder<self>  $query
-     */
-    #[Scope]
-    protected function inCategory(Builder $query, string $slug): void
-    {
-        $query->whereHas('categories', fn (Builder $query) => $query->where('slug', $slug));
+        return $this->hasMany(Order::class);
     }
 }
 ````
@@ -8182,255 +8944,6 @@ return [
 ];
 ````
 
-## File: config/cache.php
-````php
-<?php
-use Illuminate\Support\Str;
-return [
-    /*
-    |--------------------------------------------------------------------------
-    | Default Cache Store
-    |--------------------------------------------------------------------------
-    |
-    | This option controls the default cache connection that gets used while
-    | using this caching library. This connection is used when another is
-    | not explicitly specified when executing a given caching function.
-    |
-    */
-    'default' => env('CACHE_STORE', env('CACHE_DRIVER', 'file')),
-    /*
-    |--------------------------------------------------------------------------
-    | Cache Stores
-    |--------------------------------------------------------------------------
-    |
-    | Here you may define all of the cache "stores" for your application as
-    | well as their drivers. You may even define multiple stores for the
-    | same cache driver to group types of items stored in your caches.
-    |
-    | Supported drivers: "apc", "array", "database", "file",
-    |         "memcached", "redis", "dynamodb", "octane", "null"
-    |
-    */
-    'stores' => [
-        'apc' => [
-            'driver' => 'apc',
-        ],
-        'array' => [
-            'driver' => 'array',
-            'serialize' => false,
-        ],
-        'database' => [
-            'driver' => 'database',
-            'table' => 'cache',
-            'connection' => null,
-            'lock_connection' => null,
-        ],
-        'file' => [
-            'driver' => 'file',
-            'path' => storage_path('framework/cache/data'),
-        ],
-        'memcached' => [
-            'driver' => 'memcached',
-            'persistent_id' => env('MEMCACHED_PERSISTENT_ID'),
-            'sasl' => [
-                env('MEMCACHED_USERNAME'),
-                env('MEMCACHED_PASSWORD'),
-            ],
-            'options' => [
-                // Memcached::OPT_CONNECT_TIMEOUT => 2000,
-            ],
-            'servers' => [
-                [
-                    'host' => env('MEMCACHED_HOST', '127.0.0.1'),
-                    'port' => env('MEMCACHED_PORT', 11211),
-                    'weight' => 100,
-                ],
-            ],
-        ],
-        'redis' => [
-            'driver' => 'redis',
-            'connection' => 'cache',
-            'lock_connection' => 'default',
-        ],
-        'dynamodb' => [
-            'driver' => 'dynamodb',
-            'key' => env('AWS_ACCESS_KEY_ID'),
-            'secret' => env('AWS_SECRET_ACCESS_KEY'),
-            'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
-            'table' => env('DYNAMODB_CACHE_TABLE', 'cache'),
-            'endpoint' => env('DYNAMODB_ENDPOINT'),
-        ],
-        'octane' => [
-            'driver' => 'octane',
-        ],
-    ],
-    /*
-    |--------------------------------------------------------------------------
-    | Cache Key Prefix
-    |--------------------------------------------------------------------------
-    |
-    | When utilizing the APC, database, memcached, Redis, or DynamoDB cache
-    | stores there might be other applications using the same cache. For
-    | that reason, you may prefix every cache key to avoid collisions.
-    |
-    */
-    'prefix' => env('CACHE_PREFIX', Str::slug((string) env('APP_NAME', 'laravel'), '_').'_cache_'),
-    /*
-    |--------------------------------------------------------------------------
-    | Serializable Classes
-    |--------------------------------------------------------------------------
-    |
-    | Classes that may be unserialized from cached values. Set to false to
-    | disallow unserializing objects (Laravel 13 default hardening).
-    |
-    */
-    'serializable_classes' => false,
-];
-````
-
-## File: config/database.php
-````php
-<?php
-use Illuminate\Support\Str;
-use Pdo\Mysql;
-$mysqlSslCaAttribute = PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA;
-return [
-    /*
-    |--------------------------------------------------------------------------
-    | Default Database Connection Name
-    |--------------------------------------------------------------------------
-    |
-    | Here you may specify which of the database connections below you wish
-    | to use as your default connection for all database work. Of course
-    | you may use many connections at once using the Database library.
-    |
-    */
-    'default' => env('DB_CONNECTION', 'sqlite'),
-    /*
-    |--------------------------------------------------------------------------
-    | Database Connections
-    |--------------------------------------------------------------------------
-    |
-    | Here are each of the database connections setup for your application.
-    | Of course, examples of configuring each database platform that is
-    | supported by Laravel is shown below to make development simple.
-    |
-    |
-    | All database work in Laravel is done through the PHP PDO facilities
-    | so make sure you have the driver for your particular database of
-    | choice installed on your machine before you begin development.
-    |
-    */
-    'connections' => [
-        'sqlite' => [
-            'driver' => 'sqlite',
-            'url' => env('DATABASE_URL'),
-            'database' => env('DB_DATABASE', database_path('database.sqlite')),
-            'prefix' => '',
-            'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-        ],
-        'sqlite_testing' => [
-            'driver' => 'sqlite',
-            'url' => env('DATABASE_URL'),
-            'database' => env('DB_DATABASE', database_path('testing.sqlite')),
-            'prefix' => '',
-            'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-        ],
-        'mysql' => [
-            'driver' => 'mysql',
-            'url' => env('DATABASE_URL'),
-            'host' => env('DB_HOST', '127.0.0.1'),
-            'port' => env('DB_PORT', '3306'),
-            'database' => env('DB_DATABASE', 'forge'),
-            'username' => env('DB_USERNAME', 'forge'),
-            'password' => env('DB_PASSWORD', ''),
-            'unix_socket' => env('DB_SOCKET', ''),
-            'charset' => 'utf8mb4',
-            'collation' => 'utf8mb4_unicode_ci',
-            'prefix' => '',
-            'prefix_indexes' => true,
-            'strict' => true,
-            'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? array_filter([
-                $mysqlSslCaAttribute => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
-        ],
-        'pgsql' => [
-            'driver' => 'pgsql',
-            'url' => env('DATABASE_URL'),
-            'host' => env('DB_HOST', '127.0.0.1'),
-            'port' => env('DB_PORT', '5432'),
-            'database' => env('DB_DATABASE', 'forge'),
-            'username' => env('DB_USERNAME', 'forge'),
-            'password' => env('DB_PASSWORD', ''),
-            'charset' => 'utf8',
-            'prefix' => '',
-            'prefix_indexes' => true,
-            'search_path' => 'public',
-            'sslmode' => 'prefer',
-        ],
-        'sqlsrv' => [
-            'driver' => 'sqlsrv',
-            'url' => env('DATABASE_URL'),
-            'host' => env('DB_HOST', 'localhost'),
-            'port' => env('DB_PORT', '1433'),
-            'database' => env('DB_DATABASE', 'forge'),
-            'username' => env('DB_USERNAME', 'forge'),
-            'password' => env('DB_PASSWORD', ''),
-            'charset' => 'utf8',
-            'prefix' => '',
-            'prefix_indexes' => true,
-            // 'encrypt' => env('DB_ENCRYPT', 'yes'),
-            // 'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'false'),
-        ],
-    ],
-    /*
-    |--------------------------------------------------------------------------
-    | Migration Repository Table
-    |--------------------------------------------------------------------------
-    |
-    | This table keeps track of all the migrations that have already run for
-    | your application. Using this information, we can determine which of
-    | the migrations on disk haven't actually been run in the database.
-    |
-    */
-    'migrations' => 'migrations',
-    /*
-    |--------------------------------------------------------------------------
-    | Redis Databases
-    |--------------------------------------------------------------------------
-    |
-    | Redis is an open source, fast, and advanced key-value store that also
-    | provides a richer body of commands than a typical key-value system
-    | such as APC or Memcached. Laravel makes it easy to dig right in.
-    |
-    */
-    'redis' => [
-        'client' => env('REDIS_CLIENT', 'phpredis'),
-        'options' => [
-            'cluster' => env('REDIS_CLUSTER', 'redis'),
-            'prefix' => env('REDIS_PREFIX', Str::slug((string) env('APP_NAME', 'laravel'), '_').'_database_'),
-        ],
-        'default' => [
-            'url' => env('REDIS_URL'),
-            'host' => env('REDIS_HOST', '127.0.0.1'),
-            'username' => env('REDIS_USERNAME'),
-            'password' => env('REDIS_PASSWORD'),
-            'port' => env('REDIS_PORT', '6379'),
-            'database' => env('REDIS_DB', '0'),
-        ],
-        'cache' => [
-            'url' => env('REDIS_URL'),
-            'host' => env('REDIS_HOST', '127.0.0.1'),
-            'username' => env('REDIS_USERNAME'),
-            'password' => env('REDIS_PASSWORD'),
-            'port' => env('REDIS_PORT', '6379'),
-            'database' => env('REDIS_CACHE_DB', '1'),
-        ],
-    ],
-];
-````
-
 ## File: config/fortify.php
 ````php
 <?php
@@ -8576,270 +9089,105 @@ return [
 ];
 ````
 
-## File: config/session.php
+## File: config/sanctum.php
 ````php
 <?php
-use Illuminate\Support\Str;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Laravel\Sanctum\Http\Middleware\AuthenticateSession;
+use Laravel\Sanctum\Sanctum;
 return [
     /*
     |--------------------------------------------------------------------------
-    | Default Session Driver
+    | Stateful Domains
     |--------------------------------------------------------------------------
     |
-    | This option controls the default session "driver" that will be used on
-    | requests. By default, we will use the lightweight native driver but
-    | you may specify any of the other wonderful drivers provided here.
-    |
-    | Supported: "file", "cookie", "database", "apc",
-    |            "memcached", "redis", "dynamodb", "array"
+    | Requests from the following domains / hosts will receive stateful API
+    | authentication cookies. Typically, these should include your local
+    | and production domains which access your API via a frontend SPA.
     |
     */
-    'driver' => env('SESSION_DRIVER', 'file'),
+    'stateful' => explode(',', (string) env('SANCTUM_STATEFUL_DOMAINS', sprintf(
+        '%s%s',
+        'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
+        Sanctum::currentApplicationUrlWithPort()
+    ))),
     /*
     |--------------------------------------------------------------------------
-    | Session Lifetime
+    | Sanctum Guards
     |--------------------------------------------------------------------------
     |
-    | Here you may specify the number of minutes that you wish the session
-    | to be allowed to remain idle before it expires. If you want them
-    | to immediately expire on the browser closing, set that option.
+    | This array contains the authentication guards that will be checked when
+    | Sanctum is trying to authenticate a request. If none of these guards
+    | are able to authenticate the request, Sanctum will use the bearer
+    | token that's present on an incoming request for authentication.
     |
     */
-    'lifetime' => env('SESSION_LIFETIME', 120),
-    'expire_on_close' => false,
+    'guard' => ['web'],
     /*
     |--------------------------------------------------------------------------
-    | Session Encryption
+    | Expiration Minutes
     |--------------------------------------------------------------------------
     |
-    | This option allows you to easily specify that all of your session data
-    | should be encrypted before it is stored. All encryption will be run
-    | automatically by Laravel and you can use the Session like normal.
+    | This value controls the number of minutes until an issued token will be
+    | considered expired. If this value is null, personal access tokens do
+    | not expire. This won't tweak the lifetime of first-party sessions.
     |
     */
-    'encrypt' => false,
+    'expiration' => null,
     /*
     |--------------------------------------------------------------------------
-    | Session File Location
+    | Sanctum Middleware
     |--------------------------------------------------------------------------
     |
-    | When using the native session driver, we need a location where session
-    | files may be stored. A default has been set for you but a different
-    | location may be specified. This is only needed for file sessions.
+    | When authenticating your first-party SPA with Sanctum you may need to
+    | customize some of the middleware Sanctum uses while processing the
+    | request. You may change the middleware listed below as required.
     |
     */
-    'files' => storage_path('framework/sessions'),
-    /*
-    |--------------------------------------------------------------------------
-    | Session Database Connection
-    |--------------------------------------------------------------------------
-    |
-    | When using the "database" or "redis" session drivers, you may specify a
-    | connection that should be used to manage these sessions. This should
-    | correspond to a connection in your database configuration options.
-    |
-    */
-    'connection' => env('SESSION_CONNECTION'),
-    /*
-    |--------------------------------------------------------------------------
-    | Session Database Table
-    |--------------------------------------------------------------------------
-    |
-    | When using the "database" session driver, you may specify the table we
-    | should use to manage the sessions. Of course, a sensible default is
-    | provided for you; however, you are free to change this as needed.
-    |
-    */
-    'table' => 'sessions',
-    /*
-    |--------------------------------------------------------------------------
-    | Session Cache Store
-    |--------------------------------------------------------------------------
-    |
-    | While using one of the framework's cache driven session backends you may
-    | list a cache store that should be used for these sessions. This value
-    | must match with one of the application's configured cache "stores".
-    |
-    | Affects: "apc", "dynamodb", "memcached", "redis"
-    |
-    */
-    'store' => env('SESSION_STORE'),
-    /*
-    |--------------------------------------------------------------------------
-    | Session Sweeping Lottery
-    |--------------------------------------------------------------------------
-    |
-    | Some session drivers must manually sweep their storage location to get
-    | rid of old sessions from storage. Here are the chances that it will
-    | happen on a given request. By default, the odds are 2 out of 100.
-    |
-    */
-    'lottery' => [2, 100],
-    /*
-    |--------------------------------------------------------------------------
-    | Session Cookie Name
-    |--------------------------------------------------------------------------
-    |
-    | Here you may change the name of the cookie used to identify a session
-    | instance by ID. The name specified here will get used every time a
-    | new session cookie is created by the framework for every driver.
-    |
-    */
-    'cookie' => env(
-        'SESSION_COOKIE',
-        Str::slug((string) env('APP_NAME', 'laravel'), '_').'_session'
-    ),
-    /*
-    |--------------------------------------------------------------------------
-    | Session Cookie Path
-    |--------------------------------------------------------------------------
-    |
-    | The session cookie path determines the path for which the cookie will
-    | be regarded as available. Typically, this will be the root path of
-    | your application but you are free to change this when necessary.
-    |
-    */
-    'path' => '/',
-    /*
-    |--------------------------------------------------------------------------
-    | Session Cookie Domain
-    |--------------------------------------------------------------------------
-    |
-    | Here you may change the domain of the cookie used to identify a session
-    | in your application. This will determine which domains the cookie is
-    | available to in your application. A sensible default has been set.
-    |
-    */
-    'domain' => env('SESSION_DOMAIN'),
-    /*
-    |--------------------------------------------------------------------------
-    | HTTPS Only Cookies
-    |--------------------------------------------------------------------------
-    |
-    | By setting this option to true, session cookies will only be sent back
-    | to the server if the browser has a HTTPS connection. This will keep
-    | the cookie from being sent to you when it can't be done securely.
-    |
-    */
-    'secure' => env('SESSION_SECURE_COOKIE'),
-    /*
-    |--------------------------------------------------------------------------
-    | HTTP Access Only
-    |--------------------------------------------------------------------------
-    |
-    | Setting this value to true will prevent JavaScript from accessing the
-    | value of the cookie and the cookie will only be accessible through
-    | the HTTP protocol. You are free to modify this option if needed.
-    |
-    */
-    'http_only' => true,
-    /*
-    |--------------------------------------------------------------------------
-    | Same-Site Cookies
-    |--------------------------------------------------------------------------
-    |
-    | This option determines how your cookies behave when cross-site requests
-    | take place, and can be used to mitigate CSRF attacks. By default, we
-    | will set this value to "lax" since this is a secure default value.
-    |
-    | Supported: "lax", "strict", "none", null
-    |
-    */
-    'same_site' => 'lax',
+    'middleware' => [
+        'authenticate_session' => AuthenticateSession::class,
+        'encrypt_cookies' => EncryptCookies::class,
+        'validate_csrf_token' => ValidateCsrfToken::class,
+    ],
 ];
 ````
 
-## File: database/factories/CategoryFactory.php
+## File: database/factories/UserFactory.php
 ````php
 <?php
 namespace Database\Factories;
-use App\Models\Category;
-use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Str;
-/**
- * @extends Factory<Category>
- */
-class CategoryFactory extends Factory
-{
-    public function definition(): array
-    {
-        $name = Str::title(fake()->unique()->word().' '.fake()->word());
-        return [
-            'name' => $name,
-            'slug' => Str::slug($name),
-        ];
-    }
-}
-````
-
-## File: database/factories/OrderFactory.php
-````php
-<?php
-namespace Database\Factories;
-use App\Models\Order;
-use App\Models\Product;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 /**
- * @extends Factory<Order>
+ * @extends Factory<User>
  */
-class OrderFactory extends Factory
+class UserFactory extends Factory
 {
+    protected static ?string $password;
     public function definition(): array
     {
         return [
-            'user_id' => User::factory(),
-            'transaction_id' => 'pi_'.Str::random(24),
-            'total' => 0,
+            'name' => fake()->name(),
+            'email' => fake()->unique()->safeEmail(),
+            'email_verified_at' => now(),
+            'password' => static::$password ??= Hash::make('password'),
+            'remember_token' => Str::random(10),
+            'address' => fake()->streetAddress(),
+            'city' => fake()->city(),
+            // state() comes from the en_US Address provider, so Faker's Generator stubs don't declare it.
+            'state' => fake()->format('state'),
+            'zipcode' => fake()->postcode(),
         ];
     }
     /**
-     * Attach the given products at their current price and set the total to match.
-     *
-     * @param  iterable<array-key, Product>  $products
+     * Like a guest-checkout customer or a fresh sign-up: address not yet confirmed.
      */
-    public function withProducts(iterable $products, int $quantity = 1): static
+    public function unverified(): static
     {
-        return $this->afterCreating(function (Order $order) use ($products, $quantity) {
-            $products = collect($products);
-            $order->products()->attach($products->mapWithKeys(fn (Product $product) => [
-                $product->id => ['quantity' => $quantity, 'unit_price' => $product->price],
-            ])->all());
-            $order->update(['total' => $products->sum(fn (Product $product) => $product->price) * $quantity * 100]);
-        });
-    }
-}
-````
-
-## File: database/factories/ProductFactory.php
-````php
-<?php
-namespace Database\Factories;
-use App\Models\Product;
-use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Str;
-/**
- * @extends Factory<Product>
- */
-class ProductFactory extends Factory
-{
-    public function definition(): array
-    {
-        $name = Str::title(fake()->unique()->word().' '.fake()->word().' '.fake()->word());
-        $slug = Str::slug($name);
-        return [
-            'name' => $name,
-            'slug' => $slug,
-            'description' => fake()->paragraph(),
-            'price' => fake()->numberBetween(3000, 40000),
-            'imageUrl' => "/images/products/{$slug}.jpg",
-            'specs' => [
-                'display' => fake()->randomElement(['13.3" 2560x1600', '14" 2880x1800', '16" 3200x2000']),
-                'memory' => fake()->randomElement(['8 GB', '16 GB', '32 GB']),
-                'storage' => fake()->randomElement(['256 GB SSD', '512 GB SSD', '1 TB SSD']),
-            ],
-        ];
+        return $this->state(fn () => ['email_verified_at' => null]);
     }
 }
 ````
@@ -8877,31 +9225,6 @@ return new class extends Migration
         });
     }
 };
-````
-
-## File: database/seeders/DatabaseSeeder.php
-````php
-<?php
-namespace Database\Seeders;
-use App\Models\Order;
-use App\Models\Product;
-use Illuminate\Database\Seeder;
-use Illuminate\Support\Collection;
-class DatabaseSeeder extends Seeder
-{
-    public function run(): void
-    {
-        $this->call(ProductSeeder::class);
-        $this->seedDemoOrders();
-    }
-    private function seedDemoOrders(): void
-    {
-        $products = Product::all();
-        Collection::times(3, fn () => Order::factory()
-            ->withProducts($products->random(2))
-            ->create());
-    }
-}
 ````
 
 ## File: lang/en/auth.php
@@ -11712,26 +12035,6 @@ Route::middleware('auth:sanctum')->group(function () {
 });
 ````
 
-## File: routes/channels.php
-````php
-<?php
-use App\Models\User;
-use Illuminate\Support\Facades\Broadcast;
-/*
-|--------------------------------------------------------------------------
-| Broadcast Channels
-|--------------------------------------------------------------------------
-|
-| Here you may register all of the event broadcasting channels that your
-| application supports. The given channel authorization callbacks are
-| used to check if an authenticated user can listen to the channel.
-|
-*/
-Broadcast::channel('App.Models.User.{id}', function (User $user, string $id) {
-    return $user->id === (int) $id;
-});
-````
-
 ## File: tests/Browser/Pages/HomePage.php
 ````php
 <?php
@@ -11930,6 +12233,61 @@ class ShopTest extends DuskTestCase
                 ->assertSeeIn(self::CART_COUNT, '0');
             $this->assertNoAppConsoleErrors($browser);
         });
+    }
+}
+````
+
+## File: tests/Feature/ApiTest.php
+````php
+<?php
+namespace Tests\Feature;
+use App\Models\Product;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+class ApiTest extends TestCase
+{
+    use RefreshDatabase;
+    public function test_single_product_is_returned_by_slug(): void
+    {
+        $product = Product::factory()->create();
+        $this->getJson("/api/product/{$product->slug}")
+            ->assertOk()
+            ->assertJsonPath('id', $product->id)
+            ->assertJsonPath('slug', $product->slug);
+    }
+    public function test_unknown_product_returns_404(): void
+    {
+        $this->getJson('/api/product/does-not-exist')->assertNotFound();
+    }
+    public function test_products_can_be_searched(): void
+    {
+        $match = Product::factory()->create(['name' => 'Zebra Striped Mug']);
+        Product::factory()->create(['name' => 'Plain Cup', 'description' => 'Nothing special']);
+        $this->getJson('/api/products?q=Zebra')
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.id', $match->id);
+    }
+    public function test_purchase_validates_input(): void
+    {
+        $this->postJson('/api/purchase', [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'firstName', 'lastName', 'email', 'address', 'city', 'state', 'zipcode',
+                'payment_method_id', 'cart',
+            ])
+            ->assertJsonMissingValidationErrors(['amount']);
+    }
+    public function test_api_routes_are_rate_limited_per_minute(): void
+    {
+        for ($i = 0; $i < 60; $i++) {
+            $this->getJson('/api/categories')->assertOk();
+        }
+        $this->getJson('/api/categories')->assertTooManyRequests();
+    }
+    public function test_health_endpoint_is_available(): void
+    {
+        $this->get('/up')->assertOk();
     }
 }
 ````
@@ -12165,42 +12523,6 @@ class CheckoutTest extends TestCase
             'payment_method_id' => 'pm_card_visa',
             'cart' => $cart,
         ];
-    }
-}
-````
-
-## File: tests/Unit/ProductTest.php
-````php
-<?php
-namespace Tests\Unit;
-use App\Models\Product;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
-class ProductTest extends TestCase
-{
-    use RefreshDatabase;
-    /**
-     * Test the /api/products endpoint.
-     *
-     * This test sends a GET request to the /api/products endpoint and checks if
-     * the response has a 200 status code and contains the correct product data.
-     *
-     * @return void
-     */
-    public function test_api_products_endpoint()
-    {
-        // Create a sample product
-        $product = Product::factory()->create();
-        // Send a GET request to the /api/products endpoint
-        $response = $this->get('/api/products');
-        // Check that the response has a 200 status code
-        $response->assertStatus(200);
-        // Check that the response contains the sample product data
-        $response->assertJsonPath('0.id', $product->id);
-        $response->assertJsonPath('0.name', $product->name);
-        $response->assertJsonPath('0.imageUrl', $product->imageUrl);
-        $response->assertJsonPath('0.slug', $product->slug);
-        $response->assertJsonPath('0.price', $product->price);
     }
 }
 ````
@@ -16045,6 +16367,82 @@ $status = $app->handleCommand(new ArgvInput);
 exit($status);
 ````
 
+## File: composer.json
+````json
+{
+    "name": "laravel/laravel",
+    "type": "project",
+    "description": "The Laravel Framework.",
+    "keywords": [
+        "framework",
+        "laravel"
+    ],
+    "license": "MIT",
+    "require": {
+        "php": "^8.3",
+        "guzzlehttp/guzzle": "^7.8",
+        "laravel/cashier": "^16.11",
+        "laravel/fortify": "^1.44",
+        "laravel/framework": "^13.44",
+        "laravel/sanctum": "^4.5",
+        "laravel/tinker": "^3.2"
+    },
+    "require-dev": {
+        "fakerphp/faker": "^1.24",
+        "larastan/larastan": "^3.16",
+        "laravel/dusk": "^8.9",
+        "laravel/pint": "^1.32",
+        "laravel/sail": "^1.71",
+        "mockery/mockery": "^1.6",
+        "nunomaduro/collision": "^8.9",
+        "phpmd/phpmd": "^3.0",
+        "phpunit/phpunit": "^13.0",
+        "squizlabs/php_codesniffer": "^4.0.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/",
+            "Database\\Factories\\": "database/factories/",
+            "Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "post-autoload-dump": [
+            "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
+            "@php artisan package:discover --ansi"
+        ],
+        "post-update-cmd": [
+            "@php artisan vendor:publish --tag=laravel-assets --ansi --force"
+        ],
+        "post-root-package-install": [
+            "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
+        ],
+        "post-create-project-cmd": [
+            "@php artisan key:generate --ansi"
+        ],
+        "phpstan": "phpstan analyse --memory-limit=1G",
+        "phpmd": "phpmd analyze app config database routes --ruleset phpmd.xml"
+    },
+    "extra": {
+        "laravel": {
+            "dont-discover": []
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "preferred-install": "dist",
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
+````
+
 ## File: DESIGN.md
 ````markdown
 # Design: Hyllekant
@@ -16119,75 +16517,24 @@ Numbers are tabular everywhere (set on `html`), so prices and specs line up in c
 - Demo honesty is permanent: a yellow strip under the header and the footer copy both say "fictional laptops, test payments only".
 ````
 
-## File: phpmd.xml
-````xml
-<?xml version="1.0"?>
-<ruleset name="Laravel Vue eCommerce"
-         xmlns="http://pmd.sf.net/ruleset/1.0.0"
-         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://pmd.sf.net/ruleset/1.0.0 http://pmd.sf.net/ruleset_xml_schema.xsd"
-         xsi:noNamespaceSchemaLocation="http://pmd.sf.net/ruleset_xml_schema.xsd">
-    <description>PHPMD rules for the Laravel backend, tuned for framework idioms.</description>
-    <rule ref="rulesets/cleancode.xml">
-        <!-- Facades, Eloquent statics (Model::query(), Model::factory()) and Resource::collection() are idiomatic Laravel. -->
-        <exclude name="StaticAccess"/>
-    </rule>
-    <rule ref="rulesets/codesize.xml"/>
-    <rule ref="rulesets/controversial.xml"/>
-    <rule ref="rulesets/design.xml"/>
-    <rule ref="rulesets/unusedcode.xml"/>
-    <rule ref="rulesets/naming.xml">
-        <exclude name="ShortVariable"/>
-        <exclude name="ShortMethodName"/>
-    </rule>
-    <rule ref="rulesets/naming.xml/ShortVariable">
-        <properties>
-            <property name="exceptions" value="id"/>
-        </properties>
-    </rule>
-    <rule ref="rulesets/naming.xml/ShortMethodName">
-        <properties>
-            <!-- Migration::up() is a framework method name. -->
-            <property name="exceptions" value="up"/>
-        </properties>
-    </rule>
-</ruleset>
+## File: phpstan.neon
 ````
+includes:
+    - vendor/larastan/larastan/extension.neon
 
-## File: phpunit.xml
-````xml
-<?xml version="1.0" encoding="UTF-8"?>
-<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:noNamespaceSchemaLocation="./vendor/phpunit/phpunit/phpunit.xsd"
-         bootstrap="vendor/autoload.php"
-         colors="true"
->
-    <testsuites>
-        <testsuite name="Unit">
-            <directory suffix="Test.php">./tests/Unit</directory>
-        </testsuite>
-        <testsuite name="Feature">
-            <directory suffix="Test.php">./tests/Feature</directory>
-        </testsuite>
-    </testsuites>
-    <source>
-        <include>
-            <directory>app</directory>
-        </include>
-    </source>
-    <php>
-        <env name="APP_ENV" value="testing"/>
-        <env name="BCRYPT_ROUNDS" value="4"/>
-        <env name="BROADCAST_CONNECTION" value="null"/>
-        <env name="CACHE_STORE" value="array"/>
-        <env name="DB_CONNECTION" value="sqlite"/>
-        <env name="DB_DATABASE" value=":memory:"/>
-        <env name="MAIL_MAILER" value="array"/>
-        <env name="QUEUE_CONNECTION" value="sync"/>
-        <env name="SESSION_DRIVER" value="array"/>
-        <env name="TELESCOPE_ENABLED" value="false"/>
-    </php>
-</phpunit>
+parameters:
+    level: max
+    paths:
+        - app
+        - bootstrap/app.php
+        - config
+        - database
+        - routes
+        - tests
+
+    # Keep the pivot shape (object{pivot: OrderProduct}) on BelongsToMany results,
+    # so OrderResource can read typed pivot columns.
+    pivotTypesInCollections: true
 ````
 
 ## File: .github/workflows/phpmd.yml
@@ -16316,200 +16663,31 @@ jobs:
           fi
 ````
 
-## File: app/Http/Resources/OrderResource.php
+## File: bootstrap/app.php
 ````php
 <?php
-namespace App\Http\Resources;
-use App\Models\Order;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
-/**
- * @mixin Order
- */
-class OrderResource extends JsonResource
-{
-    /**
-     * @return array<string, mixed>
-     *
-     * @SuppressWarnings("PHPMD.UnusedFormalParameter") The signature is fixed by JsonResource.
-     */
-    public function toArray(Request $request): array
-    {
-        return [
-            'id' => $this->id,
-            'transaction_id' => $this->transaction_id,
-            'total' => $this->total,
-            'created_at' => $this->created_at?->toIso8601String(),
-            'products' => $this->whenLoaded('products', fn () => $this->products->map(fn ($product) => [
-                'id' => $product->id,
-                'name' => $product->name,
-                'slug' => $product->slug,
-                'imageUrl' => $product->imageUrl,
-                'quantity' => $product->pivot->quantity,
-                'unit_price' => $product->pivot->unit_price,
-            ])),
-        ];
-    }
-}
-````
-
-## File: app/Models/User.php
-````php
-<?php
-namespace App\Models;
-use Database\Factories\UserFactory;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
-use Laravel\Cashier\Billable;
-class User extends Authenticatable implements MustVerifyEmail
-{
-    /** @use HasFactory<UserFactory> */
-    use Billable, HasFactory, Notifiable;
-    /**
-     * Stripe columns are deliberately excluded; Cashier manages them.
-     *
-     * @var list<string>
-     */
-    protected $fillable = [
-        'name',
-        'email',
-        'password',
-        'address',
-        'city',
-        'state',
-        'zipcode',
-    ];
-    /**
-     * @var list<string>
-     */
-    protected $hidden = [
-        'password',
-        'remember_token',
-    ];
-    /**
-     * @return array<string, string>
-     */
-    protected function casts(): array
-    {
-        return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
-        ];
-    }
-    /**
-     * @return HasMany<Order, $this>
-     */
-    public function orders(): HasMany
-    {
-        return $this->hasMany(Order::class);
-    }
-}
-````
-
-## File: config/sanctum.php
-````php
-<?php
-use Illuminate\Cookie\Middleware\EncryptCookies;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
-use Laravel\Sanctum\Http\Middleware\AuthenticateSession;
-use Laravel\Sanctum\Sanctum;
-return [
-    /*
-    |--------------------------------------------------------------------------
-    | Stateful Domains
-    |--------------------------------------------------------------------------
-    |
-    | Requests from the following domains / hosts will receive stateful API
-    | authentication cookies. Typically, these should include your local
-    | and production domains which access your API via a frontend SPA.
-    |
-    */
-    'stateful' => explode(',', (string) env('SANCTUM_STATEFUL_DOMAINS', sprintf(
-        '%s%s',
-        'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
-        Sanctum::currentApplicationUrlWithPort()
-    ))),
-    /*
-    |--------------------------------------------------------------------------
-    | Sanctum Guards
-    |--------------------------------------------------------------------------
-    |
-    | This array contains the authentication guards that will be checked when
-    | Sanctum is trying to authenticate a request. If none of these guards
-    | are able to authenticate the request, Sanctum will use the bearer
-    | token that's present on an incoming request for authentication.
-    |
-    */
-    'guard' => ['web'],
-    /*
-    |--------------------------------------------------------------------------
-    | Expiration Minutes
-    |--------------------------------------------------------------------------
-    |
-    | This value controls the number of minutes until an issued token will be
-    | considered expired. If this value is null, personal access tokens do
-    | not expire. This won't tweak the lifetime of first-party sessions.
-    |
-    */
-    'expiration' => null,
-    /*
-    |--------------------------------------------------------------------------
-    | Sanctum Middleware
-    |--------------------------------------------------------------------------
-    |
-    | When authenticating your first-party SPA with Sanctum you may need to
-    | customize some of the middleware Sanctum uses while processing the
-    | request. You may change the middleware listed below as required.
-    |
-    */
-    'middleware' => [
-        'authenticate_session' => AuthenticateSession::class,
-        'encrypt_cookies' => EncryptCookies::class,
-        'validate_csrf_token' => ValidateCsrfToken::class,
-    ],
-];
-````
-
-## File: database/factories/UserFactory.php
-````php
-<?php
-namespace Database\Factories;
-use App\Models\User;
-use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
-/**
- * @extends Factory<User>
- */
-class UserFactory extends Factory
-{
-    protected static ?string $password;
-    public function definition(): array
-    {
-        return [
-            'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
-            'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make('password'),
-            'remember_token' => Str::random(10),
-            'address' => fake()->streetAddress(),
-            'city' => fake()->city(),
-            // state() comes from the en_US Address provider, so Faker's Generator stubs don't declare it.
-            'state' => fake()->format('state'),
-            'zipcode' => fake()->postcode(),
-        ];
-    }
-    /**
-     * Like a guest-checkout customer or a fresh sign-up: address not yet confirmed.
-     */
-    public function unverified(): static
-    {
-        return $this->state(fn () => ['email_verified_at' => null]);
-    }
-}
+return Application::configure(basePath: dirname(__DIR__))
+    ->withRouting(
+        web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
+        commands: __DIR__.'/../routes/console.php',
+        health: '/up',
+    )
+    ->withMiddleware(function (Middleware $middleware): void {
+        // Session-cookie auth for the SPA's own /api requests (Sanctum).
+        $middleware->statefulApi();
+        $middleware->throttleApi();
+        // The SPA is hash-routed, so server-side redirects target its routes.
+        // A signed-out visitor following an emailed verification link is sent
+        // to sign in first, then back to the link.
+        $middleware->redirectGuestsTo(fn (Request $request) => '/#/login?'.http_build_query(['redirect' => $request->getRequestUri()]));
+        $middleware->redirectUsersTo('/#/account');
+    })
+    ->withExceptions()
+    ->create();
 ````
 
 ## File: resources/js/components/Auth/AuthPanel.vue
@@ -17172,61 +17350,6 @@ class RegistrationTest extends TestCase
 }
 ````
 
-## File: tests/Feature/ApiTest.php
-````php
-<?php
-namespace Tests\Feature;
-use App\Models\Product;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
-class ApiTest extends TestCase
-{
-    use RefreshDatabase;
-    public function test_single_product_is_returned_by_slug(): void
-    {
-        $product = Product::factory()->create();
-        $this->getJson("/api/product/{$product->slug}")
-            ->assertOk()
-            ->assertJsonPath('id', $product->id)
-            ->assertJsonPath('slug', $product->slug);
-    }
-    public function test_unknown_product_returns_404(): void
-    {
-        $this->getJson('/api/product/does-not-exist')->assertNotFound();
-    }
-    public function test_products_can_be_searched(): void
-    {
-        $match = Product::factory()->create(['name' => 'Zebra Striped Mug']);
-        Product::factory()->create(['name' => 'Plain Cup', 'description' => 'Nothing special']);
-        $this->getJson('/api/products?q=Zebra')
-            ->assertOk()
-            ->assertJsonCount(1)
-            ->assertJsonPath('0.id', $match->id);
-    }
-    public function test_purchase_validates_input(): void
-    {
-        $this->postJson('/api/purchase', [])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors([
-                'firstName', 'lastName', 'email', 'address', 'city', 'state', 'zipcode',
-                'payment_method_id', 'cart',
-            ])
-            ->assertJsonMissingValidationErrors(['amount']);
-    }
-    public function test_api_routes_are_rate_limited_per_minute(): void
-    {
-        for ($i = 0; $i < 60; $i++) {
-            $this->getJson('/api/categories')->assertOk();
-        }
-        $this->getJson('/api/categories')->assertTooManyRequests();
-    }
-    public function test_health_endpoint_is_available(): void
-    {
-        $this->get('/up')->assertOk();
-    }
-}
-````
-
 ## File: tests/Vue/Auth/fixtures.ts
 ````typescript
 import { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
@@ -17811,102 +17934,6 @@ test("resendVerification posts to Fortify", async () => {
 });
 ````
 
-## File: composer.json
-````json
-{
-    "name": "laravel/laravel",
-    "type": "project",
-    "description": "The Laravel Framework.",
-    "keywords": [
-        "framework",
-        "laravel"
-    ],
-    "license": "MIT",
-    "require": {
-        "php": "^8.3",
-        "guzzlehttp/guzzle": "^7.8",
-        "laravel/cashier": "^16.11",
-        "laravel/fortify": "^1.44",
-        "laravel/framework": "^13.44",
-        "laravel/sanctum": "^4.5",
-        "laravel/tinker": "^3.2"
-    },
-    "require-dev": {
-        "fakerphp/faker": "^1.24",
-        "larastan/larastan": "^3.16",
-        "laravel/dusk": "^8.9",
-        "laravel/pint": "^1.32",
-        "laravel/sail": "^1.71",
-        "mockery/mockery": "^1.6",
-        "nunomaduro/collision": "^8.9",
-        "phpmd/phpmd": "^3.0",
-        "phpunit/phpunit": "^13.0",
-        "squizlabs/php_codesniffer": "^4.0.0"
-    },
-    "autoload": {
-        "psr-4": {
-            "App\\": "app/",
-            "Database\\Factories\\": "database/factories/",
-            "Database\\Seeders\\": "database/seeders/"
-        }
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "Tests\\": "tests/"
-        }
-    },
-    "scripts": {
-        "post-autoload-dump": [
-            "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
-            "@php artisan package:discover --ansi"
-        ],
-        "post-update-cmd": [
-            "@php artisan vendor:publish --tag=laravel-assets --ansi --force"
-        ],
-        "post-root-package-install": [
-            "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
-        ],
-        "post-create-project-cmd": [
-            "@php artisan key:generate --ansi"
-        ],
-        "phpstan": "phpstan analyse --memory-limit=1G",
-        "phpmd": "phpmd analyze app config database routes --ruleset phpmd.xml"
-    },
-    "extra": {
-        "laravel": {
-            "dont-discover": []
-        }
-    },
-    "config": {
-        "optimize-autoloader": true,
-        "preferred-install": "dist",
-        "sort-packages": true
-    },
-    "minimum-stability": "stable",
-    "prefer-stable": true
-}
-````
-
-## File: phpstan.neon
-````
-includes:
-    - vendor/larastan/larastan/extension.neon
-
-parameters:
-    level: max
-    paths:
-        - app
-        - bootstrap/app.php
-        - config
-        - database
-        - routes
-        - tests
-
-    # Keep the pivot shape (object{pivot: OrderProduct}) on BelongsToMany results,
-    # so OrderResource can read typed pivot columns.
-    pivotTypesInCollections: true
-````
-
 ## File: PRODUCT.md
 ````markdown
 # Product
@@ -17997,33 +18024,6 @@ jobs:
       # PHPStan switches to GitHub annotations automatically on Actions.
       - name: PHPStan (Larastan, level max)
         run: composer phpstan -- --no-progress
-````
-
-## File: bootstrap/app.php
-````php
-<?php
-use Illuminate\Foundation\Application;
-use Illuminate\Foundation\Configuration\Middleware;
-use Illuminate\Http\Request;
-return Application::configure(basePath: dirname(__DIR__))
-    ->withRouting(
-        web: __DIR__.'/../routes/web.php',
-        api: __DIR__.'/../routes/api.php',
-        commands: __DIR__.'/../routes/console.php',
-        health: '/up',
-    )
-    ->withMiddleware(function (Middleware $middleware): void {
-        // Session-cookie auth for the SPA's own /api requests (Sanctum).
-        $middleware->statefulApi();
-        $middleware->throttleApi();
-        // The SPA is hash-routed, so server-side redirects target its routes.
-        // A signed-out visitor following an emailed verification link is sent
-        // to sign in first, then back to the link.
-        $middleware->redirectGuestsTo(fn (Request $request) => '/#/login?'.http_build_query(['redirect' => $request->getRequestUri()]));
-        $middleware->redirectUsersTo('/#/account');
-    })
-    ->withExceptions()
-    ->create();
 ````
 
 ## File: resources/js/components/Account/AccountOrders.vue
@@ -19150,63 +19150,6 @@ Tokens are defined in `resources/css/app.css` (`@theme`). Follow `DESIGN.md` whe
 - `PRODUCT.md` constraints: the catalog is synthetic and the store must stay labelled as a demo. Never invent reviews, stock or shipping UI, and every visible control must work. Accounts exist (sign in, register, reset, verify, order history); don't add account features the backend doesn't have, such as wishlists, saved addresses or social sign-in buttons, until they're real.
 ````
 
-## File: package.json
-````json
-{
-    "private": true,
-    "type": "module",
-    "version": "1.3.0",
-    "engines": {
-        "node": ">=22.22.2"
-    },
-    "scripts": {
-        "dev": "vite",
-        "build": "vite build",
-        "test": "vitest run --coverage",
-        "test:watch": "vitest",
-        "format": "prettier --write \"resources/**/*.{ts,vue,css}\" \"tests/Vue/**/*.ts\" \"*.{ts,json}\"",
-        "type-check": "vue-tsc --build"
-    },
-    "dependencies": {
-        "@fontsource-variable/archivo": "^5.3.0",
-        "@formkit/addons": "2.10.0",
-        "@formkit/core": "2.10.0",
-        "@formkit/themes": "2.10.0",
-        "@formkit/vue": "2.10.0",
-        "@lucide/vue": "^1.84.0",
-        "@stripe/stripe-js": "10.4.0",
-        "@vue/devtools-api": "8.2.1",
-        "axios": "1.22.0",
-        "pinia": "4.1.0",
-        "pinia-plugin-persistedstate": "4.7.1",
-        "swrv": "1.3.0",
-        "vue": "3.5.47",
-        "vue-router": "5.6.1"
-    },
-    "devDependencies": {
-        "@tailwindcss/vite": "4.3.5",
-        "@testing-library/dom": "10.4.2",
-        "@testing-library/jest-dom": "8.0.0",
-        "@testing-library/vue": "8.1.0",
-        "@types/node": "^26.6.11",
-        "@vitejs/plugin-vue": "6.0.11",
-        "@vitest/coverage-v8": "5.1.2",
-        "@vue/tsconfig": "^0.9.1",
-        "jsdom": "31.1.0",
-        "laravel-vite-plugin": "3.2.1",
-        "prettier": "3.10.3",
-        "tailwindcss": "4.3.5",
-        "typescript": "^6.0.3",
-        "vite": "8.4.2",
-        "vitest": "5.1.2",
-        "vue-tsc": "^3.3.14"
-    },
-    "overrides": {
-        "minimatch": "^11.0.10"
-    }
-}
-````
-
 ## File: README.md
 ````markdown
 [![CircleCI](https://dl.circleci.com/status-badge/img/gh/w3bdesign/laravel-vue-ecommerce/tree/main.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/gh/w3bdesign/laravel-vue-ecommerce/tree/main)
@@ -19369,4 +19312,61 @@ Auth endpoints (Fortify, JSON, session cookie; call `GET /sanctum/csrf-cookie` f
 -   Consider adding an admin dashboard
 
 -   Look into performance optimization
+````
+
+## File: package.json
+````json
+{
+    "private": true,
+    "type": "module",
+    "version": "1.3.0",
+    "engines": {
+        "node": ">=22.22.2"
+    },
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "test": "vitest run --coverage",
+        "test:watch": "vitest",
+        "format": "prettier --write \"resources/**/*.{ts,vue,css}\" \"tests/Vue/**/*.ts\" \"*.{ts,json}\"",
+        "type-check": "vue-tsc --build"
+    },
+    "dependencies": {
+        "@fontsource-variable/archivo": "^5.3.0",
+        "@formkit/addons": "2.10.0",
+        "@formkit/core": "2.10.0",
+        "@formkit/themes": "2.10.0",
+        "@formkit/vue": "2.10.0",
+        "@lucide/vue": "^1.84.0",
+        "@stripe/stripe-js": "10.4.0",
+        "@vue/devtools-api": "8.2.1",
+        "axios": "1.22.0",
+        "pinia": "4.1.0",
+        "pinia-plugin-persistedstate": "4.7.1",
+        "swrv": "1.3.0",
+        "vue": "3.5.47",
+        "vue-router": "5.6.1"
+    },
+    "devDependencies": {
+        "@tailwindcss/vite": "4.3.5",
+        "@testing-library/dom": "10.4.2",
+        "@testing-library/jest-dom": "8.0.0",
+        "@testing-library/vue": "8.1.0",
+        "@types/node": "^26.6.11",
+        "@vitejs/plugin-vue": "6.0.11",
+        "@vitest/coverage-v8": "5.1.2",
+        "@vue/tsconfig": "^0.9.1",
+        "jsdom": "31.3.0",
+        "laravel-vite-plugin": "3.2.1",
+        "prettier": "3.10.3",
+        "tailwindcss": "4.3.5",
+        "typescript": "^6.0.3",
+        "vite": "8.4.2",
+        "vitest": "5.1.2",
+        "vue-tsc": "^3.3.14"
+    },
+    "overrides": {
+        "minimatch": "^11.0.10"
+    }
+}
 ````
