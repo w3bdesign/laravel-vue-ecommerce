@@ -19194,7 +19194,7 @@ Tokens are defined in `resources/css/app.css` (`@theme`). Follow `DESIGN.md` whe
         "@vue/tsconfig": "^0.9.1",
         "jsdom": "31.1.0",
         "laravel-vite-plugin": "3.2.1",
-        "prettier": "3.10.2",
+        "prettier": "3.10.3",
         "tailwindcss": "4.3.5",
         "typescript": "^6.0.3",
         "vite": "8.4.2",
