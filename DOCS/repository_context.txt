@@ -8428,6 +8428,46 @@ workflows:
       - vue-tests
 ````
 
+## File: .github/workflows/phpmd.yml
+````yaml
+name: PHPMD
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  phpmd:
+    name: PHPMD
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.6"
+          extensions: mbstring, intl, bcmath, pdo_sqlite, pdo_mysql
+          coverage: none
+          tools: composer:v2
+      - name: Get Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - name: Cache Composer packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+      - name: Install dependencies
+        run: composer install -n --prefer-dist --no-progress
+      - name: PHPMD
+        run: composer phpmd -- --format github --no-progress
+````
+
 ## File: app/Actions/Fortify/CreateNewUser.php
 ````php
 <?php
@@ -16537,9 +16577,9 @@ parameters:
     pivotTypesInCollections: true
 ````
 
-## File: .github/workflows/phpmd.yml
+## File: .github/workflows/phpstan.yml
 ````yaml
-name: PHPMD
+name: PHPStan + Larastan
 on:
   push:
     branches:
@@ -16549,8 +16589,8 @@ on:
 permissions:
   contents: read
 jobs:
-  phpmd:
-    name: PHPMD
+  phpstan:
+    name: PHPStan
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -16573,8 +16613,9 @@ jobs:
           restore-keys: composer-${{ runner.os }}-
       - name: Install dependencies
         run: composer install -n --prefer-dist --no-progress
-      - name: PHPMD
-        run: composer phpmd -- --format github --no-progress
+      # PHPStan switches to GitHub annotations automatically on Actions.
+      - name: PHPStan (Larastan, level max)
+        run: composer phpstan -- --no-progress
 ````
 
 ## File: .github/workflows/repomix.yml
@@ -17983,47 +18024,6 @@ None. The previous Laravel-red logo was a placeholder and is not binding.
 
 ## Accessibility & Inclusion
 Target WCAG 2.2 AA: visible focus, full keyboard operation, labelled form fields and search, sufficient contrast, and respect for `prefers-reduced-motion`.
-````
-
-## File: .github/workflows/phpstan.yml
-````yaml
-name: PHPStan + Larastan
-on:
-  push:
-    branches:
-      - main
-  pull_request:
-  workflow_dispatch:
-permissions:
-  contents: read
-jobs:
-  phpstan:
-    name: PHPStan
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-      - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-        with:
-          php-version: "8.6"
-          extensions: mbstring, intl, bcmath, pdo_sqlite, pdo_mysql
-          coverage: none
-          tools: composer:v2
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-      - name: Cache Composer packages
-        uses: actions/cache@v6
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
-          restore-keys: composer-${{ runner.os }}-
-      - name: Install dependencies
-        run: composer install -n --prefer-dist --no-progress
-      # PHPStan switches to GitHub annotations automatically on Actions.
-      - name: PHPStan (Larastan, level max)
-        run: composer phpstan -- --no-progress
 ````
 
 ## File: resources/js/components/Account/AccountOrders.vue
