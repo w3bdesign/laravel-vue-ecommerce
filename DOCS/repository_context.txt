@@ -537,6 +537,47 @@ jobs:
         run: composer phpmd -- --format github --no-progress
 ````
 
+## File: .github/workflows/phpstan.yml
+````yaml
+name: PHPStan + Larastan
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  phpstan:
+    name: PHPStan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.6"
+          extensions: mbstring, intl, bcmath, pdo_sqlite, pdo_mysql
+          coverage: none
+          tools: composer:v2
+      - name: Get Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - name: Cache Composer packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+      - name: Install dependencies
+        run: composer install -n --prefer-dist --no-progress
+      # PHPStan switches to GitHub annotations automatically on Actions.
+      - name: PHPStan (Larastan, level max)
+        run: composer phpstan -- --no-progress
+````
+
 ## File: app/Actions/PlaceOrder.php
 ````php
 <?php
@@ -5730,6 +5771,66 @@ services.json
 !.gitignore
 ````
 
+## File: tests/Browser/Pages/HomePage.php
+````php
+<?php
+namespace Tests\Browser\Pages;
+use Laravel\Dusk\Browser;
+class HomePage extends Page
+{
+    /**
+     * Get the URL for the page.
+     *
+     * @return string
+     */
+    public function url()
+    {
+        return '/';
+    }
+    /**
+     * Assert that the browser is on the page.
+     *
+     * @return void
+     */
+    public function assert(Browser $browser)
+    {
+        //
+    }
+    /**
+     * Get the element shortcuts for the page.
+     *
+     * @return array<string, string>
+     */
+    public function elements()
+    {
+        return [
+            '@element' => '#selector',
+        ];
+    }
+}
+````
+
+## File: tests/Browser/Pages/Page.php
+````php
+<?php
+namespace Tests\Browser\Pages;
+use Laravel\Dusk\Page as BasePage;
+abstract class Page extends BasePage
+{
+    /**
+     * Get the global element shortcuts for the site.
+     *
+     * @return array<string, string>
+     */
+    public static function siteElements()
+    {
+        return [
+            '@element' => '#selector',
+        ];
+    }
+}
+````
+
 ## File: tests/Browser/screenshots/.gitignore
 ````
 *
@@ -5758,6 +5859,148 @@ class ExampleTest extends DuskTestCase
         $this->browse(function (Browser $browser) {
             $browser->visit('/')
                 ->assertPathIs('/');
+        });
+    }
+}
+````
+
+## File: tests/Browser/ShopTest.php
+````php
+<?php
+namespace Tests\Browser;
+use App\Models\Product;
+use Laravel\Dusk\Browser;
+use Tests\DuskTestCase;
+class ShopTest extends DuskTestCase
+{
+    private const CART_COUNT = '[dusk=cart-count]';
+    private const SITE_SEARCH = '#site-search';
+    private const MENU_TOGGLE = '[aria-controls=mobile-menu]';
+    private const MOBILE_MENU = '#mobile-menu';
+    private const ADD_TO_CART = 'Add To Cart';
+    private function product(): Product
+    {
+        return Product::query()->orderBy('id')->first()
+            ?? Product::factory()->create(['price' => 500]);
+    }
+    /**
+     * Fail on JavaScript errors originating from our own bundle.
+     */
+    private function assertNoAppConsoleErrors(Browser $browser): void
+    {
+        $appUrl = config('app.url');
+        $appHost = is_string($appUrl) ? parse_url($appUrl, PHP_URL_HOST) : null;
+        $this->assertIsString($appHost, 'APP_URL must include a host.');
+        $errors = [];
+        foreach ($browser->driver->manage()->getLog('browser') as $entry) {
+            if (! is_array($entry) || ($entry['level'] ?? null) !== 'SEVERE' || ! is_string($entry['message'] ?? null)) {
+                continue;
+            }
+            $message = $entry['message'];
+            // External resources (faker image hosts, js.stripe.com) are outside the app's control.
+            if (str_contains($message, $appHost) && ! str_contains($message, 'Failed to load resource')) {
+                $errors[] = $message;
+            }
+        }
+        $this->assertEmpty($errors, "Console errors:\n".implode("\n", $errors));
+    }
+    public function test_home_carousel_opens_a_product(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $browser->visit('/')
+                ->waitFor('#hero-carousel')
+                ->assertSee('Shop by aisle')
+                ->assertSee('Compare the range')
+                ->click('[aria-label^="Show slide 2:"]')
+                ->waitFor('[aria-label^="Show slide 2:"][aria-current=true]')
+                ->click('[aria-label="Next laptop"]')
+                ->waitFor('[aria-label^="Show slide 3:"][aria-current=true]')
+                ->screenshot('home')
+                ->click('#hero-carousel > article:nth-child(3) a')
+                ->waitUntil("window.location.hash.startsWith('#/product/')")
+                ->waitFor('#spec-heading')
+                ->assertSee(self::ADD_TO_CART);
+            $this->assertNoAppConsoleErrors($browser);
+        });
+    }
+    public function test_search_opens_a_product(): void
+    {
+        $product = $this->product();
+        $this->browse(function (Browser $browser) use ($product) {
+            $browser->visit('/')
+                ->waitFor(self::SITE_SEARCH)
+                ->type(self::SITE_SEARCH, substr($product->name, 0, 6))
+                ->waitFor('#search-results [role=option]')
+                ->assertSeeIn('#search-results', $product->name)
+                ->keys(self::SITE_SEARCH, '{arrow_down}', '{enter}')
+                ->waitUntil("window.location.hash === '#/product/{$product->slug}'")
+                ->waitFor('#spec-heading');
+            $this->assertNoAppConsoleErrors($browser);
+        });
+    }
+    public function test_mobile_menu_opens_and_closes_with_escape(): void
+    {
+        $this->browse(function (Browser $browser) {
+            $browser->resize(390, 844)
+                ->visit('/')
+                ->waitFor(self::MENU_TOGGLE)
+                ->click(self::MENU_TOGGLE)
+                ->waitFor(self::MOBILE_MENU)
+                ->assertSeeIn(self::MOBILE_MENU, 'All laptops')
+                ->keys(self::MOBILE_MENU.' a', '{escape}')
+                ->waitUntilMissing(self::MOBILE_MENU)
+                ->assertFocused(self::MENU_TOGGLE);
+            $browser->resize(1440, 900);
+        });
+    }
+    public function test_products_page_lists_products(): void
+    {
+        $product = $this->product();
+        $this->browse(function (Browser $browser) use ($product) {
+            $browser->visit('/#/products')
+                ->waitForText($product->name)
+                ->assertPresent('a[href="#/product/'.$product->slug.'"]')
+                ->screenshot('products');
+            $this->assertNoAppConsoleErrors($browser);
+        });
+    }
+    public function test_product_can_be_added_to_cart_and_checked_out(): void
+    {
+        $product = $this->product();
+        $this->browse(function (Browser $browser) use ($product) {
+            $browser->visit('/')
+                ->script('window.localStorage.clear();');
+            $browser->refresh()
+                ->visit('/#/product/'.$product->slug)
+                ->waitForText(self::ADD_TO_CART)
+                ->assertSee($product->name)
+                ->press(self::ADD_TO_CART)
+                ->press(self::ADD_TO_CART)
+                ->waitForTextIn(self::CART_COUNT, '2')
+                ->assertSee('2 in your cart')
+                ->screenshot('product')
+                ->click('[dusk=cart-link]');
+            $browser
+                ->waitForText('Cart summary')
+                ->assertSee($product->name)
+                ->type('input[name=firstName]', 'Ola')
+                ->type('input[name=lastName]', 'Nordmann')
+                ->type('input[name=address]', 'Karl Johans gate 1')
+                ->type('input[name=zipcode]', '0154')
+                ->type('input[name=city]', 'Oslo')
+                ->type('input[name=state]', 'Oslo')
+                ->type('input[name=email]', 'ola@example.com')
+                ->press('Save details')
+                ->waitForText('Ola Nordmann')
+                ->assertSee('Stripe payment')
+                ->assertSee('ola@example.com')
+                ->assertPresent('#card-element')
+                ->assertSee('Submit order')
+                ->screenshot('checkout')
+                ->press('Remove')
+                ->waitForText('Cart is currently empty')
+                ->assertSeeIn(self::CART_COUNT, '0');
+            $this->assertNoAppConsoleErrors($browser);
         });
     }
 }
@@ -5803,6 +6046,241 @@ class CategoryApiTest extends TestCase
     public function test_unknown_category_returns_404(): void
     {
         $this->getJson('/api/categories/does-not-exist')->assertNotFound();
+    }
+}
+````
+
+## File: tests/Feature/CheckoutTest.php
+````php
+<?php
+namespace Tests\Feature;
+use App\Actions\PlaceOrder;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Cashier\Exceptions\IncompletePayment;
+use Laravel\Cashier\Payment;
+use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Stripe\Exception\ApiConnectionException;
+use Stripe\Exception\CardException;
+use Stripe\PaymentIntent;
+use Tests\TestCase;
+use Throwable;
+class CheckoutTest extends TestCase
+{
+    use RefreshDatabase;
+    private const PURCHASE_URL = '/api/purchase';
+    private const CUSTOMER_EMAIL = 'jane@example.com';
+    private Product $laptop;
+    private Product $chromebook;
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->laptop = Product::factory()->create(['price' => 12990]);
+        $this->chromebook = Product::factory()->create(['price' => 4990]);
+    }
+    public function test_order_is_placed_and_charged_the_server_computed_total(): void
+    {
+        $this->expectCharge(12990 * 2 * 100 + 4990 * 100);
+        $response = $this->postJson(self::PURCHASE_URL, $this->payload([
+            ['id' => $this->laptop->id, 'quantity' => 2],
+            ['id' => $this->chromebook->id, 'quantity' => 1],
+        ]));
+        $order = Order::sole();
+        $response->assertCreated()
+            ->assertJsonPath('id', $order->id)
+            ->assertJsonPath('transaction_id', 'pi_test')
+            ->assertJsonPath('total', 3097000)
+            ->assertJsonCount(2, 'products')
+            ->assertJsonFragment(['id' => $this->laptop->id, 'quantity' => 2, 'unit_price' => 12990])
+            ->assertJsonMissingPath('data');
+        $this->assertSame(3097000, $order->total);
+        $this->assertNotNull($order->user);
+        $this->assertSame(self::CUSTOMER_EMAIL, $order->user->email);
+        $this->assertSame('Jane Doe', $order->user->name);
+        $this->assertDatabaseHas('order_product', [
+            'order_id' => $order->id,
+            'product_id' => $this->laptop->id,
+            'quantity' => 2,
+            'unit_price' => 12990,
+        ]);
+    }
+    public function test_client_supplied_amount_and_prices_are_ignored(): void
+    {
+        $this->expectCharge(12990 * 100);
+        $this->postJson(self::PURCHASE_URL, $this->payload([
+            ['id' => $this->laptop->id, 'quantity' => 1, 'price' => 1],
+        ]) + ['amount' => 100])
+            ->assertCreated()
+            ->assertJsonPath('total', 1299000)
+            ->assertJsonPath('products.0.unit_price', 12990);
+    }
+    public function test_duplicate_cart_lines_are_merged(): void
+    {
+        $this->expectCharge(12990 * 5 * 100);
+        $this->postJson(self::PURCHASE_URL, $this->payload([
+            ['id' => $this->laptop->id, 'quantity' => 2],
+            ['id' => $this->laptop->id, 'quantity' => 3],
+        ]))
+            ->assertCreated()
+            ->assertJsonCount(1, 'products')
+            ->assertJsonPath('products.0.quantity', 5);
+        $this->assertDatabaseCount('order_product', 1);
+    }
+    public function test_existing_customer_is_reused_and_address_updated(): void
+    {
+        $user = User::factory()->create(['email' => self::CUSTOMER_EMAIL, 'city' => 'Bergen']);
+        $this->expectCharge(12990 * 100);
+        $this->postJson(self::PURCHASE_URL, $this->payload([
+            ['id' => $this->laptop->id, 'quantity' => 1],
+        ]))->assertCreated();
+        $this->assertDatabaseCount('users', 1);
+        $this->assertSame('Oslo', $user->refresh()->city);
+        $this->assertTrue($user->is(Order::sole()->user));
+    }
+    /**
+     * @param  array<int, array{id: int|'laptop', quantity: int}>  $cart  "laptop" is replaced with a real product id.
+     */
+    #[DataProvider('invalidCarts')]
+    public function test_invalid_carts_are_rejected(array $cart, string $errorKey): void
+    {
+        $this->expectNoCharge();
+        $cart = array_map(
+            fn (array $line) => ['id' => $line['id'] === 'laptop' ? $this->laptop->id : $line['id']] + $line,
+            $cart
+        );
+        $this->postJson(self::PURCHASE_URL, $this->payload($cart))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors($errorKey);
+        $this->assertDatabaseCount('orders', 0);
+    }
+    /**
+     * @return array<string, array{0: array<int, array{id: int|'laptop', quantity: int}>, 1: string}>
+     */
+    public static function invalidCarts(): array
+    {
+        return [
+            'empty cart' => [[], 'cart'],
+            'unknown product' => [[['id' => 999, 'quantity' => 1]], 'cart.0.id'],
+            'zero quantity' => [[['id' => 'laptop', 'quantity' => 0]], 'cart.0.quantity'],
+            'quantity above ten' => [[['id' => 'laptop', 'quantity' => 11]], 'cart.0.quantity'],
+            'merged quantity above ten' => [[['id' => 'laptop', 'quantity' => 6], ['id' => 'laptop', 'quantity' => 5]], 'cart'],
+        ];
+    }
+    public function test_required_fields_are_validated(): void
+    {
+        $this->expectNoCharge();
+        $this->postJson(self::PURCHASE_URL, [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'firstName', 'lastName', 'email', 'address', 'city', 'state',
+                'zipcode', 'payment_method_id', 'cart',
+            ])
+            ->assertJsonMissingValidationErrors('amount');
+    }
+    public function test_cart_sent_as_json_string_is_rejected(): void
+    {
+        $this->expectNoCharge();
+        $this->postJson(self::PURCHASE_URL, [
+            ...$this->payload([]),
+            'cart' => json_encode([['id' => $this->laptop->id, 'quantity' => 1]]),
+        ])->assertUnprocessable()->assertJsonValidationErrors('cart');
+    }
+    public function test_order_below_the_stripe_minimum_is_rejected(): void
+    {
+        $cheap = Product::factory()->create(['price' => 2]);
+        $this->expectNoCharge();
+        $this->postJson(self::PURCHASE_URL, $this->payload([
+            ['id' => $cheap->id, 'quantity' => 1],
+        ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('cart');
+        $this->assertDatabaseCount('orders', 0);
+    }
+    /**
+     * @param  callable(): Throwable  $makeException
+     */
+    #[DataProvider('paymentFailures')]
+    public function test_payment_failures_return_402_without_leaking_details(callable $makeException): void
+    {
+        $exception = $makeException();
+        $this->partialMock(PlaceOrder::class, function (MockInterface $mock) use ($exception) {
+            $mock->shouldReceive('charge')->once()->andThrow($exception);
+        });
+        $response = $this->postJson(self::PURCHASE_URL, $this->payload([
+            ['id' => $this->laptop->id, 'quantity' => 1],
+        ]));
+        $response->assertStatus(402)
+            ->assertJsonStructure(['message'])
+            ->assertDontSee('sk_secret_detail', false);
+        $this->assertDatabaseCount('orders', 0);
+    }
+    /**
+     * @return array<string, array{0: callable(): Throwable}>
+     */
+    public static function paymentFailures(): array
+    {
+        return [
+            'card declined' => [fn () => CardException::factory('Card declined sk_secret_detail', 402)],
+            'stripe api error' => [fn () => ApiConnectionException::factory('Network failure sk_secret_detail')],
+            'incomplete payment' => [fn () => new IncompletePayment(
+                self::fakePayment(1299000),
+                'Requires action sk_secret_detail'
+            )],
+        ];
+    }
+    public function test_checkout_is_rate_limited(): void
+    {
+        $this->expectNoCharge();
+        foreach (range(1, 10) as $_) {
+            $this->postJson(self::PURCHASE_URL, [])->assertUnprocessable();
+        }
+        $this->postJson(self::PURCHASE_URL, [])->assertTooManyRequests();
+    }
+    private function expectCharge(int $expectedAmount): void
+    {
+        $this->partialMock(PlaceOrder::class, function (MockInterface $mock) use ($expectedAmount) {
+            $mock->shouldReceive('charge')
+                ->once()
+                ->withArgs(fn (User $user, int $amount, string $paymentMethod) => $amount === $expectedAmount
+                    && $paymentMethod === 'pm_card_visa')
+                ->andReturn(self::fakePayment($expectedAmount));
+        });
+    }
+    private function expectNoCharge(): void
+    {
+        $this->partialMock(PlaceOrder::class, function (MockInterface $mock) {
+            $mock->shouldReceive('charge')->never();
+        });
+    }
+    private static function fakePayment(int $amount): Payment
+    {
+        return new Payment(PaymentIntent::constructFrom([
+            'id' => 'pi_test',
+            'amount' => $amount,
+            'currency' => 'nok',
+            'status' => 'succeeded',
+        ]));
+    }
+    /**
+     * @param  array<int, array<string, int>>  $cart
+     * @return array<string, mixed>
+     */
+    private function payload(array $cart): array
+    {
+        return [
+            'firstName' => 'Jane',
+            'lastName' => 'Doe',
+            'email' => self::CUSTOMER_EMAIL,
+            'address' => 'Karl Johans gate 1',
+            'city' => 'Oslo',
+            'state' => 'Oslo',
+            'zipcode' => '0154',
+            'payment_method_id' => 'pm_card_visa',
+            'cart' => $cart,
+        ];
     }
 }
 ````
@@ -7419,6 +7897,73 @@ export const RouterLink = {
 import "@testing-library/jest-dom/vitest";
 ````
 
+## File: tests/DuskTestCase.php
+````php
+<?php
+namespace Tests;
+use Facebook\WebDriver\Chrome\ChromeOptions;
+use Facebook\WebDriver\Remote\DesiredCapabilities;
+use Facebook\WebDriver\Remote\RemoteWebDriver;
+use Illuminate\Support\Collection;
+use Laravel\Dusk\TestCase as BaseTestCase;
+use PHPUnit\Framework\Attributes\BeforeClass;
+abstract class DuskTestCase extends BaseTestCase
+{
+    /**
+     * Prepare for Dusk test execution.
+     */
+    #[BeforeClass]
+    public static function prepare(): void
+    {
+        if (! static::runningInSail()) {
+            static::startChromeDriver(['--port=9515']);
+        }
+    }
+    /**
+     * Create the RemoteWebDriver instance.
+     */
+    protected function driver(): RemoteWebDriver
+    {
+        $options = (new ChromeOptions)->addArguments(collect([
+            $this->shouldStartMaximized() ? '--start-maximized' : '--window-size=1920,1080',
+            '--disable-search-engine-choice-screen',
+            '--disable-smooth-scrolling',
+        ])->unless($this->hasHeadlessDisabled(), function (Collection $items) {
+            return $items->merge([
+                '--disable-gpu',
+                '--headless=new',
+                '--no-sandbox',
+            ]);
+        })->all());
+        return RemoteWebDriver::create(
+            $this->driverUrl(),
+            DesiredCapabilities::chrome()->setCapability(
+                ChromeOptions::CAPABILITY, $options
+            )
+        );
+    }
+    /**
+     * Read the WebDriver URL from the real environment, so it still works when config is cached.
+     */
+    private function driverUrl(): string
+    {
+        $url = $_ENV['DUSK_DRIVER_URL'] ?? getenv('DUSK_DRIVER_URL');
+        return is_string($url) && $url !== '' ? $url : 'http://localhost:9515';
+    }
+}
+````
+
+## File: tests/TestCase.php
+````php
+<?php
+namespace Tests;
+use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+abstract class TestCase extends BaseTestCase
+{
+    //
+}
+````
+
 ## File: .babelrc
 ````
 // .babelrc
@@ -8220,6 +8765,26 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 </ruleset>
 ````
 
+## File: phpstan.neon
+````
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: max
+    paths:
+        - app
+        - bootstrap/app.php
+        - config
+        - database
+        - routes
+        - tests
+
+    # Keep the pivot shape (object{pivot: OrderProduct}) on BelongsToMany results,
+    # so OrderResource can read typed pivot columns.
+    pivotTypesInCollections: true
+````
+
 ## File: phpunit.xml
 ````xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -8388,47 +8953,6 @@ export default defineConfig({
         },
     },
 });
-````
-
-## File: .github/workflows/phpstan.yml
-````yaml
-name: PHPStan + Larastan
-on:
-  push:
-    branches:
-      - main
-  pull_request:
-  workflow_dispatch:
-permissions:
-  contents: read
-jobs:
-  phpstan:
-    name: PHPStan
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-      - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-        with:
-          php-version: "8.6"
-          extensions: mbstring, intl, bcmath, pdo_sqlite, pdo_mysql
-          coverage: none
-          tools: composer:v2
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-      - name: Cache Composer packages
-        uses: actions/cache@v6
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
-          restore-keys: composer-${{ runner.os }}-
-      - name: Install dependencies
-        run: composer install -n --prefer-dist --no-progress
-      # PHPStan switches to GitHub annotations automatically on Actions.
-      - name: PHPStan (Larastan, level max)
-        run: composer phpstan -- --no-progress
 ````
 
 ## File: app/Actions/Fortify/CreateNewUser.php
@@ -12038,208 +12562,6 @@ Route::middleware('auth:sanctum')->group(function () {
 });
 ````
 
-## File: tests/Browser/Pages/HomePage.php
-````php
-<?php
-namespace Tests\Browser\Pages;
-use Laravel\Dusk\Browser;
-class HomePage extends Page
-{
-    /**
-     * Get the URL for the page.
-     *
-     * @return string
-     */
-    public function url()
-    {
-        return '/';
-    }
-    /**
-     * Assert that the browser is on the page.
-     *
-     * @return void
-     */
-    public function assert(Browser $browser)
-    {
-        //
-    }
-    /**
-     * Get the element shortcuts for the page.
-     *
-     * @return array<string, string>
-     */
-    public function elements()
-    {
-        return [
-            '@element' => '#selector',
-        ];
-    }
-}
-````
-
-## File: tests/Browser/Pages/Page.php
-````php
-<?php
-namespace Tests\Browser\Pages;
-use Laravel\Dusk\Page as BasePage;
-abstract class Page extends BasePage
-{
-    /**
-     * Get the global element shortcuts for the site.
-     *
-     * @return array<string, string>
-     */
-    public static function siteElements()
-    {
-        return [
-            '@element' => '#selector',
-        ];
-    }
-}
-````
-
-## File: tests/Browser/ShopTest.php
-````php
-<?php
-namespace Tests\Browser;
-use App\Models\Product;
-use Laravel\Dusk\Browser;
-use Tests\DuskTestCase;
-class ShopTest extends DuskTestCase
-{
-    private const CART_COUNT = '[dusk=cart-count]';
-    private const SITE_SEARCH = '#site-search';
-    private const MENU_TOGGLE = '[aria-controls=mobile-menu]';
-    private const MOBILE_MENU = '#mobile-menu';
-    private const ADD_TO_CART = 'Add To Cart';
-    private function product(): Product
-    {
-        return Product::query()->orderBy('id')->first()
-            ?? Product::factory()->create(['price' => 500]);
-    }
-    /**
-     * Fail on JavaScript errors originating from our own bundle.
-     */
-    private function assertNoAppConsoleErrors(Browser $browser): void
-    {
-        $appUrl = config('app.url');
-        $appHost = is_string($appUrl) ? parse_url($appUrl, PHP_URL_HOST) : null;
-        $this->assertIsString($appHost, 'APP_URL must include a host.');
-        $errors = [];
-        foreach ($browser->driver->manage()->getLog('browser') as $entry) {
-            if (! is_array($entry) || ($entry['level'] ?? null) !== 'SEVERE' || ! is_string($entry['message'] ?? null)) {
-                continue;
-            }
-            $message = $entry['message'];
-            // External resources (faker image hosts, js.stripe.com) are outside the app's control.
-            if (str_contains($message, $appHost) && ! str_contains($message, 'Failed to load resource')) {
-                $errors[] = $message;
-            }
-        }
-        $this->assertEmpty($errors, "Console errors:\n".implode("\n", $errors));
-    }
-    public function test_home_carousel_opens_a_product(): void
-    {
-        $this->browse(function (Browser $browser) {
-            $browser->visit('/')
-                ->waitFor('#hero-carousel')
-                ->assertSee('Shop by aisle')
-                ->assertSee('Compare the range')
-                ->click('[aria-label^="Show slide 2:"]')
-                ->waitFor('[aria-label^="Show slide 2:"][aria-current=true]')
-                ->click('[aria-label="Next laptop"]')
-                ->waitFor('[aria-label^="Show slide 3:"][aria-current=true]')
-                ->screenshot('home')
-                ->click('#hero-carousel > article:nth-child(3) a')
-                ->waitUntil("window.location.hash.startsWith('#/product/')")
-                ->waitFor('#spec-heading')
-                ->assertSee(self::ADD_TO_CART);
-            $this->assertNoAppConsoleErrors($browser);
-        });
-    }
-    public function test_search_opens_a_product(): void
-    {
-        $product = $this->product();
-        $this->browse(function (Browser $browser) use ($product) {
-            $browser->visit('/')
-                ->waitFor(self::SITE_SEARCH)
-                ->type(self::SITE_SEARCH, substr($product->name, 0, 6))
-                ->waitFor('#search-results [role=option]')
-                ->assertSeeIn('#search-results', $product->name)
-                ->keys(self::SITE_SEARCH, '{arrow_down}', '{enter}')
-                ->waitUntil("window.location.hash === '#/product/{$product->slug}'")
-                ->waitFor('#spec-heading');
-            $this->assertNoAppConsoleErrors($browser);
-        });
-    }
-    public function test_mobile_menu_opens_and_closes_with_escape(): void
-    {
-        $this->browse(function (Browser $browser) {
-            $browser->resize(390, 844)
-                ->visit('/')
-                ->waitFor(self::MENU_TOGGLE)
-                ->click(self::MENU_TOGGLE)
-                ->waitFor(self::MOBILE_MENU)
-                ->assertSeeIn(self::MOBILE_MENU, 'All laptops')
-                ->keys(self::MOBILE_MENU.' a', '{escape}')
-                ->waitUntilMissing(self::MOBILE_MENU)
-                ->assertFocused(self::MENU_TOGGLE);
-            $browser->resize(1440, 900);
-        });
-    }
-    public function test_products_page_lists_products(): void
-    {
-        $product = $this->product();
-        $this->browse(function (Browser $browser) use ($product) {
-            $browser->visit('/#/products')
-                ->waitForText($product->name)
-                ->assertPresent('a[href="#/product/'.$product->slug.'"]')
-                ->screenshot('products');
-            $this->assertNoAppConsoleErrors($browser);
-        });
-    }
-    public function test_product_can_be_added_to_cart_and_checked_out(): void
-    {
-        $product = $this->product();
-        $this->browse(function (Browser $browser) use ($product) {
-            $browser->visit('/')
-                ->script('window.localStorage.clear();');
-            $browser->refresh()
-                ->visit('/#/product/'.$product->slug)
-                ->waitForText(self::ADD_TO_CART)
-                ->assertSee($product->name)
-                ->press(self::ADD_TO_CART)
-                ->press(self::ADD_TO_CART)
-                ->waitForTextIn(self::CART_COUNT, '2')
-                ->assertSee('2 in your cart')
-                ->screenshot('product')
-                ->click('[dusk=cart-link]');
-            $browser
-                ->waitForText('Cart summary')
-                ->assertSee($product->name)
-                ->type('input[name=firstName]', 'Ola')
-                ->type('input[name=lastName]', 'Nordmann')
-                ->type('input[name=address]', 'Karl Johans gate 1')
-                ->type('input[name=zipcode]', '0154')
-                ->type('input[name=city]', 'Oslo')
-                ->type('input[name=state]', 'Oslo')
-                ->type('input[name=email]', 'ola@example.com')
-                ->press('Save details')
-                ->waitForText('Ola Nordmann')
-                ->assertSee('Stripe payment')
-                ->assertSee('ola@example.com')
-                ->assertPresent('#card-element')
-                ->assertSee('Submit order')
-                ->screenshot('checkout')
-                ->press('Remove')
-                ->waitForText('Cart is currently empty')
-                ->assertSeeIn(self::CART_COUNT, '0');
-            $this->assertNoAppConsoleErrors($browser);
-        });
-    }
-}
-````
-
 ## File: tests/Feature/ApiTest.php
 ````php
 <?php
@@ -12291,241 +12613,6 @@ class ApiTest extends TestCase
     public function test_health_endpoint_is_available(): void
     {
         $this->get('/up')->assertOk();
-    }
-}
-````
-
-## File: tests/Feature/CheckoutTest.php
-````php
-<?php
-namespace Tests\Feature;
-use App\Actions\PlaceOrder;
-use App\Models\Order;
-use App\Models\Product;
-use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Cashier\Exceptions\IncompletePayment;
-use Laravel\Cashier\Payment;
-use Mockery\MockInterface;
-use PHPUnit\Framework\Attributes\DataProvider;
-use Stripe\Exception\ApiConnectionException;
-use Stripe\Exception\CardException;
-use Stripe\PaymentIntent;
-use Tests\TestCase;
-use Throwable;
-class CheckoutTest extends TestCase
-{
-    use RefreshDatabase;
-    private const PURCHASE_URL = '/api/purchase';
-    private const CUSTOMER_EMAIL = 'jane@example.com';
-    private Product $laptop;
-    private Product $chromebook;
-    protected function setUp(): void
-    {
-        parent::setUp();
-        $this->laptop = Product::factory()->create(['price' => 12990]);
-        $this->chromebook = Product::factory()->create(['price' => 4990]);
-    }
-    public function test_order_is_placed_and_charged_the_server_computed_total(): void
-    {
-        $this->expectCharge(12990 * 2 * 100 + 4990 * 100);
-        $response = $this->postJson(self::PURCHASE_URL, $this->payload([
-            ['id' => $this->laptop->id, 'quantity' => 2],
-            ['id' => $this->chromebook->id, 'quantity' => 1],
-        ]));
-        $order = Order::sole();
-        $response->assertCreated()
-            ->assertJsonPath('id', $order->id)
-            ->assertJsonPath('transaction_id', 'pi_test')
-            ->assertJsonPath('total', 3097000)
-            ->assertJsonCount(2, 'products')
-            ->assertJsonFragment(['id' => $this->laptop->id, 'quantity' => 2, 'unit_price' => 12990])
-            ->assertJsonMissingPath('data');
-        $this->assertSame(3097000, $order->total);
-        $this->assertNotNull($order->user);
-        $this->assertSame(self::CUSTOMER_EMAIL, $order->user->email);
-        $this->assertSame('Jane Doe', $order->user->name);
-        $this->assertDatabaseHas('order_product', [
-            'order_id' => $order->id,
-            'product_id' => $this->laptop->id,
-            'quantity' => 2,
-            'unit_price' => 12990,
-        ]);
-    }
-    public function test_client_supplied_amount_and_prices_are_ignored(): void
-    {
-        $this->expectCharge(12990 * 100);
-        $this->postJson(self::PURCHASE_URL, $this->payload([
-            ['id' => $this->laptop->id, 'quantity' => 1, 'price' => 1],
-        ]) + ['amount' => 100])
-            ->assertCreated()
-            ->assertJsonPath('total', 1299000)
-            ->assertJsonPath('products.0.unit_price', 12990);
-    }
-    public function test_duplicate_cart_lines_are_merged(): void
-    {
-        $this->expectCharge(12990 * 5 * 100);
-        $this->postJson(self::PURCHASE_URL, $this->payload([
-            ['id' => $this->laptop->id, 'quantity' => 2],
-            ['id' => $this->laptop->id, 'quantity' => 3],
-        ]))
-            ->assertCreated()
-            ->assertJsonCount(1, 'products')
-            ->assertJsonPath('products.0.quantity', 5);
-        $this->assertDatabaseCount('order_product', 1);
-    }
-    public function test_existing_customer_is_reused_and_address_updated(): void
-    {
-        $user = User::factory()->create(['email' => self::CUSTOMER_EMAIL, 'city' => 'Bergen']);
-        $this->expectCharge(12990 * 100);
-        $this->postJson(self::PURCHASE_URL, $this->payload([
-            ['id' => $this->laptop->id, 'quantity' => 1],
-        ]))->assertCreated();
-        $this->assertDatabaseCount('users', 1);
-        $this->assertSame('Oslo', $user->refresh()->city);
-        $this->assertTrue($user->is(Order::sole()->user));
-    }
-    /**
-     * @param  array<int, array{id: int|'laptop', quantity: int}>  $cart  "laptop" is replaced with a real product id.
-     */
-    #[DataProvider('invalidCarts')]
-    public function test_invalid_carts_are_rejected(array $cart, string $errorKey): void
-    {
-        $this->expectNoCharge();
-        $cart = array_map(
-            fn (array $line) => ['id' => $line['id'] === 'laptop' ? $this->laptop->id : $line['id']] + $line,
-            $cart
-        );
-        $this->postJson(self::PURCHASE_URL, $this->payload($cart))
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors($errorKey);
-        $this->assertDatabaseCount('orders', 0);
-    }
-    /**
-     * @return array<string, array{0: array<int, array{id: int|'laptop', quantity: int}>, 1: string}>
-     */
-    public static function invalidCarts(): array
-    {
-        return [
-            'empty cart' => [[], 'cart'],
-            'unknown product' => [[['id' => 999, 'quantity' => 1]], 'cart.0.id'],
-            'zero quantity' => [[['id' => 'laptop', 'quantity' => 0]], 'cart.0.quantity'],
-            'quantity above ten' => [[['id' => 'laptop', 'quantity' => 11]], 'cart.0.quantity'],
-            'merged quantity above ten' => [[['id' => 'laptop', 'quantity' => 6], ['id' => 'laptop', 'quantity' => 5]], 'cart'],
-        ];
-    }
-    public function test_required_fields_are_validated(): void
-    {
-        $this->expectNoCharge();
-        $this->postJson(self::PURCHASE_URL, [])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors([
-                'firstName', 'lastName', 'email', 'address', 'city', 'state',
-                'zipcode', 'payment_method_id', 'cart',
-            ])
-            ->assertJsonMissingValidationErrors('amount');
-    }
-    public function test_cart_sent_as_json_string_is_rejected(): void
-    {
-        $this->expectNoCharge();
-        $this->postJson(self::PURCHASE_URL, [
-            ...$this->payload([]),
-            'cart' => json_encode([['id' => $this->laptop->id, 'quantity' => 1]]),
-        ])->assertUnprocessable()->assertJsonValidationErrors('cart');
-    }
-    public function test_order_below_the_stripe_minimum_is_rejected(): void
-    {
-        $cheap = Product::factory()->create(['price' => 2]);
-        $this->expectNoCharge();
-        $this->postJson(self::PURCHASE_URL, $this->payload([
-            ['id' => $cheap->id, 'quantity' => 1],
-        ]))
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('cart');
-        $this->assertDatabaseCount('orders', 0);
-    }
-    /**
-     * @param  callable(): Throwable  $makeException
-     */
-    #[DataProvider('paymentFailures')]
-    public function test_payment_failures_return_402_without_leaking_details(callable $makeException): void
-    {
-        $exception = $makeException();
-        $this->partialMock(PlaceOrder::class, function (MockInterface $mock) use ($exception) {
-            $mock->shouldReceive('charge')->once()->andThrow($exception);
-        });
-        $response = $this->postJson(self::PURCHASE_URL, $this->payload([
-            ['id' => $this->laptop->id, 'quantity' => 1],
-        ]));
-        $response->assertStatus(402)
-            ->assertJsonStructure(['message'])
-            ->assertDontSee('sk_secret_detail', false);
-        $this->assertDatabaseCount('orders', 0);
-    }
-    /**
-     * @return array<string, array{0: callable(): Throwable}>
-     */
-    public static function paymentFailures(): array
-    {
-        return [
-            'card declined' => [fn () => CardException::factory('Card declined sk_secret_detail', 402)],
-            'stripe api error' => [fn () => ApiConnectionException::factory('Network failure sk_secret_detail')],
-            'incomplete payment' => [fn () => new IncompletePayment(
-                self::fakePayment(1299000),
-                'Requires action sk_secret_detail'
-            )],
-        ];
-    }
-    public function test_checkout_is_rate_limited(): void
-    {
-        $this->expectNoCharge();
-        foreach (range(1, 10) as $_) {
-            $this->postJson(self::PURCHASE_URL, [])->assertUnprocessable();
-        }
-        $this->postJson(self::PURCHASE_URL, [])->assertTooManyRequests();
-    }
-    private function expectCharge(int $expectedAmount): void
-    {
-        $this->partialMock(PlaceOrder::class, function (MockInterface $mock) use ($expectedAmount) {
-            $mock->shouldReceive('charge')
-                ->once()
-                ->withArgs(fn (User $user, int $amount, string $paymentMethod) => $amount === $expectedAmount
-                    && $paymentMethod === 'pm_card_visa')
-                ->andReturn(self::fakePayment($expectedAmount));
-        });
-    }
-    private function expectNoCharge(): void
-    {
-        $this->partialMock(PlaceOrder::class, function (MockInterface $mock) {
-            $mock->shouldReceive('charge')->never();
-        });
-    }
-    private static function fakePayment(int $amount): Payment
-    {
-        return new Payment(PaymentIntent::constructFrom([
-            'id' => 'pi_test',
-            'amount' => $amount,
-            'currency' => 'nok',
-            'status' => 'succeeded',
-        ]));
-    }
-    /**
-     * @param  array<int, array<string, int>>  $cart
-     * @return array<string, mixed>
-     */
-    private function payload(array $cart): array
-    {
-        return [
-            'firstName' => 'Jane',
-            'lastName' => 'Doe',
-            'email' => self::CUSTOMER_EMAIL,
-            'address' => 'Karl Johans gate 1',
-            'city' => 'Oslo',
-            'state' => 'Oslo',
-            'zipcode' => '0154',
-            'payment_method_id' => 'pm_card_visa',
-            'cart' => $cart,
-        ];
     }
 }
 ````
@@ -14174,73 +14261,6 @@ test("retries after a failed load instead of caching the failure", async () => {
     await expect(getStripe()).resolves.toBe(stripe);
     expect(loadStripe).toHaveBeenCalledTimes(2);
 });
-````
-
-## File: tests/DuskTestCase.php
-````php
-<?php
-namespace Tests;
-use Facebook\WebDriver\Chrome\ChromeOptions;
-use Facebook\WebDriver\Remote\DesiredCapabilities;
-use Facebook\WebDriver\Remote\RemoteWebDriver;
-use Illuminate\Support\Collection;
-use Laravel\Dusk\TestCase as BaseTestCase;
-use PHPUnit\Framework\Attributes\BeforeClass;
-abstract class DuskTestCase extends BaseTestCase
-{
-    /**
-     * Prepare for Dusk test execution.
-     */
-    #[BeforeClass]
-    public static function prepare(): void
-    {
-        if (! static::runningInSail()) {
-            static::startChromeDriver(['--port=9515']);
-        }
-    }
-    /**
-     * Create the RemoteWebDriver instance.
-     */
-    protected function driver(): RemoteWebDriver
-    {
-        $options = (new ChromeOptions)->addArguments(collect([
-            $this->shouldStartMaximized() ? '--start-maximized' : '--window-size=1920,1080',
-            '--disable-search-engine-choice-screen',
-            '--disable-smooth-scrolling',
-        ])->unless($this->hasHeadlessDisabled(), function (Collection $items) {
-            return $items->merge([
-                '--disable-gpu',
-                '--headless=new',
-                '--no-sandbox',
-            ]);
-        })->all());
-        return RemoteWebDriver::create(
-            $this->driverUrl(),
-            DesiredCapabilities::chrome()->setCapability(
-                ChromeOptions::CAPABILITY, $options
-            )
-        );
-    }
-    /**
-     * Read the WebDriver URL from the real environment, so it still works when config is cached.
-     */
-    private function driverUrl(): string
-    {
-        $url = $_ENV['DUSK_DRIVER_URL'] ?? getenv('DUSK_DRIVER_URL');
-        return is_string($url) && $url !== '' ? $url : 'http://localhost:9515';
-    }
-}
-````
-
-## File: tests/TestCase.php
-````php
-<?php
-namespace Tests;
-use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
-abstract class TestCase extends BaseTestCase
-{
-    //
-}
 ````
 
 ## File: .env.example
@@ -16518,26 +16538,6 @@ Numbers are tabular everywhere (set on `html`), so prices and specs line up in c
 - Labelled search and form fields; a real `<button>` for every action.
 - Images in tags are `aria-hidden` duplicates of the heading link (`tabindex=-1`).
 - Demo honesty is permanent: a yellow strip under the header and the footer copy both say "fictional laptops, test payments only".
-````
-
-## File: phpstan.neon
-````
-includes:
-    - vendor/larastan/larastan/extension.neon
-
-parameters:
-    level: max
-    paths:
-        - app
-        - bootstrap/app.php
-        - config
-        - database
-        - routes
-        - tests
-
-    # Keep the pivot shape (object{pivot: OrderProduct}) on BelongsToMany results,
-    # so OrderResource can read typed pivot columns.
-    pivotTypesInCollections: true
 ````
 
 ## File: .circleci/config.yml
@@ -19150,63 +19150,6 @@ Tokens are defined in `resources/css/app.css` (`@theme`). Follow `DESIGN.md` whe
 - `PRODUCT.md` constraints: the catalog is synthetic and the store must stay labelled as a demo. Never invent reviews, stock or shipping UI, and every visible control must work. Accounts exist (sign in, register, reset, verify, order history); don't add account features the backend doesn't have, such as wishlists, saved addresses or social sign-in buttons, until they're real.
 ````
 
-## File: package.json
-````json
-{
-    "private": true,
-    "type": "module",
-    "version": "1.3.0",
-    "engines": {
-        "node": ">=22.22.2"
-    },
-    "scripts": {
-        "dev": "vite",
-        "build": "vite build",
-        "test": "vitest run --coverage",
-        "test:watch": "vitest",
-        "format": "prettier --write \"resources/**/*.{ts,vue,css}\" \"tests/Vue/**/*.ts\" \"*.{ts,json}\"",
-        "type-check": "vue-tsc --build"
-    },
-    "dependencies": {
-        "@fontsource-variable/archivo": "^5.3.0",
-        "@formkit/addons": "2.10.0",
-        "@formkit/core": "2.10.0",
-        "@formkit/themes": "2.10.0",
-        "@formkit/vue": "2.10.0",
-        "@lucide/vue": "^1.84.0",
-        "@stripe/stripe-js": "10.4.0",
-        "@vue/devtools-api": "8.2.1",
-        "axios": "1.22.0",
-        "pinia": "4.1.0",
-        "pinia-plugin-persistedstate": "4.7.1",
-        "swrv": "1.3.0",
-        "vue": "3.5.47",
-        "vue-router": "5.6.1"
-    },
-    "devDependencies": {
-        "@tailwindcss/vite": "4.3.5",
-        "@testing-library/dom": "10.4.2",
-        "@testing-library/jest-dom": "8.0.0",
-        "@testing-library/vue": "8.1.0",
-        "@types/node": "^26.6.11",
-        "@vitejs/plugin-vue": "6.0.11",
-        "@vitest/coverage-v8": "5.1.2",
-        "@vue/tsconfig": "^0.9.1",
-        "jsdom": "31.3.0",
-        "laravel-vite-plugin": "3.2.1",
-        "prettier": "3.10.3",
-        "tailwindcss": "4.3.5",
-        "typescript": "^6.0.3",
-        "vite": "8.4.5",
-        "vitest": "5.1.2",
-        "vue-tsc": "^3.3.14"
-    },
-    "overrides": {
-        "minimatch": "^11.0.10"
-    }
-}
-````
-
 ## File: README.md
 ````markdown
 [![CircleCI](https://dl.circleci.com/status-badge/img/gh/w3bdesign/laravel-vue-ecommerce/tree/main.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/gh/w3bdesign/laravel-vue-ecommerce/tree/main)
@@ -19369,4 +19312,61 @@ Auth endpoints (Fortify, JSON, session cookie; call `GET /sanctum/csrf-cookie` f
 -   Consider adding an admin dashboard
 
 -   Look into performance optimization
+````
+
+## File: package.json
+````json
+{
+    "private": true,
+    "type": "module",
+    "version": "1.3.0",
+    "engines": {
+        "node": ">=22.22.2"
+    },
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "test": "vitest run --coverage",
+        "test:watch": "vitest",
+        "format": "prettier --write \"resources/**/*.{ts,vue,css}\" \"tests/Vue/**/*.ts\" \"*.{ts,json}\"",
+        "type-check": "vue-tsc --build"
+    },
+    "dependencies": {
+        "@fontsource-variable/archivo": "^5.3.0",
+        "@formkit/addons": "2.10.0",
+        "@formkit/core": "2.10.0",
+        "@formkit/themes": "2.10.0",
+        "@formkit/vue": "2.10.0",
+        "@lucide/vue": "^1.84.0",
+        "@stripe/stripe-js": "10.4.0",
+        "@vue/devtools-api": "8.2.1",
+        "axios": "1.22.0",
+        "pinia": "4.1.0",
+        "pinia-plugin-persistedstate": "4.7.1",
+        "swrv": "1.3.0",
+        "vue": "3.5.47",
+        "vue-router": "5.6.1"
+    },
+    "devDependencies": {
+        "@tailwindcss/vite": "4.3.5",
+        "@testing-library/dom": "10.4.2",
+        "@testing-library/jest-dom": "8.0.0",
+        "@testing-library/vue": "8.1.0",
+        "@types/node": "^26.6.11",
+        "@vitejs/plugin-vue": "6.0.11",
+        "@vitest/coverage-v8": "5.1.2",
+        "@vue/tsconfig": "^0.9.1",
+        "jsdom": "31.3.0",
+        "laravel-vite-plugin": "3.2.1",
+        "prettier": "3.10.3",
+        "tailwindcss": "4.3.5",
+        "typescript": "^6.0.3",
+        "vite": "8.4.6",
+        "vitest": "5.1.2",
+        "vue-tsc": "^3.3.14"
+    },
+    "overrides": {
+        "minimatch": "^11.0.10"
+    }
+}
 ````
